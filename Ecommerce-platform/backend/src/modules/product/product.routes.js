@@ -35,6 +35,9 @@ router.get("/:slug/similar", productController.getSimilarProducts);
 // router.post("/:id/favorite", authMiddleware.verifyToken, productController.toggleFavorite);
 router.post("/:id/favorite", verifyToken, productController.toggleFavorite);
 
+// Ghi nhận hành vi chi tiết (view_item > 5s, click_item, beacon flush)
+router.post("/behavior", optionalVerifyToken, productController.recordBehavior);
+
 // Ghi nhận lượt xem không cần auth (tùy chọn)
 router.post("/:id/view", optionalVerifyToken, productController.recordView);
 

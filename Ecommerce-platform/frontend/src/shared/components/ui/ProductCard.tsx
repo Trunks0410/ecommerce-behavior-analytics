@@ -6,6 +6,7 @@ import { useProductDetail } from "@/hooks/useProducts";
 import { useAddToCart } from "@/hooks/useCart";
 import { createPortal } from "react-dom";
 import { useLanguage } from "@/shared/context/LanguageContext";
+import productService from "@/services/productService";
 
 interface ProductCardProps {
   id: string;
@@ -44,8 +45,8 @@ const ProductCard = ({
   const [showModal, setShowModal] = useState(false);
   const { t } = useLanguage();
 
-  const rawImage = image.startsWith('http') || image.startsWith('data:') || image.startsWith('/placeholder') 
-    ? image 
+  const rawImage = image.startsWith('http') || image.startsWith('data:') || image.startsWith('/placeholder')
+    ? image
     : `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8080"}${image.startsWith('/') ? '' : '/'}${image}`;
 
   const finalImage = rawImage.includes("cloudinary.com") && rawImage.includes("/upload/")
@@ -53,9 +54,16 @@ const ProductCard = ({
     : rawImage;
 
   // Calculate discount percentage
-  const discountPercent = originalPrice && originalPrice > price 
-    ? Math.round(((originalPrice - price) / originalPrice) * 100) 
+  const discountPercent = originalPrice && originalPrice > price
+    ? Math.round(((originalPrice - price) / originalPrice) * 100)
     : null;
+
+  const handleProductClick = () => {
+    const pid = Number(id);
+    if (Number.isFinite(pid) && pid > 0) {
+      productService.recordBehavior(pid, "click_item", null, { productName: name, price }).catch(() => { });
+    }
+  };
 
   if (layout === "list") {
     return (
@@ -63,7 +71,7 @@ const ProductCard = ({
         <div className="group relative flex flex-col sm:flex-row bg-white dark:bg-slate-800 border border-gray-100 dark:border-slate-700/60 rounded-xl overflow-hidden transition-all duration-200 hover:shadow-md hover:border-[#ee4d2d]/40 p-3 gap-4 items-center">
           {/* Thumbnail */}
           <div className="relative w-full sm:w-36 sm:h-36 h-48 shrink-0 rounded-lg overflow-hidden bg-gray-50 dark:bg-slate-900">
-            <Link to={`/products/${id}`} className="block w-full h-full">
+            <Link to={`/products/${id}`} onClick={handleProductClick} className="block w-full h-full">
               <img
                 src={finalImage}
                 alt={name}
@@ -166,7 +174,7 @@ const ProductCard = ({
       <div className="group relative flex flex-col bg-white dark:bg-slate-800 border border-gray-100 dark:border-slate-700/60 rounded-lg overflow-hidden transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 hover:border-[#ee4d2d]/40">
         {/* Image Container - Shopee 1:1 Aspect Ratio */}
         <div className="relative aspect-square overflow-hidden bg-gray-50 dark:bg-slate-900">
-          <Link to={`/products/${id}`} className="block w-full h-full">
+          <Link to={`/products/${id}`} onClick={handleProductClick} className="block w-full h-full">
             <img
               src={finalImage}
               alt={name}
@@ -196,7 +204,7 @@ const ProductCard = ({
           )}
 
           {/* Quick Add Button - Floating Shopee Style */}
-          <button 
+          <button
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -213,7 +221,7 @@ const ProductCard = ({
         <div className="p-3 flex flex-col flex-1 justify-between space-y-1.5">
           {/* Shop name if present */}
           {shop && (
-            <Link 
+            <Link
               to={`/shop/${shop.id}`}
               onClick={(e) => e.stopPropagation()}
               className="text-[11px] text-gray-500 dark:text-slate-400 hover:text-[#ee4d2d] transition-colors truncate font-medium"
@@ -223,8 +231,8 @@ const ProductCard = ({
           )}
 
           {/* Product Name (2 Lines Max) */}
-          <Link 
-            to={`/products/${id}`} 
+          <Link
+            to={`/products/${id}`}
             className="text-xs sm:text-[13px] font-normal text-gray-800 dark:text-slate-100 line-clamp-2 hover:text-[#ee4d2d] transition-colors leading-snug min-h-[34px]"
             title={name}
           >
@@ -312,10 +320,10 @@ const AddToCartModal = ({
   // Compute variant data
   const colorsData = product?.variants
     ? Array.from(
-        new Map(
-          product.variants.map((v) => [v.color, v.color_hex || "#888888"]),
-        ).entries(),
-      ).map(([name, hex]) => ({ name, hex }))
+      new Map(
+        product.variants.map((v) => [v.color, v.color_hex || "#888888"]),
+      ).entries(),
+    ).map(([name, hex]) => ({ name, hex }))
     : [];
 
   const sizes = Array.from(
@@ -333,13 +341,13 @@ const AddToCartModal = ({
   const variantWithImage = product?.variants?.find(
     (v: any) => v.color === selectedColor && v.image_url
   );
-  
+
   const currentImage = variantWithImage?.image_url || productImage || "";
 
   const finalProductImage = !currentImage
     ? "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?q=80&w=400"
-    : (currentImage.startsWith('http') || currentImage.startsWith('data:') || currentImage.startsWith('/placeholder') 
-      ? currentImage 
+    : (currentImage.startsWith('http') || currentImage.startsWith('data:') || currentImage.startsWith('/placeholder')
+      ? currentImage
       : `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8088"}${currentImage.startsWith('/') ? '' : '/'}${currentImage}`);
 
   const currentStock = activeVariant
@@ -442,11 +450,10 @@ const AddToCartModal = ({
                       <button
                         key={c.name}
                         onClick={() => setSelectedColor(c.name)}
-                        className={`px-3 py-1.5 text-xs rounded-md border transition-all cursor-pointer ${
-                          selectedColor === c.name
-                            ? "border-[#ee4d2d] bg-[#fef0ed] text-[#ee4d2d] font-bold"
-                            : "border-gray-200 dark:border-slate-700 hover:border-gray-300 text-gray-700 dark:text-slate-300"
-                        }`}
+                        className={`px-3 py-1.5 text-xs rounded-md border transition-all cursor-pointer ${selectedColor === c.name
+                          ? "border-[#ee4d2d] bg-[#fef0ed] text-[#ee4d2d] font-bold"
+                          : "border-gray-200 dark:border-slate-700 hover:border-gray-300 text-gray-700 dark:text-slate-300"
+                          }`}
                       >
                         {c.name}
                       </button>
@@ -466,11 +473,10 @@ const AddToCartModal = ({
                       <button
                         key={s}
                         onClick={() => setSelectedSize(s)}
-                        className={`px-3 py-1.5 text-xs rounded-md border transition-all cursor-pointer ${
-                          selectedSize === s
-                            ? "border-[#ee4d2d] bg-[#fef0ed] text-[#ee4d2d] font-bold"
-                            : "border-gray-200 dark:border-slate-700 hover:border-gray-300 text-gray-700 dark:text-slate-300"
-                        }`}
+                        className={`px-3 py-1.5 text-xs rounded-md border transition-all cursor-pointer ${selectedSize === s
+                          ? "border-[#ee4d2d] bg-[#fef0ed] text-[#ee4d2d] font-bold"
+                          : "border-gray-200 dark:border-slate-700 hover:border-gray-300 text-gray-700 dark:text-slate-300"
+                          }`}
                       >
                         {s}
                       </button>
@@ -510,11 +516,10 @@ const AddToCartModal = ({
               {/* Message Alert */}
               {message && (
                 <div
-                  className={`p-2.5 rounded-lg text-xs font-medium ${
-                    message.type === "success"
-                      ? "bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-300"
-                      : "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300"
-                  }`}
+                  className={`p-2.5 rounded-lg text-xs font-medium ${message.type === "success"
+                    ? "bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-300"
+                    : "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300"
+                    }`}
                 >
                   {message.text}
                 </div>

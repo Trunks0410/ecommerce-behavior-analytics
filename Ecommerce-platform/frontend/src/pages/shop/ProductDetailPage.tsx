@@ -74,7 +74,7 @@ const ProductDetailPage = () => {
   // API hooks
   const recordViewMutation = useRecordView();
   const toggleFavoriteMutation = useToggleFavorite();
-  const { data: favorites } = useFavorites();
+  const { data: favorites } = useFavorites({ enabled: isAuthenticated });
 
   // Tab reviews
   const [reviewPage, setReviewPage] = useState(1);
@@ -84,11 +84,24 @@ const ProductDetailPage = () => {
     5,
   );
 
-  // Ghi nhận lượt xem 1 lần khi load product thành công
+  // Ghi nhận lượt xem chất lượng (view_item > 5s) + flush buffer bằng sendBeacon khi đóng/chuyển tab
   useEffect(() => {
-    if (product?.id) {
+    if (!product?.id) return;
+    const viewTimer = window.setTimeout(() => {
       recordViewMutation.mutate(product.id);
-    }
+    }, 5000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        import("@/services/productService").then((m) => m.default.flushBehaviorBeacon()).catch(() => {});
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.clearTimeout(viewTimer);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, [product?.id]);
 
   const isFavorite = favorites?.some((f: any) => f.product_id === product?.id);

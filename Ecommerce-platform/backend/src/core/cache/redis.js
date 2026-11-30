@@ -41,6 +41,8 @@ redisClient?.on("error", (error) => {
   console.error("Redis client error:", error.message);
 });
 
+export const getRedisClient = () => redisClient;
+
 export const initializeRedis = () => {
   if (!redisClient) {
     console.info("In-memory cache enabled (REDIS_URL is not configured).");

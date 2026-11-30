@@ -114,30 +114,84 @@ const productService = {
     return response.data;
   },
 
-  // Record View
-  recordView: async (productId: number, userId?: number | string | null) => {
+  getBehaviorSessionId: (): string => {
     try {
-      const idNum = Number(productId);
-      if (idNum > 0) {
+      const key = "meemart_behavior_session_id";
+      let sid = sessionStorage.getItem(key);
+      if (!sid) {
+        sid = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        sessionStorage.setItem(key, sid);
+      }
+      return sid;
+    } catch {
+      return "sess_fallback";
+    }
+  },
+
+  // Record Behavior (click_item = 1.5, view_item > 5s = 1.0)
+  recordBehavior: async (
+    productId: number,
+    eventType: "view_item" | "click_item" | "wishlist" | "add_to_cart" | "purchase",
+    userId?: number | string | null,
+    meta?: Record<string, any>
+  ) => {
+    const idNum = Number(productId);
+    if (!Number.isFinite(idNum) || idNum <= 0) return null;
+
+    if (eventType === "view_item" || eventType === "click_item") {
+      try {
         const key = productService.getRecentViewedStorageKey(userId);
         const current = productService.getRecentViewedIds(userId).filter((id) => id !== idNum);
-        localStorage.setItem(
-          key,
-          JSON.stringify([idNum, ...current].slice(0, 15))
-        );
+        localStorage.setItem(key, JSON.stringify([idNum, ...current].slice(0, 15)));
+      } catch {
+        // ignore storage errors
       }
-    } catch {
-      // ignore storage errors
     }
 
+    const sessionId = productService.getBehaviorSessionId();
+    const payload = {
+      productId: idNum,
+      eventType,
+      timestamp: Date.now(),
+      sessionId,
+      meta,
+    };
+
     try {
-      const response = await axiosClient.post(`/products/${productId}/view`);
+      const response = await axiosClient.post("/products/behavior", payload, {
+        headers: { "X-Session-Id": sessionId },
+      });
       return response.data;
-    } catch (e) {
-      // Fallback for not logged in
-      const response = await publicAxios.post(`/products/${productId}/view`);
-      return response.data;
+    } catch {
+      try {
+        const response = await publicAxios.post("/products/behavior", payload, {
+          headers: { "X-Session-Id": sessionId },
+        });
+        return response.data;
+      } catch {
+        return null;
+      }
     }
+  },
+
+  // Flush RAM buffer trên backend khi người dùng ẩn/đóng tab (navigator.sendBeacon)
+  flushBehaviorBeacon: () => {
+    if (typeof navigator === "undefined" || typeof navigator.sendBeacon !== "function") return;
+    try {
+      const baseUrl = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8080").replace(/\/+$/, "");
+      const sessionId = productService.getBehaviorSessionId();
+      const blob = new Blob([JSON.stringify({ sessionId, flush: true })], {
+        type: "application/json",
+      });
+      navigator.sendBeacon(`${baseUrl}/products/behavior`, blob);
+    } catch {
+      // ignore beacon errors
+    }
+  },
+
+  // Record View
+  recordView: async (productId: number, userId?: number | string | null) => {
+    return productService.recordBehavior(productId, "view_item", userId);
   },
 };
 

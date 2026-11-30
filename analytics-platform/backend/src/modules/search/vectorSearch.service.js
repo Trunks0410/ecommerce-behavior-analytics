@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import zlib from "zlib";
 import { fileURLToPath } from "url";
+import gnnService from "./gnn.service.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -144,12 +145,118 @@ class VectorSearchEngine {
   constructor() {
     this.ready = false;
     this.vectors = null; // Float32Array ma trận N x 2048
-    this.metadata = null; // Danh sách metadata (title, item_id, sync_index)
+    this.metadata = null; // Danh sách metadata (title, item_id, sync_index, product_id)
+    this.idToIndex = new Map(); // Ánh xạ product_id thực -> row index trong ma trận vector
+    this.indexToId = new Int32Array(0); // Ánh xạ row index -> product_id thực
+    this.coPurchaseMap = new Map(); // Map<sourceProductId, Map<targetProductId, score>>
+    this.userEmaVectors = new Map(); // Map<string, { vector: Float32Array, updatedAt: number, anchorIds: number[] }>
     this.totalRecords = 0;
     this.vectorDim = 2048;
     this.modelName = "Qwen3-VL-Embedding-2B (Multimodal)";
     this.translationCache = new Map();
     this.queryVectorCache = new Map();
+  }
+
+  buildIdIndex() {
+    this.idToIndex = new Map();
+    this.indexToId = new Int32Array(this.totalRecords);
+    for (let i = 0; i < this.totalRecords; i++) {
+      const meta = this.metadata[i];
+      const realId = Number(meta?.product_id ?? meta?.id ?? meta?.sync_index ?? i + 1);
+      const safeId = Number.isFinite(realId) && realId > 0 ? realId : i + 1;
+      this.idToIndex.set(safeId, i);
+      this.indexToId[i] = safeId;
+    }
+  }
+
+  getRowIndex(productId) {
+    const pid = Number(productId);
+    if (!Number.isFinite(pid) || pid <= 0) return -1;
+    const idx = this.idToIndex.get(pid);
+    return idx !== undefined && idx >= 0 && idx < this.totalRecords ? idx : -1;
+  }
+
+  getProductId(rowIdx) {
+    if (rowIdx < 0 || rowIdx >= this.totalRecords) return -1;
+    return this.indexToId[rowIdx] || rowIdx + 1;
+  }
+
+  getMetadataById(productId) {
+    const idx = this.getRowIndex(productId);
+    return idx >= 0 ? this.metadata[idx] : null;
+  }
+
+  getVectorDataDir() {
+    const metaPath = this.findFile("product_metadata.json");
+    if (metaPath) return path.dirname(metaPath);
+    return path.resolve(__dirname, "../../../vector-data");
+  }
+
+  loadCoPurchaseMatrix() {
+    try {
+      const matrixPath = this.findFile("co_purchase_matrix.json");
+      if (!matrixPath) return 0;
+      const raw = fs.readFileSync(matrixPath, "utf-8");
+      const parsed = JSON.parse(raw);
+      const result = this.syncCoPurchaseMatrix(parsed, { persist: false });
+      console.log(`✅ [SEARCH ENGINE] Đã nạp snapshot Co-Purchase (${result.sourceCount} sản phẩm gốc, ${result.pairCount} cặp).`);
+      return result.pairCount;
+    } catch (err) {
+      console.warn(`⚠️ [SEARCH ENGINE] Không thể nạp co_purchase_matrix.json: ${err.message}`);
+      return 0;
+    }
+  }
+
+  syncCoPurchaseMatrix(matrixObj = {}, { persist = true } = {}) {
+    const nextMap = new Map();
+    const serializable = {};
+    let pairCount = 0;
+
+    if (matrixObj && typeof matrixObj === "object") {
+      for (const [srcKey, targets] of Object.entries(matrixObj)) {
+        const srcId = Number(srcKey);
+        if (!Number.isFinite(srcId) || srcId <= 0 || !targets || typeof targets !== "object") continue;
+
+        const targetMap = new Map();
+        const targetObj = {};
+        for (const [dstKey, rawScore] of Object.entries(targets)) {
+          const dstId = Number(dstKey);
+          const score = Number(rawScore);
+          if (!Number.isFinite(dstId) || dstId <= 0 || dstId === srcId) continue;
+          if (!Number.isFinite(score) || score <= 0) continue;
+          const clamped = Math.min(1, Math.max(0, score));
+          targetMap.set(dstId, clamped);
+          targetObj[dstId] = Number(clamped.toFixed(6));
+          pairCount++;
+        }
+
+        if (targetMap.size > 0) {
+          nextMap.set(srcId, targetMap);
+          serializable[srcId] = targetObj;
+        }
+      }
+    }
+
+    this.coPurchaseMap = nextMap;
+
+    let persistedPath = null;
+    if (persist) {
+      try {
+        const dir = this.getVectorDataDir();
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        persistedPath = path.join(dir, "co_purchase_matrix.json");
+        fs.writeFileSync(persistedPath, JSON.stringify(serializable, null, 2), "utf-8");
+      } catch (err) {
+        console.warn(`⚠️ [CO-PURCHASE] Không thể lưu snapshot ra đĩa: ${err.message}`);
+        persistedPath = null;
+      }
+    }
+
+    return {
+      sourceCount: nextMap.size,
+      pairCount,
+      persistedPath,
+    };
   }
 
   findFile(filename) {
@@ -206,6 +313,10 @@ class VectorSearchEngine {
         }
       }
 
+      this.buildIdIndex();
+      this.loadCoPurchaseMatrix();
+      gnnService.loadFromDisk();
+
       this.ready = true;
       console.log(`✅ [SEARCH ENGINE] Khởi tạo thành công! Đã nạp ${this.totalRecords} vector (${this.vectorDim} chiều) vào RAM.`);
       return true;
@@ -224,6 +335,11 @@ class VectorSearchEngine {
       ready: this.ready,
       total_vectors: this.totalRecords,
       vector_dim: this.vectorDim,
+      co_purchase_sources: this.coPurchaseMap.size,
+      ema_users_cached: this.userEmaVectors.size,
+      gnn_ready: gnnService.ready,
+      gnn_fraud_clusters: gnnService.fraudClusters.length,
+      projection_configured: Boolean((process.env.PROJECTION_SERVICE_URL || "").trim()),
     };
   }
 
@@ -291,8 +407,8 @@ class VectorSearchEngine {
   getSimilarProducts(productId, limit = 6) {
     if (!this.ready || !productId) return [];
 
-    const targetIdx = Number(productId) - 1;
-    if (targetIdx < 0 || targetIdx >= this.totalRecords) return [];
+    const targetIdx = this.getRowIndex(productId);
+    if (targetIdx < 0) return [];
 
     const targetOffset = targetIdx * this.vectorDim;
     const scores = [];
@@ -305,7 +421,7 @@ class VectorSearchEngine {
       for (let d = 0; d < this.vectorDim; d++) {
         dot += this.vectors[targetOffset + d] * this.vectors[rowOffset + d];
       }
-      scores.push({ id: i + 1, score: dot });
+      scores.push({ id: this.getProductId(i), score: dot });
     }
 
     scores.sort((a, b) => b.score - a.score);
@@ -331,7 +447,8 @@ class VectorSearchEngine {
     const mismatchedDevices = ["ipad", "tablet", "laptop", "macbook", "notebook", "sleeve", "kindle"];
 
     const scored = candidates.map((item) => {
-      const titleLower = (this.metadata[item.id - 1]?.title || "").toLowerCase();
+      const meta = this.getMetadataById(item.id);
+      const titleLower = (meta?.title || "").toLowerCase();
       const titleTokens = new Set(titleLower.split(/[^a-z0-9]+/).filter(Boolean));
 
       // 1. Điểm khớp từ vựng & đồng nghĩa ngành hàng (Lexical & Synonym Match với Word Boundary)
@@ -392,7 +509,7 @@ class VectorSearchEngine {
         finalScore,
         semanticScore: item.score,
         lexicalScore,
-        title: this.metadata[item.id - 1]?.title,
+        title: meta?.title,
       };
     });
 
@@ -406,23 +523,23 @@ class VectorSearchEngine {
   }
 
   /**
-   * Lấy vector embedding trực tiếp từ Qwen3-VL /embed (hỗ trợ đa ngôn ngữ Việt/Anh/Đức)
+   * Lấy vector embedding 2048d từ endpoint ngoài (Qwen3-VL /embed hoặc Lightweight Projection /embed)
    */
-  async getQueryEmbeddingFromModel(rawQuery) {
-    const cacheKey = rawQuery.toLowerCase();
+  async fetchQueryEmbedding(baseUrl, rawQuery, cachePrefix = "model", timeoutMs = 3000) {
+    const cleanUrl = (baseUrl || "").replace(/\/+$/, "");
+    if (!cleanUrl) return null;
+
+    const cacheKey = `${cachePrefix}:${rawQuery.toLowerCase()}`;
     if (this.queryVectorCache.has(cacheKey)) {
       return this.queryVectorCache.get(cacheKey);
     }
 
-    const modelInferenceUrl = (process.env.MODEL_INFERENCE_URL || "").replace(/\/+$/, "");
-    if (!modelInferenceUrl) return null;
-
     try {
-      const res = await fetch(`${modelInferenceUrl}/embed`, {
+      const res = await fetch(`${cleanUrl}/embed`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: rawQuery }),
-        signal: AbortSignal.timeout(3000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) return null;
 
@@ -449,9 +566,17 @@ class VectorSearchEngine {
       this.queryVectorCache.set(cacheKey, qVec);
       return qVec;
     } catch (err) {
-      console.warn(`⚠️ [SEARCH EMBED] Qwen3-VL /embed fallback to anchors (${err.message})`);
+      console.warn(`⚠️ [SEARCH EMBED:${cachePrefix}] /embed fallback (${err.message})`);
       return null;
     }
+  }
+
+  async getQueryEmbeddingFromModel(rawQuery) {
+    return this.fetchQueryEmbedding(process.env.MODEL_INFERENCE_URL, rawQuery, "model", 3000);
+  }
+
+  async getQueryEmbeddingFromProjection(rawQuery) {
+    return this.fetchQueryEmbedding(process.env.PROJECTION_SERVICE_URL, rawQuery, "projection", 2000);
   }
 
   /**
@@ -484,13 +609,23 @@ class VectorSearchEngine {
       )
     );
 
-    // Ưu tiên gọi Qwen3-VL /embed (hiểu đa ngôn ngữ Việt/Anh trực tiếp)
+    // Ưu tiên gọi Qwen3-VL /embed hoặc Lightweight Projection (384 -> 2048)
     // Dùng englishQuery nếu dịch được sang tiếng Anh chuẩn hoặc cleanQuery nếu không
     const embedInput =
       englishQuery && englishQuery.toLowerCase() !== cleanQuery.toLowerCase()
         ? `${englishQuery} (${cleanQuery})`
         : cleanQuery;
-    let qVec = mode !== "ram" ? await this.getQueryEmbeddingFromModel(embedInput) : null;
+    let qVec = null;
+    if (mode === "projection") {
+      qVec = await this.getQueryEmbeddingFromProjection(cleanQuery);
+    } else if (mode === "model") {
+      qVec = await this.getQueryEmbeddingFromModel(embedInput);
+    } else if (mode !== "ram") {
+      qVec = await this.getQueryEmbeddingFromModel(embedInput);
+      if (!qVec) {
+        qVec = await this.getQueryEmbeddingFromProjection(cleanQuery);
+      }
+    }
 
     // Fallback Stage 1B: Dựng Query Vector Centroid từ Anchor Items có ranh giới từ
     if (!qVec) {
@@ -546,7 +681,7 @@ class VectorSearchEngine {
       for (let d = 0; d < this.vectorDim; d++) {
         dot += qVec[d] * this.vectors[rowOffset + d];
       }
-      candidateScores.push({ id: i + 1, score: dot });
+      candidateScores.push({ id: this.getProductId(i), score: dot });
     }
 
     candidateScores.sort((a, b) => b.score - a.score);
@@ -558,7 +693,7 @@ class VectorSearchEngine {
         finalScore: item.score,
         semanticScore: item.score,
         lexicalScore: 0,
-        title: this.metadata[item.id - 1]?.title,
+        title: this.getMetadataById(item.id)?.title,
       }));
     }
 
@@ -639,7 +774,7 @@ class VectorSearchEngine {
         dot += qVec[d] * this.vectors[rowOffset + d];
       }
       scores.push({
-        id: i + 1,
+        id: this.getProductId(i),
         score: dot,
         semanticScore: dot,
         title: this.metadata[i]?.title,
@@ -661,10 +796,10 @@ class VectorSearchEngine {
     const validAnchors = [];
     const seenIdx = new Set();
     for (const id of viewedProductIds) {
-      const idx = Number(id) - 1;
-      if (idx >= 0 && idx < this.totalRecords && !seenIdx.has(idx)) {
+      const idx = this.getRowIndex(id);
+      if (idx >= 0 && !seenIdx.has(idx)) {
         seenIdx.add(idx);
-        const pid = idx + 1;
+        const pid = this.getProductId(idx);
         const pos = validAnchors.length;
         const weight = Math.pow(0.85, pos) * (Number(signalWeights?.[pid]) || 1.0);
         validAnchors.push({ idx, pid, weight });
@@ -682,7 +817,7 @@ class VectorSearchEngine {
       const anchorOffset = anchor.idx * this.vectorDim;
       const list = [];
       for (let i = 0; i < this.totalRecords; i++) {
-        const pid = i + 1;
+        const pid = this.getProductId(i);
         if (viewedSet.has(pid)) continue;
 
         let dot = 0;
@@ -725,27 +860,23 @@ class VectorSearchEngine {
   }
 
   /**
-   * Giai đoạn 1 & 2: Pipeline Gợi ý 2048-dim (Interaction Weight + Time Decay + Top-K + Filtering/Soft Penalty)
-   * @param {Array<{productId: number, eventType?: string, weight?: number, timestamp?: number}>} interactions
-   * @param {number} limit
-   * @param {object} options
+   * Tính vector batch chuẩn hóa L2 từ mảng interactions (Weight + Time Decay)
    */
-  recommendWithBehaviorPipeline(interactions = [], limit = 10, options = {}) {
-    if (!this.ready || !Array.isArray(interactions) || interactions.length === 0) return [];
+  computeBatchVector(interactions = [], options = {}) {
+    if (!this.ready || !Array.isArray(interactions) || interactions.length === 0) {
+      return { vector: null, anchorIds: [], totalWeight: 0 };
+    }
 
     const now = Number(options.now) || Date.now();
-    const lambdaPerHour = Number(process.env.REC_TIME_DECAY_LAMBDA) || 0.03;
-    const filterMode = String(options.filterMode || "hard").toLowerCase();
-    const excludeInCart = options.excludeInCart !== false;
-
-    const userVec = new Float32Array(this.vectorDim);
+    const lambdaPerHour = Number(options.lambdaPerHour ?? process.env.REC_TIME_DECAY_LAMBDA) || 0.03;
+    const vec = new Float32Array(this.vectorDim);
     let totalWeight = 0;
     const anchorIds = [];
 
     for (const item of interactions.slice(0, 20)) {
       const pid = Number(item?.productId);
-      const idx = pid - 1;
-      if (idx < 0 || idx >= this.totalRecords) continue;
+      const idx = this.getRowIndex(pid);
+      if (idx < 0) continue;
 
       const w = EVENT_WEIGHTS[item.eventType] || Number(item.weight) || 1.0;
       const ts = Number(item.timestamp);
@@ -754,25 +885,142 @@ class VectorSearchEngine {
 
       const rowOffset = idx * this.vectorDim;
       for (let d = 0; d < this.vectorDim; d++) {
-        userVec[d] += decayWeight * this.vectors[rowOffset + d];
+        vec[d] += decayWeight * this.vectors[rowOffset + d];
       }
       totalWeight += decayWeight;
       anchorIds.push(pid);
     }
 
-    if (totalWeight === 0) return [];
+    if (totalWeight === 0) {
+      return { vector: null, anchorIds: [], totalWeight: 0 };
+    }
 
     let norm = 0;
     for (let d = 0; d < this.vectorDim; d++) {
-      userVec[d] /= totalWeight;
-      norm += userVec[d] * userVec[d];
+      vec[d] /= totalWeight;
+      norm += vec[d] * vec[d];
     }
     norm = Math.sqrt(norm);
     if (norm > 0) {
       for (let d = 0; d < this.vectorDim; d++) {
-        userVec[d] /= norm;
+        vec[d] /= norm;
       }
     }
+
+    return { vector: vec, anchorIds, totalWeight };
+  }
+
+  /**
+   * Streaming EMA V_user (8 KB / user):
+   * V_user^(new) = Normalize((1 - gamma) * exp(-lambda * dt) * V_user^(old) + gamma * V_batch)
+   */
+  updateUserEmaVector(userId, interactions = [], options = {}) {
+    if (!this.ready || !userId) return null;
+    const key = String(userId);
+    const now = Number(options.now) || Date.now();
+    const gamma = Math.min(1, Math.max(0.05, Number(options.gamma ?? process.env.REC_EMA_GAMMA) || 0.35));
+    const lambdaPerHour = Number(options.lambdaPerHour ?? process.env.REC_TIME_DECAY_LAMBDA) || 0.03;
+
+    const { vector: batchVec, anchorIds } = this.computeBatchVector(interactions, { now, lambdaPerHour });
+    if (!batchVec) return null;
+
+    const existing = this.userEmaVectors.get(key);
+    let nextVec = new Float32Array(this.vectorDim);
+    let mergedAnchors = anchorIds;
+
+    if (existing && existing.vector) {
+      const dtHours = Math.max(0, (now - existing.updatedAt) / 3600000);
+      const oldFactor = (1 - gamma) * Math.exp(-lambdaPerHour * dtHours);
+      let norm = 0;
+      for (let d = 0; d < this.vectorDim; d++) {
+        const val = oldFactor * existing.vector[d] + gamma * batchVec[d];
+        nextVec[d] = val;
+        norm += val * val;
+      }
+      norm = Math.sqrt(norm);
+      if (norm > 0) {
+        for (let d = 0; d < this.vectorDim; d++) nextVec[d] /= norm;
+      }
+      mergedAnchors = Array.from(new Set([...anchorIds, ...(existing.anchorIds || [])])).slice(0, 20);
+    } else {
+      nextVec = batchVec;
+    }
+
+    // Giới hạn RAM tối đa 50.000 user (~400MB worst-case)
+    if (this.userEmaVectors.size >= 50000 && !this.userEmaVectors.has(key)) {
+      const oldestKey = this.userEmaVectors.keys().next().value;
+      this.userEmaVectors.delete(oldestKey);
+    }
+
+    this.userEmaVectors.set(key, {
+      vector: nextVec,
+      updatedAt: now,
+      anchorIds: mergedAnchors,
+    });
+
+    return {
+      userId: key,
+      updatedAt: now,
+      dimension: this.vectorDim,
+      hasPrevious: Boolean(existing),
+      anchorCount: mergedAnchors.length,
+    };
+  }
+
+  getUserEmaVector(userId) {
+    if (!userId) return null;
+    return this.userEmaVectors.get(String(userId)) || null;
+  }
+
+  clearUserEmaVector(userId) {
+    if (!userId) return false;
+    return this.userEmaVectors.delete(String(userId));
+  }
+
+  /**
+   * Giai đoạn 1 & 2: Pipeline Gợi ý 2048-dim (Interaction Weight + Time Decay + Streaming EMA + Top-K + Filtering/Soft Penalty + Co-Purchase)
+   * @param {Array<{productId: number, eventType?: string, weight?: number, timestamp?: number}>} interactions
+   * @param {number} limit
+   * @param {object} options
+   */
+  recommendWithBehaviorPipeline(interactions = [], limit = 10, options = {}) {
+    if (!this.ready) return [];
+
+    const now = Number(options.now) || Date.now();
+    const lambdaPerHour = Number(options.lambdaPerHour ?? process.env.REC_TIME_DECAY_LAMBDA) || 0.03;
+    const filterMode = String(options.filterMode || "hard").toLowerCase();
+    const excludeInCart = options.excludeInCart !== false;
+    const gamma = Math.min(1, Math.max(0.05, Number(options.gamma ?? process.env.REC_EMA_GAMMA) || 0.35));
+
+    const { vector: batchVec, anchorIds: liveAnchors } = this.computeBatchVector(interactions, { now, lambdaPerHour });
+    const emaEntry = options.userId ? this.getUserEmaVector(options.userId) : null;
+
+    let userVec = null;
+    let anchorIds = liveAnchors;
+
+    if (emaEntry && emaEntry.vector && batchVec) {
+      const dtHours = Math.max(0, (now - emaEntry.updatedAt) / 3600000);
+      const oldFactor = (1 - gamma) * Math.exp(-lambdaPerHour * dtHours);
+      userVec = new Float32Array(this.vectorDim);
+      let norm = 0;
+      for (let d = 0; d < this.vectorDim; d++) {
+        const val = oldFactor * emaEntry.vector[d] + gamma * batchVec[d];
+        userVec[d] = val;
+        norm += val * val;
+      }
+      norm = Math.sqrt(norm);
+      if (norm > 0) {
+        for (let d = 0; d < this.vectorDim; d++) userVec[d] /= norm;
+      }
+      anchorIds = Array.from(new Set([...liveAnchors, ...(emaEntry.anchorIds || [])])).slice(0, 20);
+    } else if (batchVec) {
+      userVec = batchVec;
+    } else if (emaEntry && emaEntry.vector) {
+      userVec = emaEntry.vector;
+      anchorIds = emaEntry.anchorIds || [];
+    }
+
+    if (!userVec) return [];
 
     const purchasedSet = new Set((options.purchasedIds || []).map(Number));
     const softPurchasedSet = new Set((options.softPurchasedIds || []).map(Number));
@@ -782,7 +1030,7 @@ class VectorSearchEngine {
     // Stage 1: Truy xuất Top-K rộng (tối thiểu 50 ứng viên)
     const candidates = [];
     for (let i = 0; i < this.totalRecords; i++) {
-      const pid = i + 1;
+      const pid = this.getProductId(i);
       if (filterMode === "hard" && purchasedSet.has(pid)) continue;
       if (excludeInCart && inCartSet.has(pid)) continue;
 
@@ -798,9 +1046,13 @@ class VectorSearchEngine {
     const poolSize = Math.max(50, (Number(limit) || 10) * 5);
     const topCandidates = candidates.slice(0, poolSize);
 
-    // Stage 2: Soft Penalty & Co-Purchase (nếu đã có ma trận mua kèm)
+    // Stage 2: Soft Penalty + Co-Purchase + GNN (LightGCN / Inductive GraphSAGE)
     const coMap = this.coPurchaseMap instanceof Map ? this.coPurchaseMap : null;
     const hasCoPurchase = Boolean(coMap && coMap.size > 0);
+    const liveGnnUserVec = gnnService.ready
+      ? gnnService.getLiveUserVector(options.userId, interactions, gamma)
+      : null;
+    const hasGnn = Boolean(liveGnnUserVec);
 
     const reranked = topCandidates.map((cand) => {
       let coScore = 0;
@@ -811,6 +1063,8 @@ class VectorSearchEngine {
         }
       }
 
+      const gnnScore = hasGnn ? gnnService.scoreItem(liveGnnUserVec, cand.id) : 0;
+
       let penalty = 1.0;
       if (softPurchasedSet.has(cand.id) || (filterMode === "soft" && purchasedSet.has(cand.id))) {
         penalty = 0.2;
@@ -818,13 +1072,21 @@ class VectorSearchEngine {
         penalty = 0.5;
       }
 
-      const baseScore = hasCoPurchase ? 0.7 * cand.cosine + 0.3 * coScore : cand.cosine;
+      let baseScore = cand.cosine;
+      if (hasGnn && hasCoPurchase) {
+        baseScore = 0.5 * cand.cosine + 0.35 * gnnScore + 0.15 * coScore;
+      } else if (hasGnn) {
+        baseScore = 0.6 * cand.cosine + 0.4 * gnnScore;
+      } else if (hasCoPurchase) {
+        baseScore = 0.7 * cand.cosine + 0.3 * coScore;
+      }
       const score = baseScore * penalty;
 
       return {
         id: cand.id,
         score,
         cosine: cand.cosine,
+        gnnScore,
         coPurchase: coScore,
         penalty,
       };

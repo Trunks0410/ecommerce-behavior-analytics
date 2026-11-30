@@ -1,6 +1,7 @@
 import db from "../../database/models/index.js";
 import { Op, Sequelize } from "sequelize";
 import vectorSearchService from "./vectorSearch.service.js";
+import behaviorBufferService from "./behaviorBuffer.service.js";
 import { getOrSetCache } from "../../core/cache/redis.js";
 import translateService from "../translate/translate.service.js";
 
@@ -654,22 +655,38 @@ const toggleFavorite = async (userId, productId) => {
   }
 };
 
-// POST /products/:id/view
-const recordView = async (userId, productId) => {
-  // Tăng view_count của Product
-  await db.Product.increment('view_count', { by: 1, where: { id: productId } });
-
-  if (userId) {
-    const [viewed, created] = await db.UserViewedProduct.findOrCreate({
-      where: { user_id: userId, product_id: productId },
-      defaults: { viewed_at: new Date() }
-    });
-    if (!created) {
-      await viewed.update({ viewed_at: new Date() });
-    }
-  }
-
+// POST /products/:id/view (đẩy vào RAM Buffer 5 phút thay vì INSERT MySQL từng request)
+const recordView = async (userId, productId, sessionId = null) => {
+  const pid = Number(productId);
+  if (!Number.isFinite(pid) || pid <= 0) return false;
+  behaviorBufferService.recordEvent({
+    userId,
+    sessionId,
+    productId: pid,
+    eventType: "view_item",
+    timestamp: Date.now(),
+  });
   return true;
+};
+
+// POST /products/behavior (click_item, view_item > 5s, hoặc batch beacon flush)
+const recordBehavior = async ({ userId = null, sessionId = null, body = {} }) => {
+  const events = Array.isArray(body.events)
+    ? body.events
+    : body.productId || body.product_id
+    ? [body]
+    : [];
+
+  const recorded = behaviorBufferService.recordBatch(events, { userId, sessionId });
+  let flushed = null;
+  if (body.flush === true) {
+    const key = behaviorBufferService.getBufferKey(userId, sessionId);
+    flushed = await behaviorBufferService.flushBuffer(key);
+  }
+  return {
+    recordedCount: recorded.length,
+    flushed,
+  };
 };
 
 // Xáo trộn xen kẽ sản phẩm theo danh mục (kiểu Shopee Gợi ý hôm nay)
@@ -698,7 +715,7 @@ const interleaveProductsByCategory = (products, limit) => {
 };
 
 // GET /products/recommendations
-const getRecommendedProducts = async (userId, viewedIdsParam, limit = 10, lang = "vi") => {
+const getRecommendedProducts = async (userId, viewedIdsParam, limit = 10, lang = "vi", sessionId = null) => {
   const parsedLimit = Number(limit) || 10;
   let browserViewedIds = [];
   const signalWeights = {};
@@ -712,14 +729,22 @@ const getRecommendedProducts = async (userId, viewedIdsParam, limit = 10, lang =
       .filter((n) => !isNaN(n) && n > 0);
   }
 
-  let viewedIds = [...browserViewedIds];
+  // Đọc trực tiếp RAM buffer hiện tại để trang chủ cập nhật tức thì không phải đợi 5 phút
+  const bufferedInteractions = behaviorBufferService.getBufferedInteractions(userId, sessionId);
+  const viewedOftenIds = behaviorBufferService.getViewedOftenProductIds(userId, sessionId, 3);
+  const bufferedProductIds = bufferedInteractions.map((b) => Number(b.productId)).filter((n) => n > 0);
+
+  let viewedIds = Array.from(new Set([...bufferedProductIds, ...browserViewedIds]));
   let purchasedIds = [];
   let cartProductIds = [];
-  const interactions = browserViewedIds.map((pid) => ({
-    productId: pid,
-    eventType: "view_item",
-    timestamp: Date.now(),
-  }));
+  const interactions = [
+    ...bufferedInteractions,
+    ...browserViewedIds.map((pid) => ({
+      productId: pid,
+      eventType: "view_item",
+      timestamp: Date.now(),
+    })),
+  ];
 
   if (userId) {
     const [history, wishlists, cartItems, orderItems] = await Promise.all([
@@ -845,14 +870,16 @@ const getRecommendedProducts = async (userId, viewedIdsParam, limit = 10, lang =
 
   interactions.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
 
-  if ((interactions.length > 0 || viewedIds.length > 0) && vectorSearchService.isReady()) {
+  if ((interactions.length > 0 || viewedIds.length > 0 || userId) && vectorSearchService.isReady()) {
     const overFetchLimit = Math.min(240, Math.max(parsedLimit * 3, 60));
     const recommendedIds = await vectorSearchService.getRecommendationsByUserHistory(
       {
+        userId: userId || undefined,
         interactions: interactions.slice(0, 20),
         viewedProductIds: viewedIds,
         purchasedIds,
         inCartIds: cartProductIds,
+        viewedOftenIds,
         filterMode: "hard",
       },
       overFetchLimit,
@@ -1198,4 +1225,5 @@ export default {
   getRecommendedProducts,
   toggleFavorite,
   recordView,
+  recordBehavior,
 };

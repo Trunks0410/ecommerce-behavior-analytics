@@ -144,11 +144,36 @@ const toggleFavorite = async (req, res, next) => {
 const recordView = async (req, res, next) => {
   try {
     const productId = req.params.id;
-    const userId = req.user ? req.user.id : null; 
+    const userId = req.user ? req.user.id : null;
+    const sessionId = req.headers["x-session-id"] || req.body?.sessionId || req.ip;
 
-    await productService.recordView(userId, productId);
+    await productService.recordView(userId, productId, sessionId);
 
     return res.status(200).json({ message: "Đã ghi nhận lượt xem." });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// POST /products/behavior (hỗ trợ single event, batch events, và sendBeacon flush)
+const recordBehavior = async (req, res, next) => {
+  try {
+    const userId = req.user ? req.user.id : null;
+    let body = req.body;
+    if (typeof body === "string") {
+      try {
+        body = JSON.parse(body);
+      } catch {
+        body = {};
+      }
+    }
+    const sessionId = req.headers["x-session-id"] || body?.sessionId || req.ip;
+    const result = await productService.recordBehavior({
+      userId,
+      sessionId,
+      body: body || {},
+    });
+    return res.status(200).json({ message: "Đã ghi nhận hành vi.", data: result });
   } catch (error) {
     return next(error);
   }
@@ -158,9 +183,10 @@ const recordView = async (req, res, next) => {
 const getRecommendedProducts = async (req, res, next) => {
   try {
     const userId = req.user ? req.user.id : null;
+    const sessionId = req.headers["x-session-id"] || req.query.sessionId || req.ip;
     const { viewedIds, limit = 10 } = req.query;
     const lang = getReqLang(req);
-    const products = await productService.getRecommendedProducts(userId, viewedIds, limit, lang);
+    const products = await productService.getRecommendedProducts(userId, viewedIds, limit, lang, sessionId);
     return res.status(200).json({ message: "Success", data: products });
   } catch (error) {
     return next(error);
@@ -251,5 +277,6 @@ export default {
   syncVectorDatabase,
   toggleFavorite,
   recordView,
+  recordBehavior,
   visualSearch,
 };

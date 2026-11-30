@@ -20,6 +20,7 @@ import blogRouter from "./modules/blog/blog.routes.js";
 import aiChatRouter from "./modules/aiChat/aiChat.routes.js";
 import shipmentRouter from "./modules/shipment/shipment.routes.js";
 import translateRouter from "./modules/translate/translate.routes.js";
+import analyticsRouter from "./modules/analytics/analytics.routes.js";
 
 const router = express.Router();
 
@@ -44,5 +45,6 @@ router.use("/", blogRouter);
 router.use("/", aiChatRouter);
 router.use("/shipments", shipmentRouter);
 router.use("/translate", translateRouter);
+router.use("/analytics", analyticsRouter);
 
 export default router;

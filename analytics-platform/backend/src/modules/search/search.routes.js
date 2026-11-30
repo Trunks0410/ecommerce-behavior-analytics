@@ -5,6 +5,11 @@ import {
   visualSearchProducts,
   getSimilarProducts,
   getRecommendations,
+  syncCoPurchase,
+  updateUserEma,
+  reloadGnn,
+  trainSyncGnn,
+  getGnnInsights,
   upsertVector,
   deleteVector,
   syncDbVectors,
@@ -21,6 +26,11 @@ router.post("/visual", visualSearchProducts);
 router.get("/similar/:productId", getSimilarProducts);
 router.post("/recommend", getRecommendations);
 router.post("/user-history", getRecommendations);
+router.post("/co-purchase-sync", syncCoPurchase);
+router.post("/ema-update", updateUserEma);
+router.post("/gnn-reload", reloadGnn);
+router.post("/gnn-train-sync", trainSyncGnn);
+router.get("/gnn-insights", getGnnInsights);
 
 // Vector management endpoints
 router.get("/status", getHealth);

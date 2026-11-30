@@ -215,6 +215,42 @@ class VectorSearchClient {
   }
 
   /**
+   * Đồng bộ ma trận mua kèm Co-Purchase sang Analytics Service
+   * @param {Record<number, Record<number, number>>} matrix
+   */
+  async syncCoPurchaseMatrix(matrix) {
+    try {
+      const response = await axios.post(
+        `${this.serviceUrl}/api/v1/recommendations/co-purchase-sync`,
+        { matrix, persist: true },
+        { timeout: 30000 }
+      );
+      return response.data;
+    } catch (error) {
+      console.warn(`⚠️ [SEARCH CLIENT] Lỗi đồng bộ Co-Purchase: ${error.message}`);
+      return null;
+    }
+  }
+
+  /**
+   * Gửi batch tương tác sang Analytics Service để cập nhật Streaming EMA V_user
+   */
+  async updateUserEma(userId, interactions = []) {
+    if (!userId || !Array.isArray(interactions) || interactions.length === 0) return null;
+    try {
+      const response = await axios.post(
+        `${this.serviceUrl}/api/v1/recommendations/ema-update`,
+        { userId, interactions },
+        { timeout: 10000 }
+      );
+      return response.data;
+    } catch (error) {
+      console.warn(`⚠️ [SEARCH CLIENT] Lỗi cập nhật Streaming EMA: ${error.message}`);
+      return null;
+    }
+  }
+
+  /**
    * Yêu cầu Analytics Service đồng bộ vector từ Database
    */
   async syncDatabaseVectors() {

@@ -83,6 +83,12 @@ axiosClient.interceptors.response.use(
     if (isUnauthorized) {
       originalRequest._retry = true;
 
+      const { store } = await import("@/app/stores/store");
+      const { accessToken: currentToken, user } = store.getState().auth;
+      if (!currentToken && !user) {
+        return Promise.reject(error);
+      }
+
       try {
         refreshTokenRequest = refreshTokenRequest || refreshToken();
 
@@ -92,7 +98,6 @@ axiosClient.interceptors.response.use(
 
         return axiosClient(originalRequest);
       } catch (refreshError) {
-        const { store } = await import("@/app/stores/store");
         const { logout } = await import("@/app/stores/slices/authSlice");
 
         await publicAxios.post("/auth/logout").catch(() => {});

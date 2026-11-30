@@ -1,5 +1,20 @@
 import authService from "./auth.service.js";
 
+const getRefreshCookieOptions = (req, includeMaxAge = true) => {
+  const isHttps =
+    req.secure ||
+    String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase() === "https";
+  const options = {
+    httpOnly: true,
+    secure: process.env.COOKIE_SECURE === "true" || (process.env.NODE_ENV === "production" && isHttps),
+    sameSite: "lax",
+  };
+  if (includeMaxAge) {
+    options.maxAge = 7 * 24 * 60 * 60 * 1000; // 7 days
+  }
+  return options;
+};
+
 // REGISTER
 const register = async (req, res) => {
   try {
@@ -63,12 +78,7 @@ const login = async (req, res) => {
 
     // Lưu refreshToken vào cookie httpOnly từ HEAD
     if (response.status === 200 && response.data?.refreshToken) {
-      res.cookie("refreshToken", response.data.refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      });
+      res.cookie("refreshToken", response.data.refreshToken, getRefreshCookieOptions(req, true));
       delete response.data.refreshToken;
     }
 
@@ -110,11 +120,7 @@ const logout = async (req, res) => {
     if (refreshToken) {
       await authService.revokeRefreshToken(refreshToken);
     }
-    res.clearCookie("refreshToken", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-    });
+    res.clearCookie("refreshToken", getRefreshCookieOptions(req, false));
     return res.status(200).json({ message: "Logged out successfully" });
   } catch (error) {
     console.error("Logout Error:", error);
@@ -162,12 +168,7 @@ const googleLogin = async (req, res) => {
 
     // Lưu refreshToken vào cookie httpOnly tương tự như login thường
     if (response.status === 200 && response.data?.refreshToken) {
-      res.cookie("refreshToken", response.data.refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      });
+      res.cookie("refreshToken", response.data.refreshToken, getRefreshCookieOptions(req, true));
       delete response.data.refreshToken;
     }
 

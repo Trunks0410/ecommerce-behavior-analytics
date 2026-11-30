@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { axiosClient } from "@/shared/api/axiosClient";
+import { useAppSelector } from "@/app/stores/hooks";
 
 export interface Conversation {
   id: number;
@@ -75,12 +76,14 @@ export const useSendMessage = () => {
 };
 
 export const useUnreadCount = () => {
+  const isAuthenticated = useAppSelector((state) => !!state.auth.accessToken);
   return useQuery({
     queryKey: ["chat", "unreadCount"],
     queryFn: async (): Promise<number> => {
       const response = await axiosClient.get("/chats/unread-count");
       return response.data.data;
     },
+    enabled: isAuthenticated,
     refetchInterval: 30000, // Poll every 30 seconds
   });
 };

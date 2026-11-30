@@ -1,4 +1,5 @@
 import vectorSearchEngine from "./vectorSearch.service.js";
+import gnnService from "./gnn.service.js";
 
 export const getHealth = (req, res) => {
   const status = vectorSearchEngine.getStatus();
@@ -104,22 +105,28 @@ export const getRecommendations = (req, res) => {
     const viewedProductIds = req.body?.viewedProductIds || req.body?.viewedIds || [];
     const signalWeights = req.body?.signalWeights || {};
     const limit = Number(req.body?.limit || req.query.limit) || 10;
+    const userId = req.body?.userId || null;
 
-    const recommended =
-      Array.isArray(interactions) && interactions.length > 0
-        ? vectorSearchEngine.recommendWithBehaviorPipeline(interactions, limit, {
-            purchasedIds: req.body?.purchasedIds || [],
-            softPurchasedIds: req.body?.softPurchasedIds || [],
-            inCartIds: req.body?.inCartIds || [],
-            viewedOftenIds: req.body?.viewedOftenIds || [],
-            filterMode: req.body?.filterMode || "hard",
-            excludeInCart: req.body?.excludeInCart !== false,
-          })
-        : vectorSearchEngine.getRecommendationsByUserHistory(
-            viewedProductIds,
-            limit,
-            signalWeights
-          );
+    const useBehaviorPipeline =
+      (Array.isArray(interactions) && interactions.length > 0) ||
+      Boolean(userId && vectorSearchEngine.getUserEmaVector(userId));
+
+    const recommended = useBehaviorPipeline
+      ? vectorSearchEngine.recommendWithBehaviorPipeline(interactions || [], limit, {
+          userId,
+          purchasedIds: req.body?.purchasedIds || [],
+          softPurchasedIds: req.body?.softPurchasedIds || [],
+          inCartIds: req.body?.inCartIds || [],
+          viewedOftenIds: req.body?.viewedOftenIds || [],
+          filterMode: req.body?.filterMode || "hard",
+          excludeInCart: req.body?.excludeInCart !== false,
+          gamma: req.body?.gamma,
+        })
+      : vectorSearchEngine.getRecommendationsByUserHistory(
+          viewedProductIds,
+          limit,
+          signalWeights
+        );
     const productIds = recommended.map((r) => r.id);
 
     return res.status(200).json({
@@ -136,6 +143,124 @@ export const getRecommendations = (req, res) => {
       error: error.message,
     });
   }
+};
+
+export const syncCoPurchase = (req, res) => {
+  try {
+    const matrix = req.body?.matrix ?? req.body;
+    if (!matrix || typeof matrix !== "object" || Array.isArray(matrix)) {
+      return res.status(400).json({
+        success: false,
+        message: "matrix object is required",
+      });
+    }
+    const persist = req.body?.persist !== false;
+    const result = vectorSearchEngine.syncCoPurchaseMatrix(matrix, { persist });
+    return res.status(200).json({
+      success: true,
+      message: "Đã đồng bộ ma trận Co-Purchase thành công",
+      ...result,
+    });
+  } catch (error) {
+    console.error("❌ [API] Lỗi đồng bộ Co-Purchase:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Lỗi nội bộ khi đồng bộ Co-Purchase",
+      error: error.message,
+    });
+  }
+};
+
+export const updateUserEma = (req, res) => {
+  try {
+    const { userId, interactions = [], gamma } = req.body || {};
+    if (!userId) {
+      return res.status(400).json({ success: false, message: "userId is required" });
+    }
+    if (!Array.isArray(interactions) || interactions.length === 0) {
+      return res.status(400).json({ success: false, message: "interactions array is required" });
+    }
+    const updated = vectorSearchEngine.updateUserEmaVector(userId, interactions, { gamma });
+    if (!updated) {
+      return res.status(200).json({
+        success: true,
+        updated: false,
+        message: "Không có productId hợp lệ trong không gian vector để cập nhật EMA",
+      });
+    }
+    return res.status(200).json({
+      success: true,
+      updated: true,
+      ...updated,
+    });
+  } catch (error) {
+    console.error("❌ [API] Lỗi cập nhật Streaming EMA:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Lỗi nội bộ khi cập nhật Streaming EMA",
+      error: error.message,
+    });
+  }
+};
+
+export const reloadGnn = (req, res) => {
+  try {
+    const loaded = gnnService.loadFromDisk();
+    return res.status(200).json({
+      success: true,
+      loaded,
+      ...gnnService.getInsights(),
+    });
+  } catch (error) {
+    console.error("❌ [API] Lỗi Hot-Reload GNN:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Lỗi nội bộ khi Hot-Reload GNN",
+      error: error.message,
+    });
+  }
+};
+
+export const trainSyncGnn = (req, res) => {
+  try {
+    const edges = req.body?.edges;
+    if (!Array.isArray(edges) || edges.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "edges array is required",
+      });
+    }
+    const result = gnnService.trainLightGcnInMemory(edges, {
+      embedDim: req.body?.embedDim || 64,
+      layers: req.body?.layers || 2,
+      persist: req.body?.persist !== false,
+      source: req.body?.source || "ecommerce_cron_sync",
+      getItemBaseVector: (pid) => {
+        const idx = vectorSearchEngine.getRowIndex(pid);
+        if (idx < 0 || !vectorSearchEngine.vectors) return null;
+        const offset = idx * vectorSearchEngine.vectorDim;
+        return vectorSearchEngine.vectors.subarray(offset, offset + vectorSearchEngine.vectorDim);
+      },
+    });
+    return res.status(200).json({
+      success: true,
+      ...result,
+    });
+  } catch (error) {
+    console.error("❌ [API] Lỗi đồng bộ & huấn luyện GNN:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Lỗi nội bộ khi huấn luyện GNN",
+      error: error.message,
+    });
+  }
+};
+
+export const getGnnInsights = (req, res) => {
+  return res.status(200).json({
+    success: true,
+    data: gnnService.getInsights(),
+  });
 };
 
 export const upsertVector = (req, res) => {

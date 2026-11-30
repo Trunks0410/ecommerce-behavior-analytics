@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import vectorSearchEngine from "./src/modules/search/vectorSearch.service.js";
 import searchRoutes from "./src/modules/search/search.routes.js";
 import authRoutes from "./src/modules/auth/auth.routes.js";
+import analyticsRoutes from "./src/modules/analytics/analytics.routes.js";
 
 dotenv.config();
 
@@ -40,6 +41,7 @@ app.use("/auth", authRoutes);
 app.use("/api/v1/search", searchRoutes);
 app.use("/api/v1/vector", searchRoutes);
 app.use("/api/v1/recommendations", searchRoutes);
+app.use("/api/v1/analytics", analyticsRoutes);
 
 // Khởi tạo vector index trong RAM
 vectorSearchEngine.init();
