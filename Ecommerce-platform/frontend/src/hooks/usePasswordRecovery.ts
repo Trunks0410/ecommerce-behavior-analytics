@@ -95,11 +95,12 @@ const usePasswordRecovery = () => {
         otp_code: otpCode,
       });
 
-      if (response.data?.status === 200 && response.data?.data?.reset_token) {
+      const resetToken = response.data?.data?.reset_token;
+      if (response.data?.status === 200 && resetToken) {
         setState((prev) => ({
           ...prev,
           currentStep: "reset-password",
-          resetToken: response.data.data.reset_token,
+          resetToken,
           successMessage: response.data.message,
           loading: false,
         }));

@@ -36,7 +36,7 @@ export const getNotificationCategoryLabel = (category: NotificationCategory): st
 
 export const resolveNotificationTarget = (
   notif: Pick<Notification, "type" | "action_url">,
-  userRole?: string | null,
+  userRole?: string | { id: number; role_name: string } | null,
   pathname = ""
 ): string | null => {
   if (POPUP_ONLY_TYPES.has(notif.type)) {
@@ -46,8 +46,13 @@ export const resolveNotificationTarget = (
     return notif.action_url;
   }
 
-  const inVendorPortal = pathname.startsWith("/vendor") || userRole === "vendor";
-  const inAdminPortal = pathname.startsWith("/admin") || userRole === "admin";
+  const normalizedRole =
+    typeof userRole === "string"
+      ? userRole.toLowerCase()
+      : userRole?.role_name?.toLowerCase();
+
+  const inVendorPortal = pathname.startsWith("/vendor") || normalizedRole === "vendor";
+  const inAdminPortal = pathname.startsWith("/admin") || normalizedRole === "admin";
 
   switch (notif.type) {
     case "NEW_ORDER":

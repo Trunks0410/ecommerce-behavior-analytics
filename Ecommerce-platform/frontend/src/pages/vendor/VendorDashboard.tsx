@@ -10,7 +10,6 @@ import {
   Clock,
   CheckCircle2,
   Edit3,
-  Trash2,
   ChevronLeft,
   ChevronRight,
   FileDown,
@@ -237,7 +236,6 @@ const VendorDashboard = () => {
   const [productsTotal, setProductsTotal] = useState(0);
   const [productsPage, setProductsPage] = useState(1);
   const [categories, setCategories] = useState<any[]>([]);
-  const [brands, setBrands] = useState<any[]>([]);
   const [reviews, setReviews] = useState<any[]>([]);
   const [replyTexts, setReplyTexts] = useState<Record<number, string>>({});
   const [reviewFilterStatus, setReviewFilterStatus] = useState<"ALL" | "UNREPLIED" | "REPLIED">("ALL");
@@ -563,18 +561,6 @@ const VendorDashboard = () => {
       console.error(err);
     }
   };
-
-  // Tải thương hiệu sản phẩm từ backend
-  useEffect(() => {
-    publicAxios
-      .get("/brands")
-      .then((res) => {
-        if (res.data && res.data.data) {
-          setBrands(res.data.data);
-        }
-      })
-      .catch((err) => console.log("Lỗi tải thương hiệu:", err));
-  }, []);
 
   // Tải dữ liệu các tab tương ứng khi hoạt động
   useEffect(() => {

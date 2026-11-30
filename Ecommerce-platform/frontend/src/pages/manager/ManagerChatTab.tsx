@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Send, MessageSquare, ShieldCheck, User } from 'lucide-react';
+import { Search, Send, MessageSquare, ShieldCheck } from 'lucide-react';
 import { useVendors } from '@/hooks/useManager';
 import { useMessages, useSendMessage, useConversations } from '@/hooks/useChat';
 import useAuth from '@/hooks/useAuth';
@@ -7,7 +7,7 @@ import useAuth from '@/hooks/useAuth';
 export const ManagerChatTab = () => {
   const { user: currentUser } = useAuth();
   const { data: vendors, isLoading: isVendorsLoading } = useVendors();
-  const { data: conversations, isLoading: isConversationsLoading } = useConversations();
+  const { data: conversations } = useConversations();
   const [activePartnerId, setActivePartnerId] = useState<number | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [messageText, setMessageText] = useState('');

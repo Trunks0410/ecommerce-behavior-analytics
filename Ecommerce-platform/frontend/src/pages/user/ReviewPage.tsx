@@ -1,4 +1,4 @@
-import { Star, Camera, Video, ThumbsUp, ThumbsDown, Send, ArrowLeft, MessageSquare } from 'lucide-react';
+import { Star, Camera, Video, Send, ArrowLeft, MessageSquare } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 

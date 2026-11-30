@@ -1,0 +1,61 @@
+import axios from 'axios';
+import type { TimeRange } from '../types/analytics.types';
+
+export const ANALYTICS_API_URL = (import.meta.env.VITE_ANALYTICS_API_URL || 'http://localhost:8088').replace(/\/+$/, '');
+export const ECOMMERCE_URL = (import.meta.env.VITE_ECOMMERCE_URL || 'http://localhost:5173').replace(/\/+$/, '');
+
+let inflightSsoPromise: Promise<any> | null = null;
+let inflightSsoCode: string | null = null;
+
+export const analyticsService = {
+  login: (emailOrPhone: string, password: string) =>
+    axios.post(`${ANALYTICS_API_URL}/auth/login`, {
+      email_or_phone: emailOrPhone.trim(),
+      password,
+    }),
+
+  verifyToken: (token: string) =>
+    axios.get(`${ANALYTICS_API_URL}/auth/verify`, {
+      headers: { Authorization: `Bearer ${token}` },
+      timeout: 8000,
+    }),
+
+  exchangeSsoCodeOnce: (code: string) => {
+    if (inflightSsoCode !== code || !inflightSsoPromise) {
+      inflightSsoCode = code;
+      inflightSsoPromise = axios.post(`${ANALYTICS_API_URL}/auth/sso-exchange`, { code }, { timeout: 8000 });
+    }
+    return inflightSsoPromise;
+  },
+
+  createSsoCode: (token: string) =>
+    axios.post(
+      `${ANALYTICS_API_URL}/auth/sso-code`,
+      {},
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 8000,
+      }
+    ),
+
+  getDashboard: (
+    token: string,
+    params: { range: TimeRange; categoryId?: string; shopId?: string }
+  ) => {
+    const query: Record<string, string> = { range: params.range };
+    if (params.categoryId) query.categoryId = params.categoryId;
+    if (params.shopId) query.shopId = params.shopId;
+
+    return axios.get(`${ANALYTICS_API_URL}/api/v1/analytics/dashboard`, {
+      params: query,
+      headers: { Authorization: `Bearer ${token}` },
+      timeout: 12000,
+    });
+  },
+
+  getFraudInsights: () =>
+    axios.get(`${ANALYTICS_API_URL}/api/v1/analytics/gnn-insights`, { timeout: 8000 }),
+
+  reloadFraudModel: () =>
+    axios.post(`${ANALYTICS_API_URL}/api/v1/recommendations/gnn-reload`),
+};

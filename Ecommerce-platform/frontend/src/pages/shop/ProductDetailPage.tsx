@@ -40,7 +40,7 @@ const DEFAULT_SHOP_LOGO =
 const ProductDetailPage = () => {
   const { id: slug } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
 
   const [activeImgIndex, setActiveImgIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);

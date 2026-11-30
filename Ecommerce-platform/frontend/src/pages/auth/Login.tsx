@@ -19,7 +19,7 @@ const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const { loading, error, isAuthenticated } = useAuth();
+  const { loading, error } = useAuth();
 
   const [formData, setFormData] = useState({
     email_or_phone: "",

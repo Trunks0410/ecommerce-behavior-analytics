@@ -1,5 +1,5 @@
 import { OrderItem, Order } from "./order.types";
-import { UserProfile } from "../services/userService";
+import { UserProfile } from "@/services/userService";
 
 export type ReturnStatus =
   | "PENDING"

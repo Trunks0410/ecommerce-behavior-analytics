@@ -1,9 +1,7 @@
 import {
-   ShieldAlert,
    Users,
    Store,
    Settings,
-   Search,
    Bell,
    ExternalLink,
    Check,
@@ -19,7 +17,6 @@ import {
    Ticket,
    Eye,
    EyeOff,
-   Lock,
    Truck,
    ChevronRight,
    Shield,
@@ -31,6 +28,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { setUser } from '@/app/stores/slices/authSlice';
 import { adminService } from '@/services/adminService';
+import { authService } from '@/services/authService';
 import type { RootState } from '@/app/stores/store';
 import useAuth from '@/hooks/useAuth';
 import { NotificationDropdown } from '@/shared/components/layout/NotificationDropdown';
@@ -119,9 +117,33 @@ export const AdminDashboard = () => {
    }, []);
 
    const currentUser = useSelector((state: RootState) => state.auth.user);
-   const accessToken = useSelector((state: RootState) => state.auth.accessToken);
    const dispatch = useDispatch();
    const { handleLogout } = useAuth();
+
+   const handleOpenAnalytics = async () => {
+      setShowUserDropdown(false);
+      const analyticsUrl = (import.meta.env.VITE_ANALYTICS_URL || 'http://localhost:5175').replace(/\/+$/, '');
+      const popup = window.open('about:blank', '_blank');
+      if (popup) {
+         popup.opener = null;
+      }
+      try {
+         const res = await authService.createSsoCode();
+         const code = res.data?.data?.code;
+         const target = code ? `${analyticsUrl}?sso_code=${encodeURIComponent(code)}` : analyticsUrl;
+         if (popup) {
+            popup.location.replace(target);
+         } else {
+            window.location.href = target;
+         }
+      } catch {
+         if (popup) {
+            popup.location.replace(analyticsUrl);
+         } else {
+            window.location.href = analyticsUrl;
+         }
+      }
+   };
 
    // Đồng bộ query tab lên URL
    const handleSelectTab = (tabId: string) => {
@@ -389,11 +411,9 @@ export const AdminDashboard = () => {
                                  <span>Thông tin cá nhân Admin</span>
                               </button>
 
-                              <a
-                                 href={`http://localhost:5175${accessToken ? `?token=${encodeURIComponent(accessToken)}` : ''}`}
-                                 target="_blank"
-                                 rel="noreferrer"
-                                 onClick={() => setShowUserDropdown(false)}
+                              <button
+                                 type="button"
+                                 onClick={handleOpenAnalytics}
                                  className="w-full flex items-center justify-between p-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
                               >
                                  <div className="flex items-center gap-2.5">
@@ -401,7 +421,7 @@ export const AdminDashboard = () => {
                                     <span>Phân tích hành vi khách hàng</span>
                                  </div>
                                  <ExternalLink size={12} className="text-slate-400" />
-                              </a>
+                              </button>
                            </div>
 
                            <div className="border-t border-slate-100 my-1" />

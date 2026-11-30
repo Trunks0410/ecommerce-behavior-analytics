@@ -61,7 +61,7 @@ async function translateWithGoogle(text, from = "vi", to = "en") {
 /**
  * Dịch mảng chuỗi qua Gemini 2.5 Flash API
  */
-async function translateWithGemini(texts, from = "vi", to = "en") {
+async function translateWithGemini(texts, from = "vi") {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
 

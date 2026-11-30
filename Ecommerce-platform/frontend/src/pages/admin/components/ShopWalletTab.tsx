@@ -7,9 +7,6 @@ import {
    Clock,
    Wallet,
    Search,
-   DollarSign,
-   Percent,
-   Truck,
 } from 'lucide-react';
 import { adminService } from '@/services/adminService';
 
@@ -61,7 +58,6 @@ export const ShopWalletTab = ({ showToast, showConfirm }: ShopWalletTabProps) =>
    // Summary stats
    const totalShops = wallets.length;
    const totalOrders = wallets.reduce((s, w) => s + (w.order_count || 0), 0);
-   const totalRevenue = wallets.reduce((s, w) => s + (w.total_revenue || 0), 0);
    const totalPending = wallets.reduce((s, w) => s + (w.pending_balance || 0), 0);
    const totalAvailable = wallets.reduce((s, w) => s + (w.available_balance || 0), 0);
 

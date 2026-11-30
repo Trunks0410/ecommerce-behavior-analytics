@@ -23,7 +23,7 @@ export const useCreateReturnRequest = () => {
   
   return useMutation({
     mutationFn: (payload: CreateReturnPayload) => returnService.createReturnRequest(payload),
-    onSuccess: (data, variables) => {
+    onSuccess: (_data, variables) => {
       toast.success("Đã gửi yêu cầu trả hàng thành công");
       queryClient.invalidateQueries({ queryKey: ["my-returns"] });
       queryClient.invalidateQueries({ queryKey: ["orders"] });

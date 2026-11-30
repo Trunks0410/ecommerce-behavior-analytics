@@ -1,13 +1,8 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
-  Store,
-  Star,
-  Users,
   MessageCircle,
   Plus,
   Share2,
-  Clock,
-  ShieldCheck,
   Check,
   Search,
   AlertTriangle,
@@ -41,7 +36,7 @@ const DEFAULT_SHOP_LOGO =
 
 const VendorShopPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState("home");
   const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
   const categoryMenuRef = useRef<HTMLDivElement>(null);

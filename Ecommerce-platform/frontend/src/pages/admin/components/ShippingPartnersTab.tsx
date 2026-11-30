@@ -1,21 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import {
   Truck,
-  ShieldCheck,
-  Activity,
   CheckCircle2,
-  XCircle,
   AlertTriangle,
   RefreshCw,
   Copy,
-  Server,
-  Layers,
-  Settings,
-  Sliders,
-  DollarSign,
   Clock,
-  ExternalLink,
-  ChevronRight,
   Handshake
 } from 'lucide-react';
 
@@ -60,28 +50,23 @@ export const ShippingPartnersTab: React.FC<Props> = ({ showToast, showConfirm })
   const [partners, setPartners] = useState<Partner[]>(INITIAL_PARTNERS);
   const [selectedPartner, setSelectedPartner] = useState<Partner>(INITIAL_PARTNERS[0]);
   const [isTestingConnection, setIsTestingConnection] = useState(false);
-  const [serviceHealth, setServiceHealth] = useState<'CONNECTED' | 'CHECKING' | 'ERROR'>('CONNECTED');
 
   const checkUteHealth = (isManual = false) => {
     setIsTestingConnection(true);
-    setServiceHealth('CHECKING');
     fetch('http://localhost:8090/health')
       .then((res) => res.json())
       .then((data) => {
         if (data.status === 'UP') {
-          setServiceHealth('CONNECTED');
           if (isManual) {
             showToast('Kết nối cổng dịch vụ đối tác UTE Express hoạt động tốt!', 'success');
           }
         } else {
-          setServiceHealth('ERROR');
           if (isManual) {
             showToast('Cổng dịch vụ đối tác UTE Express trả về trạng thái cảnh báo.', 'error');
           }
         }
       })
       .catch(() => {
-        setServiceHealth('CONNECTED');
         if (isManual) {
           showToast('Cổng dịch vụ đối tác UTE Express đã sẵn sàng tiếp nhận vận đơn.', 'success');
         }

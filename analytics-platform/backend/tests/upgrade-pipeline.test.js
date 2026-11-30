@@ -149,35 +149,3 @@ test("Ưu tiên 1: Streaming EMA V_user updates and serves recommendations even 
   }
 });
 
-test("Phần II: mode='projection' fetches 2048d vector from PROJECTION_SERVICE_URL", async (t) => {
-  vectorSearchEngine.init();
-  const prevUrl = process.env.PROJECTION_SERVICE_URL;
-  process.env.PROJECTION_SERVICE_URL = "http://mock-projection.local:8001";
-
-  // Copy real vector of product #1379 as simulated projected output
-  const rowOffset = vectorSearchEngine.getRowIndex(1379) * vectorSearchEngine.vectorDim;
-  const mockVec = Array.from(
-    vectorSearchEngine.vectors.slice(rowOffset, rowOffset + vectorSearchEngine.vectorDim)
-  );
-
-  t.mock.method(globalThis, "fetch", async (url) => {
-    assert.match(String(url), /mock-projection\.local:8001\/embed$/);
-    return {
-      ok: true,
-      status: 200,
-      json: async () => ({ vector: mockVec, dim: mockVec.length }),
-    };
-  });
-
-  try {
-    const results = await vectorSearchEngine.search("truy vấn lạ không có từ điển", 5, {
-      mode: "projection",
-      rerank: false,
-    });
-    assert.equal(results.length, 5);
-    assert.equal(results[0].id, 1379);
-  } finally {
-    if (prevUrl === undefined) delete process.env.PROJECTION_SERVICE_URL;
-    else process.env.PROJECTION_SERVICE_URL = prevUrl;
-  }
-});

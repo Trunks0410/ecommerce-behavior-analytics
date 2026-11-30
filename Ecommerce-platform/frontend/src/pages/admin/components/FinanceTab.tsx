@@ -5,7 +5,6 @@ import {
    TrendingUp,
    DollarSign,
    ArrowUpRight,
-   Activity,
    Truck,
    CreditCard,
    ArrowDownRight,

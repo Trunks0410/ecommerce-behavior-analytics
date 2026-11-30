@@ -8,7 +8,6 @@ import {
   SlidersHorizontal,
   ChevronLeft,
   ChevronRight,
-  Tag,
   Search,
   RotateCcw,
   Sparkles,
@@ -259,11 +258,6 @@ const ProductListPage = () => {
     { label: t("filter_price_200k_500k"), min: 200000, max: 500000 },
     { label: t("filter_price_500k_1m"), min: 500000, max: 1000000 },
     { label: t("filter_price_over_1m"), min: 1000000, max: 999999999 },
-  ];
-
-  const ratingOptions = [
-    { label: "4.0+", value: 4 },
-    { label: "4.5+", value: 4.5 },
   ];
 
   return (

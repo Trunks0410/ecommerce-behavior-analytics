@@ -48,6 +48,11 @@ pipeline {
     stages {
         stage('1. Load Image & Config') {
             steps {
+                script {
+                    if (params.IMAGE_TAG) {
+                        currentBuild.displayName = params.IMAGE_TAG
+                    }
+                }
                 sh '''
                     set -e
                     if [ -z "${IMAGE_TAG}" ]; then

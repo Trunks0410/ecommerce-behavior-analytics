@@ -7,25 +7,18 @@ import {
   User,
   Package,
   MapPin,
-  Heart,
   LogOut,
   Star,
   Ticket,
-  Map,
   Store,
-  ShieldCheck,
   Camera,
   CheckCircle2,
   Edit3,
   Plus,
-  Trash2,
-  Check,
-  Clock,
   Sparkles,
   Phone,
   Mail,
   Calendar,
-  Lock,
 } from "lucide-react";
 
 import { useAppSelector, useAppDispatch } from "@/app/stores/hooks";
@@ -41,7 +34,6 @@ import {
 } from "@/hooks/useAddresses";
 import { useProfile, useFavorites, useViewedProducts } from "@/hooks/useUser";
 import { useSystemSettings } from "@/hooks/useSystemSettings";
-import { formatPrice } from "@/shared/utils/format";
 import { useLanguage } from "@/shared/context/LanguageContext";
 import { getCurrentLocale } from "@/shared/utils/format";
 import ProductCard from "@/shared/components/ui/ProductCard";
@@ -67,7 +59,7 @@ const Profile = () => {
   const { handleLogout } = useAuth();
   const user = useAppSelector((state) => state.auth.user);
   const dispatch = useAppDispatch();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const { t, language } = useLanguage();
 
   const addressSchema = useMemo(() => yup.object().shape({
@@ -101,18 +93,6 @@ const Profile = () => {
     (typeof user?.role === "string"
       ? user.role.toLowerCase() === "vendor"
       : user?.role?.role_name?.toLowerCase() === "vendor") || user?.isVendor;
-
-  const isManager =
-    (typeof user?.role === "string"
-      ? user.role.toLowerCase() === "manager"
-      : user?.role?.role_name?.toLowerCase() === "manager") ||
-    user?.email?.includes("manager");
-
-  const isAdmin =
-    (typeof user?.role === "string"
-      ? user.role.toLowerCase() === "admin"
-      : user?.role?.role_name?.toLowerCase() === "admin") ||
-    user?.email?.includes("admin");
 
   const [activeTab, setActiveTab] = useState<
     "overview" | "addresses" | "favorites" | "viewed" | "points"
@@ -158,7 +138,7 @@ const Profile = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Address logic
-  const { data: addresses, isLoading: isAddressesLoading } = useAddresses();
+  const { data: addresses } = useAddresses();
   const createAddressMutation = useCreateAddress();
   const updateAddressMutation = useUpdateAddress();
   const deleteAddressMutation = useDeleteAddress();
@@ -490,8 +470,8 @@ const Profile = () => {
               <button
                 onClick={() => setActiveTab("overview")}
                 className={`px-4 py-3 text-xs sm:text-sm font-semibold transition-colors border-b-2 cursor-pointer whitespace-nowrap ${activeTab === "overview"
-                    ? "border-[#ee4d2d] text-[#ee4d2d]"
-                    : "border-transparent text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800/60 rounded-t-lg"
+                  ? "border-[#ee4d2d] text-[#ee4d2d]"
+                  : "border-transparent text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800/60 rounded-t-lg"
                   }`}
               >
                 {t("profile_tab_overview")}
@@ -500,8 +480,8 @@ const Profile = () => {
               <button
                 onClick={() => setActiveTab("addresses")}
                 className={`px-4 py-3 text-xs sm:text-sm font-semibold transition-colors border-b-2 cursor-pointer whitespace-nowrap ${activeTab === "addresses"
-                    ? "border-[#ee4d2d] text-[#ee4d2d]"
-                    : "border-transparent text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800/60 rounded-t-lg"
+                  ? "border-[#ee4d2d] text-[#ee4d2d]"
+                  : "border-transparent text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800/60 rounded-t-lg"
                   }`}
               >
                 {t("profile_tab_addresses")}
@@ -510,8 +490,8 @@ const Profile = () => {
               <button
                 onClick={() => setActiveTab("favorites")}
                 className={`px-4 py-3 text-xs sm:text-sm font-semibold transition-colors border-b-2 cursor-pointer whitespace-nowrap ${activeTab === "favorites"
-                    ? "border-[#ee4d2d] text-[#ee4d2d]"
-                    : "border-transparent text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800/60 rounded-t-lg"
+                  ? "border-[#ee4d2d] text-[#ee4d2d]"
+                  : "border-transparent text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800/60 rounded-t-lg"
                   }`}
               >
                 {t("profile_tab_favorites")} ({favorites?.length || 0})
@@ -520,8 +500,8 @@ const Profile = () => {
               <button
                 onClick={() => setActiveTab("viewed")}
                 className={`px-4 py-3 text-xs sm:text-sm font-semibold transition-colors border-b-2 cursor-pointer whitespace-nowrap ${activeTab === "viewed"
-                    ? "border-[#ee4d2d] text-[#ee4d2d]"
-                    : "border-transparent text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800/60 rounded-t-lg"
+                  ? "border-[#ee4d2d] text-[#ee4d2d]"
+                  : "border-transparent text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800/60 rounded-t-lg"
                   }`}
               >
                 {t("viewed_label")} ({viewedProducts?.length || 0})
@@ -530,8 +510,8 @@ const Profile = () => {
               <button
                 onClick={() => setActiveTab("points")}
                 className={`px-4 py-3 text-xs sm:text-sm font-semibold transition-colors border-b-2 cursor-pointer whitespace-nowrap ${activeTab === "points"
-                    ? "border-[#ee4d2d] text-[#ee4d2d]"
-                    : "border-transparent text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800/60 rounded-t-lg"
+                  ? "border-[#ee4d2d] text-[#ee4d2d]"
+                  : "border-transparent text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800/60 rounded-t-lg"
                   }`}
               >
                 {t("profile_tab_vouchers")}

@@ -339,7 +339,6 @@ class VectorSearchEngine {
       ema_users_cached: this.userEmaVectors.size,
       gnn_ready: gnnService.ready,
       gnn_fraud_clusters: gnnService.fraudClusters.length,
-      projection_configured: Boolean((process.env.PROJECTION_SERVICE_URL || "").trim()),
     };
   }
 
@@ -523,7 +522,7 @@ class VectorSearchEngine {
   }
 
   /**
-   * Lấy vector embedding 2048d từ endpoint ngoài (Qwen3-VL /embed hoặc Lightweight Projection /embed)
+   * Lấy vector embedding 2048d từ Qwen3-VL /embed (model-service)
    */
   async fetchQueryEmbedding(baseUrl, rawQuery, cachePrefix = "model", timeoutMs = 3000) {
     const cleanUrl = (baseUrl || "").replace(/\/+$/, "");
@@ -575,10 +574,6 @@ class VectorSearchEngine {
     return this.fetchQueryEmbedding(process.env.MODEL_INFERENCE_URL, rawQuery, "model", 3000);
   }
 
-  async getQueryEmbeddingFromProjection(rawQuery) {
-    return this.fetchQueryEmbedding(process.env.PROJECTION_SERVICE_URL, rawQuery, "projection", 2000);
-  }
-
   /**
    * Pipeline Tìm kiếm 2 Giai đoạn:
    * Giai đoạn 0: Chuẩn hóa / Dịch từ khóa sang tiếng Anh để chấm điểm Lexical Rerank
@@ -609,22 +604,14 @@ class VectorSearchEngine {
       )
     );
 
-    // Ưu tiên gọi Qwen3-VL /embed hoặc Lightweight Projection (384 -> 2048)
-    // Dùng englishQuery nếu dịch được sang tiếng Anh chuẩn hoặc cleanQuery nếu không
+    // Ưu tiên gọi Qwen3-VL /embed (model-service), fallback về Anchor Centroid trên RAM
     const embedInput =
       englishQuery && englishQuery.toLowerCase() !== cleanQuery.toLowerCase()
         ? `${englishQuery} (${cleanQuery})`
         : cleanQuery;
     let qVec = null;
-    if (mode === "projection") {
-      qVec = await this.getQueryEmbeddingFromProjection(cleanQuery);
-    } else if (mode === "model") {
+    if (mode !== "ram") {
       qVec = await this.getQueryEmbeddingFromModel(embedInput);
-    } else if (mode !== "ram") {
-      qVec = await this.getQueryEmbeddingFromModel(embedInput);
-      if (!qVec) {
-        qVec = await this.getQueryEmbeddingFromProjection(cleanQuery);
-      }
     }
 
     // Fallback Stage 1B: Dựng Query Vector Centroid từ Anchor Items có ranh giới từ

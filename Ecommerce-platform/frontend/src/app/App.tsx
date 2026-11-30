@@ -1,10 +1,14 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRoutes } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { getRoutes } from "./routes";
-import { initAuthThunk, setToken } from "@/app/stores/slices/authSlice";
+import { initAuthThunk, setToken, setUser } from "@/app/stores/slices/authSlice";
+import { authService } from "@/services/authService";
 import type { AppDispatch, RootState } from "@/app/stores/store";
 import toast, { Toaster } from "react-hot-toast";
+
+let pendingSsoExchange: Promise<any> | null = null;
+let pendingSsoCodeValue: string | null = null;
 
 // Override window.alert globally to replace native browser popups with beautiful toasts
 if (typeof window !== "undefined") {
@@ -63,7 +67,7 @@ if (typeof window !== "undefined") {
 
 function App() {
   const dispatch = useDispatch<AppDispatch>();
-  const { initialized, isAuthenticated, accessToken, user } = useSelector(
+  const { initialized, accessToken, user } = useSelector(
     (state: RootState) => state.auth,
   );
   
@@ -75,27 +79,59 @@ function App() {
   }
   
   const routing = useRoutes(getRoutes(roleName));
+  const [ssoExchanging, setSsoExchanging] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return new URLSearchParams(window.location.search).has("sso_code");
+  });
 
   useEffect(() => {
-    // 1. Đồng bộ token khi chuyển từ phân hệ Analytics sang (:5175 -> :5173)
     const urlParams = new URLSearchParams(window.location.search);
-    const tokenFromUrl = urlParams.get("token");
+    const ssoCode = urlParams.get("sso_code");
+    const legacyToken = urlParams.get("token");
 
-    if (tokenFromUrl) {
-      dispatch(setToken({ accessToken: tokenFromUrl }));
-      dispatch(initAuthThunk());
+    // Xóa ngay lập tức mọi tham số nhạy cảm khỏi thanh địa chỉ trước khi thực hiện bất kỳ request nào
+    if (ssoCode || legacyToken) {
+      urlParams.delete("sso_code");
       urlParams.delete("token");
       const remaining = urlParams.toString();
-      const newUrl = window.location.pathname + (remaining ? `?${remaining}` : "");
-      window.history.replaceState({}, document.title, newUrl);
-    } else if (accessToken) {
-      // 2. Luôn verify token khi ứng dụng khởi chạy nếu có accessToken trong store
+      const cleanUrl = window.location.pathname + (remaining ? `?${remaining}` : "");
+      window.history.replaceState({}, document.title, cleanUrl);
+    }
+
+    if (ssoCode) {
+      setSsoExchanging(true);
+      if (pendingSsoCodeValue !== ssoCode || !pendingSsoExchange) {
+        pendingSsoCodeValue = ssoCode;
+        pendingSsoExchange = authService.exchangeSsoCode(ssoCode);
+      }
+      pendingSsoExchange
+        .then((res) => {
+          const exchangedToken = res.data?.data?.accessToken;
+          const exchangedUser = res.data?.data?.user;
+          if (exchangedToken) {
+            dispatch(setToken({ accessToken: exchangedToken }));
+            if (exchangedUser) {
+              dispatch(setUser(exchangedUser));
+            }
+            return dispatch(initAuthThunk());
+          }
+        })
+        .catch(() => {
+          // Mã hết hạn hoặc đã dùng -> giữ trạng thái hiện có
+        })
+        .finally(() => {
+          setSsoExchanging(false);
+        });
+      return;
+    }
+
+    if (accessToken && !user) {
       dispatch(initAuthThunk());
     }
-  }, [dispatch, accessToken]);
+  }, [dispatch, accessToken, user]);
 
-  // Đang verify token → hiện loading
-  if (!initialized) {
+  // Đang verify token hoặc đang đổi mã SSO → hiện loading để AuthGuard không redirect sớm về /admin/login
+  if (!initialized || ssoExchanging) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#faf9f6]">
         <div className="flex flex-col items-center gap-4">

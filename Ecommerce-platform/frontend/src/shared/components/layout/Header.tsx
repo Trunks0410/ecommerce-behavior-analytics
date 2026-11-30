@@ -9,7 +9,6 @@ import {
   Heart,
   Bell,
   HelpCircle,
-  Smartphone,
   Store,
   Sun,
   Moon,
@@ -45,7 +44,7 @@ const Header = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const { theme, toggleTheme, isDark } = useTheme();
+  const { toggleTheme, isDark } = useTheme();
   const { language, setLanguage, t } = useLanguage();
 
   const isManager =
@@ -176,15 +175,6 @@ const Header = () => {
     if (searchTerm.trim()) {
       setShowSuggestions(false);
       navigate(`/products?keyword=${encodeURIComponent(searchTerm.trim())}`);
-    }
-  };
-
-  const scrollToApp = () => {
-    const el = document.getElementById("app-download-section");
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth" });
-    } else {
-      navigate("/#app-download-section");
     }
   };
 

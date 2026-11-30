@@ -5,9 +5,6 @@ import {
   ShoppingBag,
   Store,
   Truck,
-  Check,
-  ArrowRight,
-  ShieldCheck,
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useCart, useRemoveCartItem, useUpdateCartItem } from "@/hooks/useCart";
@@ -18,7 +15,7 @@ import { formatPrice } from "@/shared/utils/format";
 import { useLanguage } from "@/shared/context/LanguageContext";
 
 const CartPage = () => {
-  const { data: cart, isLoading } = useCart();
+  const { data: cart } = useCart();
   const updateItemMutation = useUpdateCartItem();
   const removeItemMutation = useRemoveCartItem();
   const [selectedItems, setSelectedItems] = useState<number[]>([]);
@@ -59,14 +56,6 @@ const CartPage = () => {
       return acc + Number(price) * item.quantity;
     }, 0);
   }, [selectedCartItems]);
-
-  const selectedShopIds = new Set(
-    selectedCartItems.map(
-      (item) => item.variant?.product?.shop?.id || item.product?.shop?.id || "default"
-    )
-  );
-  const shipping = selectedShopIds.size > 0 ? selectedShopIds.size * 25000 : 0;
-  const total = selectedSubtotal;
 
   const isAllSelected =
     cartItems.length > 0 && cartItems.every((i) => selectedItems.includes(i.id));

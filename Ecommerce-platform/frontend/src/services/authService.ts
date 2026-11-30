@@ -18,4 +18,11 @@ export const authService = {
   /** Đăng nhập bằng Google – không cần auth token */
   googleLogin: (googleAccessToken: string) =>
     publicAxios.post("/auth/google", { googleAccessToken }),
+
+  /** Cấp mã SSO dùng 1 lần (TTL 30s) để chuyển an toàn giữa các cổng quản trị mà không lộ JWT trên URL */
+  createSsoCode: () => axiosClient.post("/auth/sso-code"),
+
+  /** Đổi mã SSO dùng 1 lần lấy accessToken & thông tin user qua POST body */
+  exchangeSsoCode: (code: string) =>
+    publicAxios.post("/auth/sso-exchange", { code }),
 };

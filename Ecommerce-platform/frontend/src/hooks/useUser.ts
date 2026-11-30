@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { userService, UserProfile } from "@/services/userService";
+import { userService } from "@/services/userService";
 
 export interface UserProfile {
   fullName: string;
@@ -13,7 +13,7 @@ export interface UserProfile {
 export const useProfile = (options?: any) => {
   return useQuery<UserProfile>({
     queryKey: ["profile"],
-    queryFn: () => userService.getProfile().then(res => res.data.data),
+    queryFn: () => userService.getProfile().then((res) => res.data.data as UserProfile),
     ...options
   });
 };

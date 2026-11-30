@@ -101,6 +101,30 @@ export const verify = async (req, res) => {
   }
 };
 
+export const ssoCode = async (req, res) => {
+  try {
+    const authHeader = req.headers.authorization || "";
+    if (!authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({ message: "Thiếu token xác thực" });
+    }
+    const mainBackendUrl = (process.env.MAIN_BACKEND_URL || "http://localhost:8080").replace(/\/+$/, "");
+    const response = await axios.post(
+      `${mainBackendUrl}/auth/sso-code`,
+      {},
+      {
+        headers: { Authorization: authHeader },
+        timeout: 10000,
+      }
+    );
+    return res.status(response.status).json(response.data);
+  } catch (error) {
+    if (error.response) {
+      return res.status(error.response.status).json(error.response.data);
+    }
+    return res.status(503).json({ message: "Không thể cấp mã SSO với hệ thống chính" });
+  }
+};
+
 export const ssoExchange = async (req, res) => {
   try {
     const { code } = req.body || {};

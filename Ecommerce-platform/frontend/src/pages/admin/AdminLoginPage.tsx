@@ -9,7 +9,6 @@ import {
   ArrowRight,
   Shield,
   AlertCircle,
-  ExternalLink,
   ChevronLeft,
   Store,
   BarChart3,
@@ -36,7 +35,7 @@ export const AdminLoginPage: React.FC = () => {
   const [showWorkspaceModal, setShowWorkspaceModal] = useState(false);
   const [savedToken, setSavedToken] = useState<string>('');
 
-  // Nếu đã đăng nhập với quyền Admin, cho phép chọn không gian làm việc
+  // Nếu đã đăng nhập với quyền Admin: có ?redirect= thì vào thẳng đích, không có mới hiện bảng chọn
   useEffect(() => {
     const isAuth = store.getState().auth.isAuthenticated;
     if (isAuth) {
@@ -47,12 +46,18 @@ export const AdminLoginPage: React.FC = () => {
           : user?.role?.role_name?.toLowerCase();
 
       if (roleName === 'admin') {
+        const params = new URLSearchParams(location.search);
+        if (params.has('redirect')) {
+          const redirectUrl = sanitizeRedirectUrl(params.get('redirect'), '/admin');
+          navigate(redirectUrl, { replace: true });
+          return;
+        }
         const token = store.getState().auth.accessToken || '';
         setSavedToken(token);
         setShowWorkspaceModal(true);
       }
     }
-  }, [navigate]);
+  }, [navigate, location.search]);
 
   const handleLogoutAdmin = () => {
     dispatch(logout());
@@ -86,6 +91,13 @@ export const AdminLoginPage: React.FC = () => {
 
         if (roleName !== 'admin') {
           setErrorMsg('Tài khoản này không có quyền Quản trị viên (Admin).');
+          return;
+        }
+
+        const params = new URLSearchParams(location.search);
+        if (params.has('redirect')) {
+          const redirectUrl = sanitizeRedirectUrl(params.get('redirect'), '/admin');
+          navigate(redirectUrl, { replace: true });
           return;
         }
 

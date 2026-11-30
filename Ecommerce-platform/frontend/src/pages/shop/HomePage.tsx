@@ -16,7 +16,6 @@ import {
   Shirt,
   Sparkles,
   Glasses,
-  ShoppingBag,
   Layers,
   Gift,
   Copy,
@@ -204,7 +203,7 @@ const HomePage = () => {
     return interleaved;
   })();
 
-  const [visibleCount, setVisibleCount] = useState(12);
+  const visibleCount = 12;
 
   const [copiedVoucher, setCopiedVoucher] = useState(false);
 

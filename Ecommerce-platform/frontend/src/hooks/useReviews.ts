@@ -14,7 +14,7 @@ export const useCreateReview = () => {
   return useMutation({
     mutationFn: ({ productId, payload }: { productId: number; payload: any }) =>
       reviewService.createReview(productId, payload),
-    onSuccess: (data, variables) => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
         queryKey: ["product-reviews", variables.productId],
       });
@@ -30,7 +30,7 @@ export const useUpdateReview = () => {
   return useMutation({
     mutationFn: ({ productId, payload }: { productId: number; payload: any }) =>
       reviewService.updateReview(productId, payload),
-    onSuccess: (data, variables) => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
         queryKey: ["product-reviews", variables.productId],
       });

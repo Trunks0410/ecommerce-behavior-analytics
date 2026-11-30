@@ -5,6 +5,16 @@ import authController from "./auth.controller.js";
 import { verifyRecaptcha } from "../../core/middleware/recaptcha.js";
 import { verifyToken } from "../../core/middleware/auth.js";
 
+// Chặn tuyệt đối trình duyệt & proxy lưu Disk Cache cho mọi response xác thực / token / SSO
+router.use((req, res, next) => {
+  res.set({
+    "Cache-Control": "no-store, no-cache, must-revalidate, private",
+    Pragma: "no-cache",
+    Expires: "0",
+  });
+  next();
+});
+
 const authLimiter = rateLimit({
   windowMs: 1000 * 60 * 5,
   max: 1000000,

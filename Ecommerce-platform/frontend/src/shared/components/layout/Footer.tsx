@@ -29,7 +29,7 @@ const YoutubeIcon = ({ size = 18 }: { size?: number }) => (
 );
 
 const Footer = () => {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
 
   return (
     <footer className="w-full bg-[#fbfbfb] dark:bg-slate-950 border-t border-gray-200 dark:border-slate-800 text-gray-600 dark:text-slate-400 text-xs">

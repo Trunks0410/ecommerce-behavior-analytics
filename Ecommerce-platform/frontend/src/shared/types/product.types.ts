@@ -15,6 +15,7 @@ export interface ProductImage {
 
 export interface ProductVariant {
   id: number;
+  product_id?: number;
   sku: string;
   color: string;
   color_hex?: string;

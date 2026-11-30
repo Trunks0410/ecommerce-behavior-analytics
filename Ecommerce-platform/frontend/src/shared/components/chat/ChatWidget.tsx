@@ -4,7 +4,6 @@ import {
   X,
   Send,
   Paperclip,
-  Smile,
   Minus,
   ArrowLeft,
   Search,

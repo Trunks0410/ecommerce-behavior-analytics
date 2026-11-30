@@ -4,19 +4,15 @@ import {
   CheckCircle,
   XCircle,
   Search,
-  Star,
   ChevronRight,
   Calendar,
   Hash,
   Loader2,
   Store,
-  RefreshCcw,
-  MapPin,
 } from "lucide-react";
 import PaymentCountdownButton from "@/shared/components/ui/PaymentCountdownButton";
 import { submitSepayCheckoutForm } from "@/shared/utils/paymentRedirect";
 import { useState, useMemo } from "react";
-import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   useMyOrders,

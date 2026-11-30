@@ -1,0 +1,134 @@
+import React from 'react';
+import {
+  LayoutDashboard,
+  Filter,
+  Users,
+  Clock,
+  ShoppingBag,
+  ShieldAlert,
+  BarChart3,
+  ExternalLink,
+  X,
+} from 'lucide-react';
+import type { ActiveTab } from '../../types/analytics.types';
+
+export interface NavItem {
+  id: ActiveTab;
+  label: string;
+  icon: React.ReactNode;
+  badge?: number;
+}
+
+export function buildNavItems(fraudAlertCount = 0): NavItem[] {
+  return [
+    { id: 'overview', label: 'Tổng quan hành vi', icon: <LayoutDashboard size={18} /> },
+    { id: 'funnel', label: 'Hành trình chuyển đổi', icon: <Filter size={18} /> },
+    { id: 'rfm', label: 'Phân khúc & Giữ chân', icon: <Users size={18} /> },
+    { id: 'hourly', label: 'Khung giờ vàng', icon: <Clock size={18} /> },
+    { id: 'products', label: 'Sản phẩm & Combo', icon: <ShoppingBag size={18} /> },
+    {
+      id: 'fraud',
+      label: 'Cảnh báo gian lận',
+      icon: <ShieldAlert size={18} />,
+      badge: fraudAlertCount,
+    },
+  ];
+}
+
+interface AnalyticsSidebarProps {
+  navItems: NavItem[];
+  activeTab: ActiveTab;
+  onSelectTab: (tab: ActiveTab) => void;
+  isMobileOpen: boolean;
+  onCloseMobile: () => void;
+  onGoToMainAdmin: () => void;
+}
+
+export const AnalyticsSidebar: React.FC<AnalyticsSidebarProps> = ({
+  navItems,
+  activeTab,
+  onSelectTab,
+  isMobileOpen,
+  onCloseMobile,
+  onGoToMainAdmin,
+}) => (
+  <>
+    <aside className="hidden lg:flex w-64 shrink-0 bg-white border-r border-slate-200 flex-col">
+      <div className="p-5 border-b border-slate-100 flex items-center gap-3">
+        <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center">
+          <BarChart3 size={18} />
+        </div>
+        <div>
+          <div className="text-sm font-bold text-slate-900">MeeMart Insights</div>
+          <div className="text-[11px] text-slate-500">Hành vi &amp; Chiến lược</div>
+        </div>
+      </div>
+      <nav className="p-3 space-y-1 flex-1">
+        {navItems.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onSelectTab(item.id)}
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              activeTab === item.id
+                ? 'bg-slate-900 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            <span className="flex items-center gap-2.5">
+              {item.icon}
+              <span>{item.label}</span>
+            </span>
+            {item.badge !== undefined && item.badge > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white">
+                {item.badge}
+              </span>
+            )}
+          </button>
+        ))}
+      </nav>
+      <div className="p-3 border-t border-slate-100">
+        <button
+          type="button"
+          onClick={onGoToMainAdmin}
+          className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+        >
+          <span>Về trang Admin chính</span>
+          <ExternalLink size={14} />
+        </button>
+      </div>
+    </aside>
+
+    {isMobileOpen && (
+      <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div className="fixed inset-0 bg-slate-900/40" onClick={onCloseMobile} />
+        <div className="relative w-64 bg-white h-full p-4 flex flex-col">
+          <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+            <span className="font-bold text-sm">MeeMart Insights</span>
+            <button type="button" onClick={onCloseMobile} className="p-1 text-slate-500">
+              <X size={18} />
+            </button>
+          </div>
+          <nav className="mt-3 space-y-1">
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  onSelectTab(item.id);
+                  onCloseMobile();
+                }}
+                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold ${
+                  activeTab === item.id ? 'bg-slate-900 text-white' : 'text-slate-600'
+                }`}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
+      </div>
+    )}
+  </>
+);

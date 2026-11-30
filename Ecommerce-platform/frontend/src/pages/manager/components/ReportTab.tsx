@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
    BarChart3,
    TrendingUp,
@@ -8,8 +8,6 @@ import {
    Loader2,
    RefreshCw,
    Wallet,
-   Package,
-   Info,
 } from 'lucide-react';
 import { managerService } from '@/services/managerService';
 import * as XLSX from 'xlsx';

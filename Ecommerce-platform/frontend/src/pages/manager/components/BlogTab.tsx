@@ -12,7 +12,6 @@ import {
   Eye,
   Loader2,
   Upload,
-  ChevronRight,
   ArrowLeft,
 } from "lucide-react";
 import {
@@ -137,10 +136,10 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
         type === "IMAGE"
           ? ""
           : type === "HEADING_1"
-          ? "Tiêu đề lớn mới"
-          : type === "HEADING_2"
-          ? "Tiêu đề phụ mới"
-          : "Nội dung đoạn văn mới...",
+            ? "Tiêu đề lớn mới"
+            : type === "HEADING_2"
+              ? "Tiêu đề phụ mới"
+              : "Nội dung đoạn văn mới...",
       caption: type === "IMAGE" ? "Chú thích hình ảnh" : undefined,
     };
     setBlocks((prev) => [...prev, newBlock]);
@@ -478,16 +477,15 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
                               block.type === "HEADING_1"
                                 ? "Nhập tiêu đề chính..."
                                 : block.type === "HEADING_2"
-                                ? "Nhập tiêu đề phụ..."
-                                : "Nhập đoạn văn nội dung..."
+                                  ? "Nhập tiêu đề phụ..."
+                                  : "Nhập đoạn văn nội dung..."
                             }
-                            className={`w-full bg-white border border-black/20 rounded-lg p-3 text-xs focus:outline-none ${
-                              block.type === "HEADING_1"
-                                ? "font-black text-sm"
-                                : block.type === "HEADING_2"
+                            className={`w-full bg-white border border-black/20 rounded-lg p-3 text-xs focus:outline-none ${block.type === "HEADING_1"
+                              ? "font-black text-sm"
+                              : block.type === "HEADING_2"
                                 ? "font-bold text-xs"
                                 : "font-semibold"
-                            }`}
+                              }`}
                           />
                         )}
                       </div>
@@ -685,11 +683,10 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
                         </td>
                         <td className="px-8 py-6">
                           <span
-                            className={`text-[9px] font-black uppercase px-3 py-1.5 rounded-full border ${
-                              blog.status === "PUBLISHED"
-                                ? "bg-green-50 text-green-600 border-green-100"
-                                : "bg-yellow-50 text-yellow-600 border-yellow-100"
-                            }`}
+                            className={`text-[9px] font-black uppercase px-3 py-1.5 rounded-full border ${blog.status === "PUBLISHED"
+                              ? "bg-green-50 text-green-600 border-green-100"
+                              : "bg-yellow-50 text-yellow-600 border-yellow-100"
+                              }`}
                           >
                             {blog.status === "PUBLISHED" ? "Đã xuất bản" : "Bản nháp"}
                           </span>

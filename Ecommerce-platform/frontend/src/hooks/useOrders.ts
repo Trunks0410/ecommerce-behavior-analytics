@@ -66,7 +66,7 @@ export const useCancelOrder = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, reason }: { id: number; reason?: string }) => orderService.cancelOrder(id, reason),
-    onSuccess: (data, variables) => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["order", variables.id] });
       queryClient.invalidateQueries({ queryKey: ["orders"] });
     },

@@ -31,7 +31,7 @@ const DailyDiscoverPage = () => {
 
   // Khi chọn 1 danh mục cụ thể, lấy toàn bộ sản phẩm thuộc danh mục đó
   const { data: categoryProductsRes, isLoading: isLoadingCategory } = useProducts({
-    category: selectedCategory !== "all" ? selectedCategory : undefined,
+    categorySlug: selectedCategory !== "all" ? selectedCategory : undefined,
     limit: 100,
     page: 1,
   });

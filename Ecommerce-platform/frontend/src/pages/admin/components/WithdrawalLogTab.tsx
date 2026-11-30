@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
    RefreshCw,
    Loader2,
@@ -8,8 +8,6 @@ import {
    ArrowUpRight,
    Search,
    DollarSign,
-   Calendar,
-   User,
    Store,
    Landmark,
    X,

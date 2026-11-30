@@ -4,7 +4,6 @@ import {
   Bell,
   Check,
   CheckCheck,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   FileText,

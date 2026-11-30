@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
    RefreshCw,
    Loader2,
@@ -6,10 +6,8 @@ import {
    X,
    ClipboardList,
    Activity,
-   Calendar,
    User,
    Eye,
-   Info,
 } from 'lucide-react';
 import { adminService } from '@/services/adminService';
 

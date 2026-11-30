@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import {
-  Users,
   Lock,
   Unlock,
   Loader2,
@@ -8,7 +7,6 @@ import {
   Search,
   Check,
   X,
-  Store,
 } from "lucide-react";
 import {
   useVendors,

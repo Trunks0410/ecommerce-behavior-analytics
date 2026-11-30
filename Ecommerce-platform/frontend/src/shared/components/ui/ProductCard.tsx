@@ -34,7 +34,6 @@ const ProductCard = ({
   price,
   originalPrice,
   image,
-  category,
   rating,
   sales,
   badge,
@@ -296,7 +295,6 @@ const AddToCartModal = ({
   productName,
   productImage,
   productPrice,
-  originalPrice,
   onClose,
 }: AddToCartModalProps) => {
   const { data: product, isLoading } = useProductDetail(productSlug);

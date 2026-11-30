@@ -264,40 +264,6 @@ const OrderDetailPage = () => {
     return 'bg-orange-50 text-orange-600 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800';
   };
 
-  const renderReturnTimeline = (currentStatus: string) => {
-    const returnStatuses = [
-      { key: "FAILED", label: t("orders_status_delivery_failed") },
-      { key: "RETURN_PENDING", label: t("orders_status_returning") },
-      { key: "RETURNED", label: t("orders_status_returned") },
-    ];
-
-    const currentIndex = returnStatuses.findIndex(s => s.key === currentStatus);
-    if (currentIndex === -1) return null;
-
-    return (
-      <div className="flex flex-row w-full mt-8 px-4 relative">
-        {returnStatuses.map((s, idx) => {
-          const isCompleted = idx < currentIndex;
-          const isActive = idx <= currentIndex;
-
-          return (
-            <div key={s.key} className="flex-1 flex flex-col items-center relative group">
-              {idx < returnStatuses.length - 1 && (
-                <div className={`absolute top-5 left-1/2 w-full h-[3px] ${isActive ? 'bg-pink-500' : 'bg-gray-200'} -z-10 transition-all`}></div>
-              )}
-              <div className={`w-10 h-10 rounded-full flex items-center justify-center border-[3px] text-sm transition-all duration-300 ${isActive ? 'bg-pink-500 border-pink-500 text-white shadow-[0_0_15px_rgba(236,72,153,0.3)] scale-110' : 'bg-white border-gray-300 text-gray-400 font-bold dark:bg-slate-800 dark:border-slate-600'}`}>
-                {isCompleted ? <CheckCircle size={20} /> : idx + 1}
-              </div>
-              <p className={`text-[11px] mt-4 font-black uppercase tracking-wider text-center transition-all ${isActive ? 'text-pink-600 translate-y-1' : 'text-gray-400'}`}>
-                {s.label}
-              </p>
-            </div>
-          );
-        })}
-      </div>
-    );
-  };
-
   const renderReturnRequestTimeline = (retReq: any) => {
     const steps = [
       { key: "PENDING", label: t("orders_return_waiting_approval") },
@@ -805,9 +771,7 @@ const OrderDetailPage = () => {
                 const navigateProductId =
                   product?.slug ||
                   product?.id ||
-                  (item.variant as any)?.product_id;
-                const actualProductId =
-                  product?.id || (item.variant as any)?.product_id;
+                  item.variant?.product_id;
                 const color = item.color || item.variant_color;
                 const size = item.size || item.variant_size;
 

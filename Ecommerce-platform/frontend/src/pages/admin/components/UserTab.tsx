@@ -8,8 +8,6 @@ import {
    Lock,
    LockOpen,
    X,
-   Truck,
-   ExternalLink,
 } from 'lucide-react';
 import { adminService } from '@/services/adminService';
 import { getAvatarUrl } from '@/shared/utils/format';
@@ -28,19 +26,6 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
    const [showUserPassword, setShowUserPassword] = useState(false);
    const [form, setForm] = useState({ email: '', password: '', full_name: '', phone: '', gender: 'MALE' });
    const [submitting, setSubmitting] = useState(false);
-   const [shops, setShops] = useState<any[]>([]);
-
-   useEffect(() => {
-      const fetchShops = async () => {
-         try {
-            const res = await adminService.getShops("APPROVED");
-            setShops(res.data || []);
-         } catch (e) {
-            console.error("Error fetching shops:", e);
-         }
-      };
-      fetchShops();
-   }, []);
 
    // Chi tiết người dùng cho Modal
    const [selectedUser, setSelectedUser] = useState<any>(null);
