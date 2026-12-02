@@ -102,14 +102,14 @@ const ShopListPage = () => {
                       <Star className="w-4 h-4 fill-current" />
                       <span className="font-bold">{Number(shop.rating || 0).toFixed(1)}</span>
                     </div>
-                    <span className="text-[10px] uppercase tracking-wider text-gray-500 font-bold">Đánh giá</span>
+                    <span className="text-xs uppercase tracking-wider text-gray-500 font-bold">Đánh giá</span>
                   </div>
                   <div className="text-center border-l border-gray-100">
                     <div className="flex items-center justify-center gap-1 text-blue-500 mb-1">
                       <Users className="w-4 h-4" />
                       <span className="font-bold">{shop.followers_count || 0}</span>
                     </div>
-                    <span className="text-[10px] uppercase tracking-wider text-gray-500 font-bold">Người theo dõi</span>
+                    <span className="text-xs uppercase tracking-wider text-gray-500 font-bold">Người theo dõi</span>
                   </div>
                 </div>
                 

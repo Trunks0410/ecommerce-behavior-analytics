@@ -147,7 +147,10 @@ const authSlice = createSlice({
       // ── initAuth ──
       .addCase(initAuthThunk.pending, (state) => {
         state.loading = true;
-        state.initialized = false;
+        // Chỉ khóa render toàn trang khi khởi tạo lần đầu chưa có user
+        if (!state.user) {
+          state.initialized = false;
+        }
       })
       .addCase(initAuthThunk.fulfilled, (state, action) => {
         state.loading = false;

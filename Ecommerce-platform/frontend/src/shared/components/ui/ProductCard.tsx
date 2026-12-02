@@ -80,13 +80,13 @@ const ProductCard = ({
             </Link>
 
             {discountPercent && discountPercent > 0 && (
-              <div className="absolute top-0 left-0 bg-[#fef0ed] text-[#ee4d2d] px-1.5 py-0.5 text-[10px] font-black rounded-br-md shadow-xs border-r border-b border-[#ee4d2d]/20">
+              <div className="absolute top-0 left-0 bg-[#fef0ed] text-[#ee4d2d] px-1.5 py-0.5 text-xs font-black rounded-br-md shadow-xs border-r border-b border-[#ee4d2d]/20">
                 -{discountPercent}%
               </div>
             )}
 
             {badge && (
-              <div className="absolute top-1.5 right-1.5 bg-black/60 backdrop-blur-xs text-white px-1.5 py-0.5 text-[10px] font-semibold rounded-xs">
+              <div className="absolute top-1.5 right-1.5 bg-black/60 backdrop-blur-xs text-white px-1.5 py-0.5 text-xs font-semibold rounded-xs">
                 {badge}
               </div>
             )}
@@ -99,7 +99,7 @@ const ProductCard = ({
                 <Link
                   to={`/shop/${shop.id}`}
                   onClick={(e) => e.stopPropagation()}
-                  className="text-[11px] text-gray-500 dark:text-slate-400 hover:text-[#ee4d2d] transition-colors truncate font-medium block"
+                  className="text-xs text-gray-500 dark:text-slate-400 hover:text-[#ee4d2d] transition-colors truncate font-medium block"
                 >
                   {shop.name}
                 </Link>
@@ -184,20 +184,20 @@ const ProductCard = ({
 
           {/* Top-Left Discount Badge */}
           {discountPercent && discountPercent > 0 && (
-            <div className="absolute top-0 left-0 bg-[#fef0ed] text-[#ee4d2d] px-1.5 py-0.5 text-[11px] font-black rounded-br-md shadow-xs border-r border-b border-[#ee4d2d]/20">
+            <div className="absolute top-0 left-0 bg-[#fef0ed] text-[#ee4d2d] px-1.5 py-0.5 text-xs font-black rounded-br-md shadow-xs border-r border-b border-[#ee4d2d]/20">
               -{discountPercent}%
             </div>
           )}
 
           {/* Top-Right Flash Sale / Badge */}
           {(isFlashSale || badge === "Sale") && (
-            <div className="absolute top-1.5 right-1.5 bg-[#ee4d2d] text-white px-1.5 py-0.5 text-[10px] font-bold rounded-xs uppercase tracking-wider shadow-xs">
+            <div className="absolute top-1.5 right-1.5 bg-[#ee4d2d] text-white px-1.5 py-0.5 text-xs font-bold rounded-xs uppercase tracking-wider shadow-xs">
               FLASH SALE
             </div>
           )}
 
           {badge && badge !== "Sale" && !isFlashSale && (
-            <div className="absolute top-1.5 right-1.5 bg-black/60 backdrop-blur-xs text-white px-1.5 py-0.5 text-[10px] font-semibold rounded-xs">
+            <div className="absolute top-1.5 right-1.5 bg-black/60 backdrop-blur-xs text-white px-1.5 py-0.5 text-xs font-semibold rounded-xs">
               {badge}
             </div>
           )}
@@ -223,7 +223,7 @@ const ProductCard = ({
             <Link
               to={`/shop/${shop.id}`}
               onClick={(e) => e.stopPropagation()}
-              className="text-[11px] text-gray-500 dark:text-slate-400 hover:text-[#ee4d2d] transition-colors truncate font-medium"
+              className="text-xs text-gray-500 dark:text-slate-400 hover:text-[#ee4d2d] transition-colors truncate font-medium"
             >
               {shop.name}
             </Link>
@@ -244,14 +244,14 @@ const ProductCard = ({
               {formatPrice(price)}
             </span>
             {originalPrice && originalPrice > price && (
-              <span className="text-[11px] text-gray-400 dark:text-slate-500 line-through">
+              <span className="text-xs text-gray-400 dark:text-slate-500 line-through">
                 {formatPrice(originalPrice)}
               </span>
             )}
           </div>
 
           {/* Rating & Sold count */}
-          <div className="flex items-center justify-between text-[11px] text-gray-500 dark:text-slate-400 pt-0.5">
+          <div className="flex items-center justify-between text-xs text-gray-500 dark:text-slate-400 pt-0.5">
             <div className="flex items-center gap-1">
               <Star size={11} className="fill-amber-400 text-amber-400" />
               <span className="font-semibold text-gray-700 dark:text-slate-200">
@@ -431,7 +431,7 @@ const AddToCartModal = ({
                       {formatPrice(displayPrice)}
                     </span>
                   </div>
-                  <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                     Kho: <span className="font-semibold text-gray-700 dark:text-slate-200">{currentStock}</span>
                   </p>
                 </div>

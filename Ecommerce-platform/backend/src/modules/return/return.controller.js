@@ -24,12 +24,12 @@ const getReturnRequestDetail = async (req, res) => {
     const { id } = req.params;
     const result = await returnService.getReturnRequestDetail(id);
     
-    // Check permission (user owns it, or user is shop owner, or user is manager)
+    // Check permission (user owns it, or user is shop owner, or admin)
     const isOwner = result.user_id === req.user.id;
     const isShopOwner = req.user.id === result.shopOrder?.shop?.owner_id;
-    const isManager = req.user.role_id === 2 || req.user.role_id === 1; // 1: admin, 2: manager
+    const isAdmin = req.user.role_id === 1 || req.user.role?.role_name === "admin";
     
-    if (!isOwner && !isShopOwner && !isManager) {
+    if (!isOwner && !isShopOwner && !isAdmin) {
         return res.status(403).json({ message: "Bạn không có quyền truy cập yêu cầu này" });
     }
 

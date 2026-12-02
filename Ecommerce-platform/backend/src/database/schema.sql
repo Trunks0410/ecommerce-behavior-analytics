@@ -591,6 +591,7 @@ CREATE TABLE `shop_orders` (
   `shop_id`                   BIGINT        NOT NULL,
   `shipper_id`                BIGINT        DEFAULT NULL,
   `shop_order_code`           VARCHAR(50)   NOT NULL,
+  `shipping_provider`         ENUM('UTE_EXPRESS', 'GHN') NOT NULL DEFAULT 'UTE_EXPRESS',
   `subtotal`                  DECIMAL(15,2) NOT NULL COMMENT 'Tiền hàng trước khi giảm',
   `shipping_fee`              DECIMAL(15,2) NOT NULL DEFAULT 0,
   `discount_amount`           DECIMAL(15,2) NOT NULL DEFAULT 0 COMMENT 'Tổng giảm giá (Shop coupon + phân bổ Global/Points)',

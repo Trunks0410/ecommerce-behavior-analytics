@@ -57,7 +57,7 @@ const ReviewPage = () => {
                   </div>
 
                   <div className="space-y-3">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">Nhận xét chi tiết</label>
+                    <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">Nhận xét chi tiết</label>
                     <textarea 
                       rows={4} 
                       placeholder="Hãy chia sẻ cảm nhận của bạn về chất liệu, form dáng, màu sắc..." 
@@ -68,11 +68,11 @@ const ReviewPage = () => {
                   <div className="grid grid-cols-2 gap-4">
                     <button className="flex flex-col items-center justify-center gap-3 p-8 border-2 border-dashed border-black/20 rounded-2xl hover:border-primary hover:bg-primary/5 transition-all group">
                       <Camera className="text-gray-400 group-hover:text-primary" size={32} />
-                      <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 group-hover:text-primary">Thêm hình ảnh</span>
+                      <span className="text-xs font-black uppercase tracking-widest text-gray-400 group-hover:text-primary">Thêm hình ảnh</span>
                     </button>
                     <button className="flex flex-col items-center justify-center gap-3 p-8 border-2 border-dashed border-black/20 rounded-2xl hover:border-primary hover:bg-primary/5 transition-all group">
                       <Video className="text-gray-400 group-hover:text-primary" size={32} />
-                      <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 group-hover:text-primary">Thêm Video</span>
+                      <span className="text-xs font-black uppercase tracking-widest text-gray-400 group-hover:text-primary">Thêm Video</span>
                     </button>
                   </div>
                 </div>
@@ -87,7 +87,7 @@ const ReviewPage = () => {
                     <span className="text-sm font-bold uppercase tracking-widest text-gray-500">Tốc độ giao hàng</span>
                     <div className="flex gap-2">
                       {['Tệ', 'Bình thường', 'Tốt'].map((tag) => (
-                        <button key={tag} className={`px-4 py-2 rounded-full border-2 border-black text-[10px] font-black uppercase tracking-widest transition-all ${tag === 'Tốt' ? 'bg-black text-white' : 'bg-white hover:bg-primary/10'}`}>
+                        <button key={tag} className={`px-4 py-2 rounded-full border-2 border-black text-xs font-black uppercase tracking-widest transition-all ${tag === 'Tốt' ? 'bg-black text-white' : 'bg-white hover:bg-primary/10'}`}>
                           {tag}
                         </button>
                       ))}
@@ -98,7 +98,7 @@ const ReviewPage = () => {
                     <span className="text-sm font-bold uppercase tracking-widest text-gray-500">Đóng gói sản phẩm</span>
                     <div className="flex gap-2">
                       {['Tệ', 'Bình thường', 'Tốt'].map((tag) => (
-                        <button key={tag} className={`px-4 py-2 rounded-full border-2 border-black text-[10px] font-black uppercase tracking-widest transition-all ${tag === 'Tốt' ? 'bg-black text-white' : 'bg-white hover:bg-primary/10'}`}>
+                        <button key={tag} className={`px-4 py-2 rounded-full border-2 border-black text-xs font-black uppercase tracking-widest transition-all ${tag === 'Tốt' ? 'bg-black text-white' : 'bg-white hover:bg-primary/10'}`}>
                           {tag}
                         </button>
                       ))}
@@ -112,7 +112,7 @@ const ReviewPage = () => {
                 <button className="w-full btn-brutal py-6 text-sm flex items-center justify-center gap-3 shadow-brutal active:shadow-none active:translate-x-[4px] active:translate-y-[4px]">
                    GỬI ĐÁNH GIÁ NGAY <Send size={18} />
                 </button>
-                <p className="text-center mt-6 text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                <p className="text-center mt-6 text-xs font-bold text-gray-400 uppercase tracking-widest">
                    Bạn sẽ nhận được <span className="text-primary">+200 điểm MeeMart</span> sau khi đánh giá thành công
                 </p>
               </div>

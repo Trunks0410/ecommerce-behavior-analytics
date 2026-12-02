@@ -225,7 +225,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
           <form onSubmit={handleCreateVoucher} className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider block mb-2">
+                <label className="text-xs font-black uppercase tracking-wider block mb-2">
                   Mã Voucher
                 </label>
                 <input
@@ -242,7 +242,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
                 />
               </div>
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider block mb-2">
+                <label className="text-xs font-black uppercase tracking-wider block mb-2">
                   Loại giảm giá
                 </label>
                 <select
@@ -263,7 +263,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider block mb-2">
+                <label className="text-xs font-black uppercase tracking-wider block mb-2">
                   {newVoucher.discount_type === "PERCENT" ? "Mức giảm (%)" : "Mức giảm (VNĐ)"}
                 </label>
                 <input
@@ -280,7 +280,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
                 />
               </div>
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider block mb-2">
+                <label className="text-xs font-black uppercase tracking-wider block mb-2">
                   Giảm tối đa (VNĐ)
                 </label>
                 <input
@@ -301,7 +301,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider block mb-2">
+                <label className="text-xs font-black uppercase tracking-wider block mb-2">
                   Đơn tối thiểu (VNĐ)
                 </label>
                 <input
@@ -318,7 +318,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
                 />
               </div>
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider block mb-2">
+                <label className="text-xs font-black uppercase tracking-wider block mb-2">
                   Lượt dùng tối đa
                 </label>
                 <input
@@ -338,7 +338,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
 
             {/* Voucher Category selector dropdown */}
             <div>
-              <label className="text-[10px] font-black uppercase tracking-wider block mb-2">
+              <label className="text-xs font-black uppercase tracking-wider block mb-2">
                 Danh mục áp dụng (Voucher theo danh mục)
               </label>
               <select
@@ -362,7 +362,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider block mb-2">
+                <label className="text-xs font-black uppercase tracking-wider block mb-2">
                   Ngày bắt đầu
                 </label>
                 <input
@@ -378,7 +378,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
                 />
               </div>
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider block mb-2">
+                <label className="text-xs font-black uppercase tracking-wider block mb-2">
                   Ngày kết thúc
                 </label>
                 <input
@@ -398,14 +398,14 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
             <button
               type="submit"
               disabled={createVoucherMutation.isPending}
-              className="w-full py-4 bg-black text-white border-2 border-black rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-primary transition-all shadow-subtle active:translate-y-1 disabled:opacity-50"
+              className="w-full py-4 bg-black text-white border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest hover:bg-primary transition-all shadow-subtle active:translate-y-1 disabled:opacity-50"
             >
               {createVoucherMutation.isPending ? "ĐANG PHÁT HÀNH..." : "PHÁT HÀNH VOUCHER TOÀN SÀN"}
             </button>
           </form>
 
           <div className="pt-6 border-t border-dashed border-gray-200 flex-grow animate-in fade-in">
-            <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3">
+            <h4 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-3">
               Vouchers toàn sàn từ Database
             </h4>
             {isVouchersLoading ? (
@@ -447,16 +447,16 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
                         <div className="flex-grow">
                           <div className="flex items-center gap-2">
                             <span className="text-xs font-black uppercase">{v.code}</span>
-                            <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded border ${statusClass}`}>
+                            <span className={`text-xs font-black uppercase px-2 py-0.5 rounded border ${statusClass}`}>
                               {statusLabel}
                             </span>
                             {v.category && (
-                              <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded border bg-purple-50 text-purple-600 border-purple-100">
+                              <span className="text-xs font-black uppercase px-2 py-0.5 rounded border bg-purple-50 text-purple-600 border-purple-100">
                                 Danh mục: {v.category.name}
                               </span>
                             )}
                           </div>
-                          <div className="text-[10px] font-bold text-gray-400 mt-1 space-y-0.5">
+                          <div className="text-xs font-bold text-gray-400 mt-1 space-y-0.5">
                             <p>
                               Giảm:{" "}
                               <span className="text-black font-extrabold">
@@ -478,7 +478,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
                                 {v.used_count} / {v.usage_limit || "∞"}
                               </span>
                             </p>
-                            <p className="text-[9px] italic text-gray-400">
+                            <p className="text-xs italic text-gray-400">
                               Hạn dùng: {start.toLocaleString()} - {end.toLocaleString()}
                             </p>
                           </div>
@@ -507,7 +507,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
           </h3>
           <form onSubmit={handleCreateCampaign} className="space-y-4">
             <div>
-              <label className="text-[10px] font-black uppercase tracking-wider block mb-2">
+              <label className="text-xs font-black uppercase tracking-wider block mb-2">
                 Tên chiến dịch / Sự kiện
               </label>
               <input
@@ -525,7 +525,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider block mb-2">
+                <label className="text-xs font-black uppercase tracking-wider block mb-2">
                   Phân loại
                 </label>
                 <select
@@ -544,7 +544,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
                 </select>
               </div>
               <div>
-                <label className="text-[10px] font-black uppercase tracking-wider block mb-2">
+                <label className="text-xs font-black uppercase tracking-wider block mb-2">
                   Thời gian diễn ra
                 </label>
                 <input
@@ -564,14 +564,14 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
             <button
               type="submit"
               disabled={createCampaignMutation.isPending}
-              className="w-full py-4 bg-black text-white border-2 border-black rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-primary transition-all shadow-subtle active:translate-y-1 disabled:opacity-50"
+              className="w-full py-4 bg-black text-white border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest hover:bg-primary transition-all shadow-subtle active:translate-y-1 disabled:opacity-50"
             >
               {createCampaignMutation.isPending ? "ĐANG THIẾT LẬP..." : "KÍCH HOẠT CHIẾN DỊCH HỆ THỐNG"}
             </button>
           </form>
 
           <div className="pt-6 border-t border-dashed border-gray-200 flex-grow">
-            <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3">
+            <h4 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-3">
               Danh sách chiến dịch
             </h4>
             {isCampaignsLoading ? (
@@ -592,11 +592,11 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
                     >
                       <div>
                         <p className="text-xs font-black uppercase">{c.name}</p>
-                        <p className="text-[10px] font-bold text-gray-400 mt-0.5">
+                        <p className="text-xs font-bold text-gray-400 mt-0.5">
                           {c.description} | Trạng thái: {c.status}
                         </p>
                       </div>
-                      <span className="text-[9px] font-black uppercase px-2 py-1 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg">
+                      <span className="text-xs font-black uppercase px-2 py-1 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg">
                         ĐANG LÊN LỊCH
                       </span>
                     </div>

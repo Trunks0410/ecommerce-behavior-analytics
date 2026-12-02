@@ -157,7 +157,7 @@ function CouponCard({ coupon, isValid, navigate }: { coupon: any, isValid: boole
         ) : (
           <Store size={32} className={`${isValid ? iconColor : 'text-gray-400'} mb-2`} />
         )}
-        <span className={`text-[10px] font-black uppercase text-center tracking-wider ${isValid ? iconColor : 'text-gray-500'}`}>
+        <span className={`text-xs font-black uppercase text-center tracking-wider ${isValid ? iconColor : 'text-gray-500'}`}>
           {isPlatform ? t("voucher_platform") : t("voucher_shop")}
         </span>
       </div>
@@ -192,15 +192,16 @@ function CouponCard({ coupon, isValid, navigate }: { coupon: any, isValid: boole
                     navigate(`/shop/${coupon.shop_id}`);
                   }
                 }}
-                className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer active:scale-95 ${isPlatform
-                  ? "bg-primary text-white hover:bg-[#d03e1e] hover:shadow-sm"
-                  : "bg-black text-white hover:bg-primary hover:shadow-sm dark:bg-slate-700 dark:hover:bg-primary"
-                  }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all cursor-pointer active:scale-95 ${
+                  isPlatform
+                    ? "bg-primary text-white hover:bg-[#d03e1e] hover:shadow-sm"
+                    : "bg-black text-white hover:bg-primary hover:shadow-sm dark:bg-slate-700 dark:hover:bg-primary"
+                }`}
               >
                 {t("voucher_use_now")}
               </button>
             ) : (
-              <span className="rounded bg-gray-200 px-2 py-1 text-[10px] font-black uppercase tracking-widest text-gray-500 dark:bg-slate-700 dark:text-slate-300">
+              <span className="rounded bg-gray-200 px-2 py-1 text-xs font-black uppercase tracking-widest text-gray-500 dark:bg-slate-700 dark:text-slate-300">
                 {coupon.userCouponStatus === 'USED' ? t("voucher_used") : t("voucher_expired")}
               </span>
             )}
@@ -208,16 +209,16 @@ function CouponCard({ coupon, isValid, navigate }: { coupon: any, isValid: boole
           <div className="mb-1 text-xl font-black uppercase leading-none tracking-tighter text-gray-900 dark:text-slate-100">
             {t("voucher_discount")} {displayDiscount}
           </div>
-          <div className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mt-1">
+          <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mt-1">
             {t("voucher_minimum_order_wallet")} ₫{Number(coupon.min_order_amount).toLocaleString()}
           </div>
           {coupon.max_discount && (
-            <div className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">
+            <div className="text-xs font-bold text-gray-500 uppercase tracking-widest">
               {t("voucher_maximum_discount")} ₫{Number(coupon.max_discount).toLocaleString()}
             </div>
           )}
           {coupon.category && (
-            <div className="text-[10px] font-bold text-primary uppercase tracking-widest mt-1">
+            <div className="text-xs font-bold text-primary uppercase tracking-widest mt-1">
               {t("voucher_applies_to")} {coupon.category.name}
             </div>
           )}
@@ -225,9 +226,9 @@ function CouponCard({ coupon, isValid, navigate }: { coupon: any, isValid: boole
 
         {/* Footer info */}
         <div className="mt-3 flex items-center justify-between">
-          <div className={`text-[10px] font-bold flex items-center gap-1 ${isExpiringSoon ? 'text-red-500' : 'text-gray-400'}`}>
-            <Clock size={12} />
-            {isValid
+          <div className={`text-xs font-bold flex items-center gap-1 ${isExpiringSoon ? 'text-red-500' : 'text-gray-400'}`}>
+            <Clock size={12} /> 
+            {isValid 
               ? (isExpiringSoon ? `${t("voucher_expiring_in")} ${diffDays} ${t("voucher_days")}` : `${t("voucher_expiry")} ${endDate.toLocaleDateString(getCurrentLocale())}`)
               : `${t("voucher_saved_at")} ${new Date(coupon.created_at).toLocaleDateString(getCurrentLocale())}`
             }

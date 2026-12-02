@@ -77,12 +77,12 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 <div className="w-10 h-10 bg-gray-50 rounded-xl flex items-center justify-center border border-black/5">
                   {stat.icon}
                 </div>
-                <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">
+                <span className="text-xs font-black uppercase tracking-widest text-gray-400">
                   {stat.sub}
                 </span>
               </div>
               <div>
-                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
+                <p className="text-xs font-black text-gray-400 uppercase tracking-widest">
                   {stat.label}
                 </p>
                 <p className="text-3xl font-black tracking-tighter mt-1">
@@ -108,7 +108,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                   className="flex-grow bg-black rounded-t-lg hover:bg-primary transition-all group cursor-pointer relative"
                   style={{ height: `${h}%` }}
                 >
-                  <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-black text-white text-[9px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-all">
+                  <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-black text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-all">
                     Tuần {i + 1}
                   </div>
                 </div>

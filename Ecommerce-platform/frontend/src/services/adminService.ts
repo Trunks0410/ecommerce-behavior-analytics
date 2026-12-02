@@ -1,21 +1,7 @@
 import { axiosClient } from "@/shared/api/axiosClient";
 
-// ============================================================
-// 1. QUẢN LÝ TÀI KHOẢN MANAGER
-// ============================================================
-
 export const adminService = {
-  // Tạo Manager mới (tương thích ngược)
-  createManager: async (data: { email: string; password?: string; full_name?: string }) => {
-    const response = await axiosClient.post("/admin/users", { 
-      ...data, 
-      role: "manager", 
-      password: data.password || "meemart_manager" 
-    });
-    return response.data;
-  },
-
-  // Tạo User mới (Customer, Vendor, Shipper, Manager)
+  // Tạo User mới (Customer, Vendor, Shipper, Staff, Admin)
   createUser: async (data: { email: string; password?: string; full_name?: string; role: string; phone?: string; gender?: string; shipper_shop_id?: string | number }) => {
     const payload: any = { ...data };
     if (data.role !== "shipper" && !data.password) {
@@ -296,6 +282,14 @@ export const adminService = {
 
   detachPolicyFromUser: async (userId: number | string, policyId: number | string) => {
     const response = await axiosClient.delete(`/admin/iam/users/${userId}/policies/${policyId}`);
+    return response.data;
+  },
+
+  // ============================================================
+  // 8. ĐỐI TÁC VẬN CHUYỂN (REALTIME STATS)
+  // ============================================================
+  getShippingPartners: async () => {
+    const response = await axiosClient.get("/admin/shipping-partners");
     return response.data;
   },
 };

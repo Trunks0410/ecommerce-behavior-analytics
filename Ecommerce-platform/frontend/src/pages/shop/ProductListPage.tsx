@@ -332,7 +332,7 @@ const ProductListPage = () => {
                 className="w-full flex items-center justify-between text-left cursor-pointer select-none group"
               >
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#ee4d2d]">
+                  <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#ee4d2d]">
                     {t("filter_category")}
                   </p>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-[#ee4d2d] transition-colors">
@@ -356,7 +356,7 @@ const ProductListPage = () => {
                   >
                     <span>{t("filter_all_categories")}</span>
                     <span
-                      className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] ${
+                      className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-xs ${
                         !categorySlug ? "bg-white/20 text-white" : "bg-[#fff1ee] text-[#ee4d2d]"
                       }`}
                     >
@@ -593,7 +593,7 @@ const ProductListPage = () => {
           {/* Banner Ưu đãi bên lề */}
           <div className="bg-gradient-to-br from-[#ee4d2d] to-[#f57224] text-white p-4 rounded-xl shadow-xs relative overflow-hidden group">
             <div className="relative z-10 space-y-1.5">
-              <span className="inline-flex items-center gap-1 bg-white/20 backdrop-blur-xs px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider text-white">
+              <span className="inline-flex items-center gap-1 bg-white/20 backdrop-blur-xs px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider text-white">
                 <Sparkles size={11} /> {t("filter_promo_title")}
               </span>
               <h4 className="text-sm font-bold text-white leading-snug">

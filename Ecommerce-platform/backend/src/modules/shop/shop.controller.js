@@ -97,7 +97,7 @@ const getShopStatistics = async (req, res) => {
     if (!shop) {
       return res.status(404).json({ message: "Shop not found" });
     }
-    const statistics = await shopService.getShopStatistics(shop.id);
+    const statistics = await shopService.getShopStatistics(shop.id, req.query.range);
     return res.status(200).json({ message: "Success", data: statistics });
   } catch (error) {
     console.error("Error getting shop stats:", error);

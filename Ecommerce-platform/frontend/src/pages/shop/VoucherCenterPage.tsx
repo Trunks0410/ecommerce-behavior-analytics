@@ -94,7 +94,7 @@ const VoucherCenterPage: React.FC = () => {
               {v.code}
             </span>
             {!isPlatform && v.shop_id && (
-              <span className="text-[10px] bg-white/60 px-2 py-1 rounded border border-black/10 text-black flex items-center gap-1 shrink-0 uppercase tracking-widest font-bold">
+              <span className="text-xs bg-white/60 px-2 py-1 rounded border border-black/10 text-black flex items-center gap-1 shrink-0 uppercase tracking-widest font-bold">
                 <Store size={10} /> {t("voucher_shop_badge")}
               </span>
             )}
@@ -103,17 +103,17 @@ const VoucherCenterPage: React.FC = () => {
             {t("voucher_discount")} {displayDiscount}
             {v.max_discount ? ` (${t("voucher_maximum")} ${formatPrice(v.max_discount)})` : ""}
           </div>
-          <div className="text-[11px] mt-2 font-bold opacity-75">
+          <div className="text-xs mt-2 font-bold opacity-75">
             {t("voucher_minimum_order")} {formatPrice(v.min_order_amount)}
           </div>
           {v.usage_limit && (
-            <div className="text-[10px] mt-1 font-semibold opacity-60 flex items-center gap-1">
+            <div className="text-xs mt-1 font-semibold opacity-60 flex items-center gap-1">
               <Info size={10} />
               {t("voucher_used_count")} {v.used_count}/{v.usage_limit}
             </div>
           )}
           {v.category && (
-            <div className="text-[10px] mt-1 font-semibold text-primary flex items-center gap-1">
+            <div className="text-xs mt-1 font-semibold text-primary flex items-center gap-1">
               <Info size={10} />
               {t("voucher_category_only")} {v.category.name}
             </div>

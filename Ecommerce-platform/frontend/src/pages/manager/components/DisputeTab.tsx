@@ -216,7 +216,7 @@ export const DisputeTab: React.FC<DisputeTabProps> = ({ addNotification }) => {
                                   )
                                 }
                                 disabled={resolveDisputeMutation.isPending}
-                                className="px-4 py-2 border-2 border-black rounded-xl font-black text-[10px] uppercase tracking-widest text-gray-500 hover:bg-gray-100 hover:text-black transition-all active:translate-y-1 disabled:opacity-50"
+                                className="px-4 py-2 border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest text-gray-500 hover:bg-gray-100 hover:text-black transition-all active:translate-y-1 disabled:opacity-50"
                               >
                                 Bác bỏ
                               </button>
@@ -230,14 +230,14 @@ export const DisputeTab: React.FC<DisputeTabProps> = ({ addNotification }) => {
                                   )
                                 }
                                 disabled={resolveDisputeMutation.isPending}
-                                className="px-4 py-2 border-2 border-black bg-primary text-black rounded-xl font-black text-[10px] uppercase tracking-widest shadow-brutal hover:shadow-none hover:translate-x-1 hover:translate-y-1 transition-all disabled:opacity-50"
+                                className="px-4 py-2 border-2 border-black bg-primary text-black rounded-xl font-black text-xs uppercase tracking-widest shadow-brutal hover:shadow-none hover:translate-x-1 hover:translate-y-1 transition-all disabled:opacity-50"
                               >
                                 Hoàn tiền
                               </button>
                             </>
                           ) : (
                             <span
-                              className={`text-[9px] font-black uppercase px-3 py-1.5 rounded-full border ${
+                              className={`text-xs font-black uppercase px-3 py-1.5 rounded-full border ${
                                 dispute.status === "RESOLVED_BY_ADMIN" ||
                                 dispute.status === "COMPLETED"
                                   ? "bg-green-50 text-green-600 border-green-100"
@@ -256,7 +256,7 @@ export const DisputeTab: React.FC<DisputeTabProps> = ({ addNotification }) => {
                       </div>
 
                       <div className="pt-2">
-                        <p className="text-[10px] font-black uppercase text-gray-400 mb-3">
+                        <p className="text-xs font-black uppercase text-gray-400 mb-3">
                           Sản phẩm khiếu nại
                         </p>
                         <div className="space-y-3">
@@ -300,7 +300,7 @@ export const DisputeTab: React.FC<DisputeTabProps> = ({ addNotification }) => {
                       </div>
 
                       <div className="pt-2 border-t border-gray-100">
-                        <p className="text-[10px] font-black uppercase text-gray-400 mb-3 mt-3">
+                        <p className="text-xs font-black uppercase text-gray-400 mb-3 mt-3">
                           Ảnh minh chứng từ khách
                         </p>
                         <div className="flex flex-wrap gap-2">
@@ -349,12 +349,12 @@ export const DisputeTab: React.FC<DisputeTabProps> = ({ addNotification }) => {
             <h3 className="text-2xl font-serif font-black uppercase tracking-tight mb-2">
               Từ chối khiếu nại
             </h3>
-            <p className="text-[10px] font-black uppercase tracking-widest text-red-500 mb-6">
+            <p className="text-xs font-black uppercase tracking-widest text-red-500 mb-6">
               Hủy yêu cầu hoàn tiền của đơn hàng #{rejectModal.orderCode}
             </p>
             <div className="space-y-6">
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-gray-500">
+                <label className="text-xs font-black uppercase tracking-widest text-gray-500">
                   Lý do từ chối (Bắt buộc)
                 </label>
                 <textarea
@@ -370,7 +370,7 @@ export const DisputeTab: React.FC<DisputeTabProps> = ({ addNotification }) => {
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-gray-500">
+                <label className="text-xs font-black uppercase tracking-widest text-gray-500">
                   Gợi ý lý do
                 </label>
                 <div className="flex flex-wrap gap-2">
@@ -383,7 +383,7 @@ export const DisputeTab: React.FC<DisputeTabProps> = ({ addNotification }) => {
                           rejectNote: suggestion,
                         })
                       }
-                      className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-[10px] font-bold rounded-lg transition-colors text-left"
+                      className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-xs font-bold rounded-lg transition-colors text-left"
                     >
                       {suggestion}
                     </button>
@@ -426,12 +426,12 @@ export const DisputeTab: React.FC<DisputeTabProps> = ({ addNotification }) => {
             <h3 className="text-2xl font-serif font-black uppercase tracking-tight mb-2">
               Chấp nhận khiếu nại (Hoàn tiền)
             </h3>
-            <p className="text-[10px] font-black uppercase tracking-widest text-green-600 mb-6">
+            <p className="text-xs font-black uppercase tracking-widest text-green-600 mb-6">
               Đồng ý hoàn tiền cho đơn hàng #{approveModal.orderCode}
             </p>
             <div className="space-y-6">
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-gray-500">
+                <label className="text-xs font-black uppercase tracking-widest text-gray-500">
                   Ghi chú xử lý (Tùy chọn)
                 </label>
                 <textarea

@@ -23,6 +23,11 @@ export default (sequelize, DataTypes) => {
       shop_id: { type: DataTypes.BIGINT, allowNull: false },
       shipper_id: { type: DataTypes.BIGINT, allowNull: true },
       shop_order_code: { type: DataTypes.STRING(50), allowNull: false, unique: true },
+      shipping_provider: {
+        type: DataTypes.ENUM("UTE_EXPRESS", "GHN"),
+        allowNull: false,
+        defaultValue: "UTE_EXPRESS",
+      },
       subtotal: { type: DataTypes.DECIMAL(15, 2), allowNull: false },
       shipping_fee: { type: DataTypes.DECIMAL(15, 2), allowNull: false, defaultValue: 0 },
       discount_amount: { type: DataTypes.DECIMAL(15, 2), allowNull: false, defaultValue: 0 },

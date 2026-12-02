@@ -293,7 +293,7 @@ const HomePage = () => {
                       getCategoryIcon(cat.slug, cat.name)
                     )}
                   </div>
-                  <span className="text-[11px] sm:text-xs text-gray-700 dark:text-slate-300 font-medium group-hover:text-[#ee4d2d] transition-colors line-clamp-1">
+                  <span className="text-xs sm:text-xs text-gray-700 dark:text-slate-300 font-medium group-hover:text-[#ee4d2d] transition-colors line-clamp-1">
                     {cat.name}
                   </span>
                 </Link>
@@ -318,7 +318,7 @@ const HomePage = () => {
 
               {/* Countdown Digits */}
               <div className="flex items-center gap-1 text-xs font-bold text-gray-600 dark:text-slate-300 ml-2">
-                <span className="hidden sm:inline uppercase text-[11px] tracking-wider text-gray-500">
+                <span className="hidden sm:inline uppercase text-xs tracking-wider text-gray-500">
                   {t("ends_in")}
                 </span>
                 <span className="bg-black text-white dark:bg-slate-700 dark:text-slate-100 px-1.5 py-0.5 rounded-sm font-mono shadow-2xs">
@@ -430,7 +430,7 @@ const HomePage = () => {
               <h4 className="text-xs font-bold text-gray-900 dark:text-slate-100">
                 {t("trust_authentic")}
               </h4>
-              <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                 {t("trust_authentic_desc")}
               </p>
             </div>
@@ -445,7 +445,7 @@ const HomePage = () => {
               <h4 className="text-xs font-bold text-gray-900 dark:text-slate-100">
                 {t("trust_freeship")}
               </h4>
-              <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                 {t("trust_freeship_desc")}
               </p>
             </div>
@@ -460,7 +460,7 @@ const HomePage = () => {
               <h4 className="text-xs font-bold text-gray-900 dark:text-slate-100">
                 {t("trust_returns")}
               </h4>
-              <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                 {t("trust_returns_desc")}
               </p>
             </div>
@@ -475,7 +475,7 @@ const HomePage = () => {
               <h4 className="text-xs font-bold text-gray-900 dark:text-slate-100">
                 {t("trust_fast_delivery")}
               </h4>
-              <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                 {t("trust_fast_delivery_desc")}
               </p>
             </div>
@@ -536,7 +536,7 @@ const HomePage = () => {
 
           {/* Left Column Text & Action */}
           <div className="space-y-4 max-w-xl text-center md:text-left relative z-10">
-            <span className="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-md px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-widest text-white border border-white/30">
+            <span className="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-md px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest text-white border border-white/30">
               <Sparkles size={13} className="text-amber-200 animate-pulse" />
               {t("promo_banner_tag")}
             </span>
@@ -560,11 +560,11 @@ const HomePage = () => {
           {/* Right Column Voucher Ticket Card */}
           <div className="relative z-10 bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 rounded-2xl p-6 shadow-2xl flex flex-col items-center sm:items-start gap-4 shrink-0 max-w-sm w-full border border-white/20 dark:border-slate-800 transition-transform duration-300 hover:-translate-y-1">
             <div className="flex items-center justify-between w-full border-b border-dashed border-gray-200 dark:border-slate-700 pb-3">
-              <span className="text-[11px] font-black uppercase tracking-wider text-[#ee4d2d] bg-[#fef0ed] dark:bg-[#ee4d2d]/20 px-2.5 py-1 rounded-full flex items-center gap-1">
+              <span className="text-xs font-black uppercase tracking-wider text-[#ee4d2d] bg-[#fef0ed] dark:bg-[#ee4d2d]/20 px-2.5 py-1 rounded-full flex items-center gap-1">
                 <Gift size={13} />
                 {t("promo_card_badge")}
               </span>
-              <span className="text-[11px] font-semibold text-gray-400 dark:text-slate-400">Website Exclusive</span>
+              <span className="text-xs font-semibold text-gray-400 dark:text-slate-400">Website Exclusive</span>
             </div>
 
             <div>
@@ -579,7 +579,7 @@ const HomePage = () => {
             {/* Voucher Code Box with Copy */}
             <div className="w-full bg-gray-50 dark:bg-slate-800 border border-dashed border-gray-300 dark:border-slate-700 rounded-xl p-3 flex items-center justify-between gap-3">
               <div className="flex flex-col">
-                <span className="text-[10px] uppercase font-bold text-gray-400 dark:text-slate-400">VOUCHER CODE</span>
+                <span className="text-xs uppercase font-bold text-gray-400 dark:text-slate-400">VOUCHER CODE</span>
                 <span className="font-mono text-sm sm:text-base font-extrabold text-[#ee4d2d] tracking-wider">{t("promo_card_code")}</span>
               </div>
               <button

@@ -3,6 +3,8 @@ import bcrypt from "bcryptjs";
 import { Op } from "sequelize";
 import { sendShipperAccountCreated } from "../../core/utils/emailService.js";
 import notificationService from "../notification/notification.service.js";
+import { getGhnProvinces } from "../shipment/ghn.service.js";
+import { normalizeUteState, UTE_STATES } from "../shipment/uteStateMachine.js";
 
 // ============================================================
 // 1. QUẢN LÝ TÀI KHOẢN MANAGER
@@ -29,7 +31,7 @@ const createUser = async (adminId, { email, password, full_name, role, phone, ge
 
     // Tìm role theo ID hoặc theo role_name
     let dbRole;
-    if (typeof targetRoleIdentifier === "number" || (!isNaN(targetRoleIdentifier) && typeof targetRoleIdentifier === "string" && !targetRoleIdentifier.includes("_") && !["admin", "user", "vendor", "shipper", "manager"].includes(targetRoleIdentifier))) {
+    if (typeof targetRoleIdentifier === "number" || (!isNaN(targetRoleIdentifier) && typeof targetRoleIdentifier === "string" && !targetRoleIdentifier.includes("_") && !["admin", "user", "vendor", "shipper"].includes(targetRoleIdentifier))) {
       dbRole = await db.Role.findByPk(targetRoleIdentifier, { transaction });
     }
     if (!dbRole) {
@@ -1065,6 +1067,9 @@ const getShopWalletBreakdown = async () => {
     order: [["shop_name", "ASC"]]
   });
 
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+
   const result = [];
   for (const shop of shops) {
     // Đếm số lượng đơn hàng của shop ở trạng thái giao hàng thành công (DELIVERED hoặc COMPLETED)
@@ -1075,7 +1080,14 @@ const getShopWalletBreakdown = async () => {
       }
     });
 
+    const todayOrders = orders.filter((o) => {
+      const refDate = o.delivered_at ? new Date(o.delivered_at) : new Date(o.updated_at);
+      return refDate >= todayStart;
+    });
+
     const orderCount = orders.length;
+    const todayOrderCount = todayOrders.length;
+    const todayRevenue = todayOrders.reduce((sum, o) => sum + parseFloat(o.final_amount || 0), 0);
     const totalRevenue = orders.reduce((sum, o) => sum + parseFloat(o.final_amount || 0), 0);
     const totalShippingFee = orders.reduce((sum, o) => sum + parseFloat(o.shipping_fee || 0), 0);
     const commissionAmount = orders.reduce((sum, o) => sum + parseFloat(o.commission_amount || 0), 0);
@@ -1088,6 +1100,8 @@ const getShopWalletBreakdown = async () => {
       shop_name: shop.shop_name,
       shop_logo: shop.shop_logo,
       order_count: orderCount,
+      today_order_count: todayOrderCount,
+      today_revenue: todayRevenue,
       total_revenue: totalRevenue,
       total_shipping_fee: totalShippingFee,
       commission_amount: commissionAmount,
@@ -1096,6 +1110,235 @@ const getShopWalletBreakdown = async () => {
     });
   }
   return result;
+};
+
+const getShippingPartnersStats = async () => {
+  const [allOrders, allShipments, webhookLogs] = await Promise.all([
+    db.ShopOrder.findAll({
+      attributes: [
+        "id",
+        "shop_order_code",
+        "shipping_provider",
+        "status",
+        "final_amount",
+        "cod_amount_collected",
+        "cod_status",
+        "created_at",
+        "delivered_at",
+        "updated_at",
+      ],
+      include: [
+        {
+          model: db.ParentOrder,
+          as: "parentOrder",
+          attributes: ["payment_method"],
+        },
+      ],
+    }),
+    db.Shipment.findAll({
+      attributes: [
+        "id",
+        "shop_order_id",
+        "tracking_number",
+        "status",
+        "ghn_status",
+        "status_source",
+        "last_synced_at",
+        "last_sync_error",
+        "cod_amount",
+        "cod_collected_amount",
+        "cod_remitted_amount",
+        "cod_pending_amount",
+        "cod_discrepancy_amount",
+        "cod_reconciliation_status",
+        "updated_at",
+      ],
+      include: [
+        {
+          model: db.ShopOrder,
+          as: "shopOrder",
+          attributes: ["shop_order_code", "status"],
+        },
+      ],
+      order: [["updated_at", "DESC"]],
+    }),
+    db.ShipmentWebhookLog.findAll({
+      order: [["created_at", "DESC"]],
+      limit: 100,
+    }).catch(() => []),
+  ]);
+
+  let ghnConnected = false;
+  let ghnConnectionError = null;
+  try {
+    const provinces = await getGhnProvinces();
+    ghnConnected = Array.isArray(provinces) && provinces.length > 0;
+  } catch (err) {
+    ghnConnected = false;
+    ghnConnectionError = err.message || "Không thể kết nối GHN API";
+  }
+
+  const shipmentByOrderId = new Map(allShipments.map((s) => [Number(s.shop_order_id), s]));
+
+  const awaitingPickupCount = allShipments.filter((s) =>
+    [UTE_STATES.AWAITING_PICKUP, UTE_STATES.PICKING_UP, UTE_STATES.PICKUP_FAILED].includes(normalizeUteState(s.status))
+  ).length;
+  const inTransitCount = allShipments.filter((s) =>
+    [UTE_STATES.PICKED_UP, UTE_STATES.IN_TRANSIT, UTE_STATES.REDELIVERY_REQUESTED].includes(normalizeUteState(s.status))
+  ).length;
+  const deliveringCount = allShipments.filter((s) =>
+    normalizeUteState(s.status) === UTE_STATES.DELIVERING
+  ).length;
+  const deliveredCount = allOrders.filter((o) => ["DELIVERED", "COMPLETED"].includes(o.status)).length;
+  const deliveryFailedCount = allOrders.filter((o) => o.status === "FAILED").length;
+  const returningCount = allOrders.filter((o) => o.status === "RETURN_PENDING").length;
+  const returnedCount = allOrders.filter((o) => o.status === "RETURNED").length;
+  const cancelledCount = allOrders.filter((o) => o.status === "CANCELLED").length;
+  const handedOverOrders = allOrders.filter((o) => !["PENDING", "CANCELLED"].includes(o.status));
+
+  const denom = deliveredCount + deliveryFailedCount + returningCount + returnedCount;
+  const slaRateNum = denom > 0 ? (deliveredCount / denom) * 100 : null;
+  const failureRateNum = handedOverOrders.length > 0 ? (deliveryFailedCount / handedOverOrders.length) * 100 : 0;
+  const returnRateNum = handedOverOrders.length > 0 ? ((returningCount + returnedCount) / handedOverOrders.length) * 100 : 0;
+
+  let avgDaysNum = null;
+  const deliveredOrders = allOrders.filter((o) => ["DELIVERED", "COMPLETED"].includes(o.status));
+  if (deliveredOrders.length > 0) {
+    const totalDays = deliveredOrders.reduce((sum, o) => {
+      const start = new Date(o.created_at).getTime();
+      const end = new Date(o.delivered_at || o.updated_at).getTime();
+      return sum + Math.max(0.1, (end - start) / (1000 * 60 * 60 * 24));
+    }, 0);
+    avgDaysNum = totalDays / deliveredOrders.length;
+  }
+
+  let codCollectedTotal = 0;
+  let codRemittedTotal = 0;
+  let codPendingTotal = 0;
+  let codDiscrepancyTotal = 0;
+
+  for (const o of allOrders) {
+    if (o.status === "CANCELLED") continue;
+    const isCod = o.parentOrder?.payment_method === "COD" || (o.cod_status && o.cod_status !== "NOT_COD");
+    if (!isCod) continue;
+    const ship = shipmentByOrderId.get(Number(o.id));
+    const collected = Number(ship?.cod_collected_amount || o.cod_amount_collected || 0);
+    const remitted = Number(ship?.cod_remitted_amount || 0);
+    const pending = Number(
+      ship?.cod_pending_amount ?? (["DELIVERED", "COMPLETED"].includes(o.status) ? Math.max(0, collected - remitted) : Number(o.final_amount || 0))
+    );
+    const discrepancy = Number(ship?.cod_discrepancy_amount || 0);
+    codCollectedTotal += collected;
+    codRemittedTotal += remitted;
+    codPendingTotal += pending;
+    codDiscrepancyTotal += discrepancy;
+  }
+
+  const webhookSuccessCount = webhookLogs.filter((w) => ["PROCESSED", "DUPLICATE", "IGNORED_STALE"].includes(w.status)).length;
+  const webhookFailedCount = webhookLogs.filter((w) => ["FAILED", "RETRY_PENDING"].includes(w.status)).length;
+
+  const latestSyncedShipment = allShipments.find((s) => s.last_synced_at);
+  const unsyncedShipments = allShipments
+    .filter(
+      (s) =>
+        s.tracking_number &&
+        !["DELIVERED", "RETURNED", "CANCELLED", "LOST", "DAMAGED"].includes(normalizeUteState(s.status)) &&
+        (Boolean(s.last_sync_error) || !s.last_synced_at)
+    )
+    .slice(0, 20)
+    .map((s) => ({
+      id: s.id,
+      shop_order_id: s.shop_order_id,
+      shop_order_code: s.shopOrder?.shop_order_code || `#${s.shop_order_id}`,
+      tracking_number: s.tracking_number,
+      status: normalizeUteState(s.status),
+      last_synced_at: s.last_synced_at,
+      last_sync_error: s.last_sync_error,
+    }));
+
+  const integrationErrors = [
+    ...webhookLogs
+      .filter((w) => w.error_message)
+      .slice(0, 15)
+      .map((w) => ({
+        id: `wh-${w.id}`,
+        source: "WEBHOOK",
+        reference: w.order_code || w.client_order_code || "N/A",
+        status: w.status,
+        message: w.error_message,
+        occurred_at: w.created_at,
+      })),
+    ...allShipments
+      .filter((s) => s.last_sync_error)
+      .slice(0, 15)
+      .map((s) => ({
+        id: `sync-${s.id}`,
+        source: "SYNC",
+        reference: s.tracking_number || s.shopOrder?.shop_order_code || `#${s.shop_order_id}`,
+        status: "SYNC_ERROR",
+        message: s.last_sync_error,
+        occurred_at: s.last_synced_at || s.updated_at,
+      })),
+  ].sort((a, b) => new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime());
+
+  const unifiedPartner = {
+    id: "UTE_EXPRESS",
+    name: "UTE Express",
+    status: "ACTIVE",
+    apiOnline: ghnConnected,
+    apiEndpoint: "/shipments/ghn/webhook",
+    description:
+      "Đơn vị vận chuyển thống nhất của MeeMart, vận hành trên hạ tầng API GHN Express Sandbox (tính phí, tạo vận đơn, đồng bộ & đối soát COD).",
+    isDefault: true,
+    totalShipments: allShipments.length,
+    totalOrdersHandedOver: handedOverOrders.length,
+    awaitingPickupCount,
+    inTransitCount,
+    deliveringCount,
+    deliveredCount,
+    deliveryFailedCount,
+    returningCount,
+    returnedCount,
+    cancelledCount,
+    totalCodAmount: codCollectedTotal + codPendingTotal,
+    codCollectedTotal,
+    codRemittedTotal,
+    codPendingTotal,
+    codDiscrepancyTotal,
+    slaSuccessRate: slaRateNum !== null ? `${slaRateNum.toFixed(1)}%` : "Chưa có đơn hoàn tất",
+    failureRate: `${failureRateNum.toFixed(1)}%`,
+    returnRate: `${returnRateNum.toFixed(1)}%`,
+    avgDeliveryTime: avgDaysNum !== null ? `${avgDaysNum.toFixed(1)} ngày` : "Chưa có dữ liệu",
+    slaRateNum,
+    avgDaysNum,
+  };
+
+  return {
+    summary: {
+      totalPartnersCount: 1,
+      activePartnersCount: 1,
+      totalShipments: allShipments.length,
+      totalOrdersHandedOver: handedOverOrders.length,
+      slaSuccessRate: unifiedPartner.slaSuccessRate,
+      failureRate: unifiedPartner.failureRate,
+      returnRate: unifiedPartner.returnRate,
+      avgDeliveryTime: unifiedPartner.avgDeliveryTime,
+      codCollectedTotal,
+      codRemittedTotal,
+      codPendingTotal,
+      codDiscrepancyTotal,
+    },
+    monitoring: {
+      ghnConnected,
+      ghnConnectionError,
+      lastSyncedAt: latestSyncedShipment?.last_synced_at || null,
+      webhookSuccessCount,
+      webhookFailedCount,
+      unsyncedShipments,
+      integrationErrors,
+    },
+    partners: [unifiedPartner],
+  };
 };
 
 const disburseShopWallet = async (shopId) => {
@@ -1649,4 +1892,6 @@ export default {
   getWithdrawalLogs,
   // Orders
   getOrderByCode,
+  // Shipping Partners
+  getShippingPartnersStats,
 };

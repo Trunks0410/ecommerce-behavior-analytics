@@ -302,7 +302,8 @@ const updateShop = async (userId, shopData) => {
   }
 };
 
-const getShopStatistics = async (shopId) => {
+const getShopStatistics = async (shopId, range = "7d") => {
+  const validRange = ["7d", "15d", "30d"].includes(range) ? range : "7d";
   const orderItems = await db.OrderItem.findAll({
     include: [
       {
@@ -353,36 +354,73 @@ const getShopStatistics = async (shopId) => {
     where: { shop_id: shopId, approval_status: "APPROVED" },
   });
 
-  // Doanh thu 7 ngày qua (trừ hàng trả lại)
-  const dailyRevenue = Array(7).fill(0);
-  const today = new Date();
-  today.setHours(23, 59, 59, 999);
+  // Tính toán chuỗi doanh thu theo bộ lọc (7d / 30d / this_month) + kỳ trước để so sánh
+  const now = new Date();
+  const todayStart = new Date(now);
+  todayStart.setHours(0, 0, 0, 0);
+  const todayEnd = new Date(now);
+  todayEnd.setHours(23, 59, 59, 999);
 
-  for (let i = 0; i < 7; i++) {
-    const dayStart = new Date(today);
-    dayStart.setDate(today.getDate() - (6 - i));
-    dayStart.setHours(0, 0, 0, 0);
+  const yesterdayStart = new Date(todayStart);
+  yesterdayStart.setDate(yesterdayStart.getDate() - 1);
+  const yesterdayEnd = new Date(todayEnd);
+  yesterdayEnd.setDate(yesterdayEnd.getDate() - 1);
 
-    const dayEnd = new Date(today);
-    dayEnd.setDate(today.getDate() - (6 - i));
-    dayEnd.setHours(23, 59, 59, 999);
-
-    const dayOrderIds = new Set();
+  const calcRangeNetRevenue = (startDate, endDate) => {
+    let total = 0;
+    const matchedOrders = new Set();
     for (const item of orderItems) {
       const itemDate = new Date(item.shopOrder.created_at);
-      if (itemDate >= dayStart && itemDate <= dayEnd) {
-        dailyRevenue[i] += parseFloat(item.unit_price * item.quantity || 0);
-        dayOrderIds.add(item.shop_order_id);
+      if (itemDate >= startDate && itemDate <= endDate) {
+        total += parseFloat(item.unit_price * item.quantity || 0);
+        matchedOrders.add(item.shop_order_id);
       }
     }
-
-    // Trừ đi giá trị hàng bị trả của các đơn hàng trong ngày này
-    dayOrderIds.forEach(orderId => {
+    matchedOrders.forEach((orderId) => {
       if (returnedAmountByOrder[orderId]) {
-        dailyRevenue[i] -= returnedAmountByOrder[orderId];
+        total -= returnedAmountByOrder[orderId];
       }
     });
+    return { total: Math.max(0, total), ordersCount: matchedOrders.size };
+  };
+
+  const todayStats = calcRangeNetRevenue(todayStart, todayEnd);
+  const yesterdayStats = calcRangeNetRevenue(yesterdayStart, yesterdayEnd);
+  const todayRevenue = todayStats.total;
+  const yesterdayRevenue = yesterdayStats.total;
+  const todayOrdersCount = todayStats.ordersCount;
+
+  const dayCount = validRange === "30d" ? 30 : validRange === "15d" ? 15 : 7;
+
+  const dailyRevenue = Array(dayCount).fill(0);
+  const dailyLabels = Array(dayCount).fill("");
+
+  for (let i = 0; i < dayCount; i++) {
+    const dayStart = new Date(todayStart);
+    dayStart.setDate(todayStart.getDate() - (dayCount - 1 - i));
+    const dayEnd = new Date(dayStart);
+    dayEnd.setHours(23, 59, 59, 999);
+
+    const dd = String(dayStart.getDate()).padStart(2, "0");
+    const mm = String(dayStart.getMonth() + 1).padStart(2, "0");
+    dailyLabels[i] = `${dd}/${mm}`;
+
+    dailyRevenue[i] = calcRangeNetRevenue(dayStart, dayEnd).total;
   }
+
+  const prevStart = new Date(todayStart);
+  prevStart.setDate(todayStart.getDate() - dayCount * 2 + 1);
+  const prevEnd = new Date(todayStart);
+  prevEnd.setDate(todayStart.getDate() - dayCount);
+  prevEnd.setHours(23, 59, 59, 999);
+
+  const periodRevenue = dailyRevenue.reduce((sum, v) => sum + v, 0);
+  const previousPeriodRevenue = calcRangeNetRevenue(prevStart, prevEnd).total;
+  const periodChangePct =
+    previousPeriodRevenue > 0
+      ? Number((((periodRevenue - previousPeriodRevenue) / previousPeriodRevenue) * 100).toFixed(1))
+      : null;
+  const previousPeriodAvgDaily = dayCount > 0 ? Math.round(previousPeriodRevenue / dayCount) : 0;
 
   const commentsCount = db.sequelize.models.ProductReview
     ? await db.sequelize.models.ProductReview.count({
@@ -469,8 +507,71 @@ const getShopStatistics = async (shopId) => {
 
   const lowStockCount = Number(lowStockRows?.[0]?.lowStockCount || 0);
 
+  // Tổng hợp trạng thái đơn hàng + Top sản phẩm bán chạy + Sản phẩm sắp hết hàng (realtime DB)
+  const [statusRows, topProductRows, lowStockListRows] = await Promise.all([
+    db.ShopOrder.findAll({
+      where: { shop_id: shopId },
+      attributes: [
+        "status",
+        [db.Sequelize.fn("COUNT", db.Sequelize.col("id")), "cnt"],
+      ],
+      group: ["status"],
+      raw: true,
+    }),
+    db.sequelize.query(
+      `SELECT p.id, p.name,
+              COALESCE(SUM(oi.quantity), 0) AS totalSold,
+              COALESCE(SUM(oi.quantity * oi.unit_price), 0) AS totalRevenue,
+              (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1) AS imageUrl
+       FROM order_items oi
+       INNER JOIN shop_orders so ON so.id = oi.shop_order_id
+       INNER JOIN product_variants pv ON pv.id = oi.variant_id
+       INNER JOIN products p ON p.id = pv.product_id
+       WHERE so.shop_id = :shopId
+         AND so.status NOT IN ('CANCELLED', 'RETURNED')
+       GROUP BY p.id, p.name
+       ORDER BY totalRevenue DESC, totalSold DESC
+       LIMIT 5`,
+      { replacements: { shopId }, type: db.Sequelize.QueryTypes.SELECT }
+    ),
+    db.sequelize.query(
+      `SELECT p.id, p.name,
+              COALESCE(SUM(pv.stock_quantity), 0) AS stockQuantity,
+              (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1) AS imageUrl
+       FROM products p
+       LEFT JOIN product_variants pv ON pv.product_id = p.id
+       WHERE p.shop_id = :shopId
+         AND p.approval_status = 'APPROVED'
+         AND p.deleted_at IS NULL
+       GROUP BY p.id, p.name
+       HAVING COALESCE(SUM(pv.stock_quantity), 0) <= 5
+       ORDER BY stockQuantity ASC, p.id DESC
+       LIMIT 5`,
+      { replacements: { shopId }, type: db.Sequelize.QueryTypes.SELECT }
+    ),
+  ]);
+
+  const statusMap = {};
+  for (const row of statusRows) {
+    statusMap[row.status] = Number(row.cnt || 0);
+  }
+
+  const revenueChangePct =
+    yesterdayRevenue > 0
+      ? Number((((todayRevenue - yesterdayRevenue) / yesterdayRevenue) * 100).toFixed(1))
+      : null;
+
   return {
     revenue: parseFloat(wallet.total_earned || 0),
+    todayRevenue,
+    yesterdayRevenue,
+    revenueChangePct,
+    todayOrdersCount,
+    chartRange: validRange,
+    periodRevenue,
+    previousPeriodRevenue,
+    periodChangePct,
+    previousPeriodAvgDaily,
     pendingBalance: parseFloat(wallet.pending_balance || 0),
     availableBalance: availableBalance,
     withdrawnAmount: parseFloat(approvedWithdrawals || 0),
@@ -479,6 +580,29 @@ const getShopStatistics = async (shopId) => {
     productsCount,
     commentsCount,
     dailyRevenue,
+    dailyLabels,
+    orderStatusSummary: {
+      pending: statusMap.PENDING || 0,
+      confirmed: statusMap.CONFIRMED || 0,
+      preparing: statusMap.PREPARING || 0,
+      shipping: statusMap.SHIPPING || 0,
+      delivered: (statusMap.DELIVERED || 0) + (statusMap.COMPLETED || 0),
+      failed: statusMap.FAILED || 0,
+      cancelled: statusMap.CANCELLED || 0,
+    },
+    topProducts: (topProductRows || []).map((r) => ({
+      id: r.id,
+      name: r.name,
+      totalSold: Number(r.totalSold || 0),
+      totalRevenue: Number(r.totalRevenue || 0),
+      imageUrl: r.imageUrl || null,
+    })),
+    lowStockProducts: (lowStockListRows || []).map((r) => ({
+      id: r.id,
+      name: r.name,
+      stockQuantity: Number(r.stockQuantity || 0),
+      imageUrl: r.imageUrl || null,
+    })),
     todoStats: {
       pendingOrdersCount,
       toPackCount,
@@ -675,7 +799,7 @@ const createShopProduct = async (shopId, productData) => {
     try {
       const shop = await db.Shop.findByPk(shopId);
       await notificationService.createNotificationForRole(
-        "manager",
+        "admin",
         "Sản phẩm mới chờ phê duyệt",
         `Sản phẩm "${name}" của Shop "${shop?.shop_name || "Cửa hàng"}" đang chờ kiểm duyệt trước khi đăng bán.`,
         "PRODUCT_STATUS"
@@ -829,7 +953,7 @@ const updateShopProduct = async (shopId, productId, productData) => {
       if (finalApprovalStatus === "PENDING") {
         const shop = await db.Shop.findByPk(shopId);
         await notificationService.createNotificationForRole(
-          "manager",
+          "admin",
           "Sản phẩm cập nhật chờ phê duyệt",
           `Sản phẩm "${product.name}" của Shop "${shop?.shop_name || "Cửa hàng"}" vừa cập nhật và đang chờ kiểm duyệt lại.`,
           "PRODUCT_STATUS"
@@ -992,7 +1116,7 @@ const requestWithdrawal = async (shopId, withdrawData) => {
       );
       if (isAutoApprove) {
         await notificationService.createNotificationForRole(
-          "manager",
+          "admin",
           "Yêu cầu rút tiền tự động thành công",
           `Gian hàng "${shop.shop_name}" vừa rút thành công số tiền ${amt.toLocaleString()}₫ về tài khoản ${bank_name}. Giao dịch đã được xử lý tự động.`,
           "PAYOUT_STATUS"

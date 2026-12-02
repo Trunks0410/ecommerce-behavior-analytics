@@ -95,7 +95,7 @@ export const VendorTab = ({ showToast, showConfirm }: VendorTabProps) => {
                <button
                   key={f.value}
                   onClick={() => setFilter(f.value)}
-                  className={`px-6 py-3 border-2 border-black rounded-xl font-black text-[10px] uppercase tracking-widest transition-all ${filter === f.value ? 'bg-black text-white' : 'bg-white hover:bg-gray-50'}`}
+                  className={`px-6 py-3 border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest transition-all ${filter === f.value ? 'bg-black text-white' : 'bg-white hover:bg-gray-50'}`}
                >
                   {f.label}
                </button>
@@ -116,7 +116,7 @@ export const VendorTab = ({ showToast, showConfirm }: VendorTabProps) => {
             ) : (
                <table className="w-full text-left">
                   <thead>
-                     <tr className="border-b-2 border-black/5 bg-gray-50/50 text-[10px] font-black uppercase tracking-widest text-gray-400">
+                     <tr className="border-b-2 border-black/5 bg-gray-50/50 text-xs font-black uppercase tracking-widest text-gray-400">
                         <th className="px-8 py-6">Tên gian hàng</th>
                         <th className="px-8 py-6">Chủ shop (Vendor)</th>
                         <th className="px-8 py-6">Trạng thái</th>
@@ -137,10 +137,10 @@ export const VendorTab = ({ showToast, showConfirm }: VendorTabProps) => {
                            </td>
                            <td className="px-8 py-6">
                               <p className="text-xs font-bold">{s.vendor?.profile?.full_name || "N/A"}</p>
-                              <p className="text-[10px] text-gray-400">{s.vendor?.email}</p>
+                              <p className="text-xs text-gray-400">{s.vendor?.email}</p>
                            </td>
                            <td className="px-8 py-6">
-                              <span className={`text-[9px] font-black uppercase px-3 py-1.5 rounded-full border-2 border-black ${statusColors[s.status] || 'bg-gray-100'}`}>
+                              <span className={`text-xs font-black uppercase px-3 py-1.5 rounded-full border-2 border-black ${statusColors[s.status] || 'bg-gray-100'}`}>
                                  {getShopStatusLabel(s.status)}
                               </span>
                            </td>
@@ -190,7 +190,7 @@ export const VendorTab = ({ showToast, showConfirm }: VendorTabProps) => {
                         )}
                      </div>
                      <h4 className="text-xl font-black uppercase text-black">{selectedShop.shop_name}</h4>
-                     <span className={`mt-2 text-[9px] font-black uppercase px-3 py-1.5 rounded-full border-2 border-black ${statusColors[selectedShop.status] || 'bg-gray-100'}`}>
+                     <span className={`mt-2 text-xs font-black uppercase px-3 py-1.5 rounded-full border-2 border-black ${statusColors[selectedShop.status] || 'bg-gray-100'}`}>
                         {getShopStatusLabel(selectedShop.status)}
                      </span>
                   </div>
@@ -247,7 +247,7 @@ export const VendorTab = ({ showToast, showConfirm }: VendorTabProps) => {
                   <h3 className="text-xl font-black uppercase tracking-tighter mb-6 flex items-center gap-3">
                      <AlertTriangle className="text-red-500" size={24} /> Từ chối gian hàng
                   </h3>
-                  <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2 block">Lý do từ chối *</label>
+                  <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">Lý do từ chối *</label>
                   <textarea
                      value={rejectReason}
                      onChange={e => setRejectReason(e.target.value)}

@@ -460,7 +460,7 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
       >
         <MessageCircle size={28} className="group-hover:scale-110 transition-transform" />
         {unreadCount > 0 && (
-          <div className="absolute -top-1 -right-1 w-6 h-6 bg-red-500 border-2 border-white rounded-full flex items-center justify-center text-[11px] font-black text-white animate-pulse shadow-md">
+          <div className="absolute -top-1 -right-1 w-6 h-6 bg-red-500 border-2 border-white rounded-full flex items-center justify-center text-xs font-black text-white animate-pulse shadow-md">
             {unreadCount}
           </div>
         )}
@@ -520,20 +520,20 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
                     : "Hộp thư hỗ trợ"}
               </h4>
               {view === "detail" && activeShop?.id === 0 && (
-                <span className="bg-purple-600 text-white text-[10px] font-bold uppercase px-1.5 py-0.5 rounded shadow-sm shrink-0">
+                <span className="bg-purple-600 text-white text-xs font-bold uppercase px-1.5 py-0.5 rounded shadow-sm shrink-0">
                   {isEn ? "AI Assistant" : "Trợ lý AI"}
                 </span>
               )}
               {view === "detail" && activeShop?.role?.toUpperCase() === 'MANAGER' && (
-                <span className="bg-blue-500 text-white text-[10px] font-bold uppercase px-1.5 py-0.5 rounded shadow-sm shrink-0">
+                <span className="bg-blue-500 text-white text-xs font-bold uppercase px-1.5 py-0.5 rounded shadow-sm shrink-0">
                   {isEn ? "Manager" : "Quản lý"}
                 </span>
               )}
               {view === "detail" && activeShop?.role?.toUpperCase() === 'ADMIN' && (
-                <span className="bg-red-500 text-white text-[10px] font-bold uppercase px-1.5 py-0.5 rounded shadow-sm shrink-0">Admin</span>
+                <span className="bg-red-500 text-white text-xs font-bold uppercase px-1.5 py-0.5 rounded shadow-sm shrink-0">Admin</span>
               )}
             </div>
-            <p className={`text-[11px] font-semibold flex items-center gap-1 ${activeShop?.id === 0 ? "text-purple-600 dark:text-purple-400" : "text-green-600 dark:text-emerald-400"}`}>
+            <p className={`text-xs font-semibold flex items-center gap-1 ${activeShop?.id === 0 ? "text-purple-600 dark:text-purple-400" : "text-green-600 dark:text-emerald-400"}`}>
               {view === "detail"
                 ? activeShop?.id === 0
                   ? isEn
@@ -621,7 +621,7 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
                         <span className="text-xs font-extrabold tracking-tight text-purple-700 dark:text-purple-300">
                           {isEn ? "Smart AI Assistant" : "Trợ lý AI Thông Minh"}
                         </span>
-                        <span className="bg-purple-600 text-white text-[10px] font-bold uppercase px-1.5 py-0.5 rounded shadow-sm shrink-0">
+                        <span className="bg-purple-600 text-white text-xs font-bold uppercase px-1.5 py-0.5 rounded shadow-sm shrink-0">
                           AI Bot
                         </span>
                       </div>
@@ -673,13 +673,13 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
                               {conv.partner.name}
                             </span>
                             {conv.partner.role?.toUpperCase() === 'MANAGER' && (
-                              <span className="bg-blue-500 text-white text-[10px] font-bold uppercase px-1.5 py-0.5 rounded shadow-sm shrink-0">Quản lý</span>
+                              <span className="bg-blue-500 text-white text-xs font-bold uppercase px-1.5 py-0.5 rounded shadow-sm shrink-0">Quản lý</span>
                             )}
                             {conv.partner.role?.toUpperCase() === 'ADMIN' && (
-                              <span className="bg-red-500 text-white text-[10px] font-bold uppercase px-1.5 py-0.5 rounded shadow-sm shrink-0">Admin</span>
+                              <span className="bg-red-500 text-white text-xs font-bold uppercase px-1.5 py-0.5 rounded shadow-sm shrink-0">Admin</span>
                             )}
                           </div>
-                          <span className="text-[11px] font-medium text-gray-400 dark:text-slate-400 shrink-0 pl-2">
+                          <span className="text-xs font-medium text-gray-400 dark:text-slate-400 shrink-0 pl-2">
                             {conv.lastMessage ? new Date(conv.lastMessage.sent_at).toLocaleTimeString(getCurrentLocale(), { hour: '2-digit', minute: '2-digit' }) : ""}
                           </span>
                         </div>
@@ -689,7 +689,7 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
                             {conv.lastMessage ? conv.lastMessage.body : isEn ? "No messages yet" : "Chưa có tin nhắn"}
                           </p>
                           {conv.unreadCount > 0 && (
-                            <span className="bg-red-500 text-white border border-white rounded-full px-1.5 py-0.5 text-[10px] font-bold shrink-0 shadow-sm animate-pulse">
+                            <span className="bg-red-500 text-white border border-white rounded-full px-1.5 py-0.5 text-xs font-bold shrink-0 shadow-sm animate-pulse">
                               {conv.unreadCount}
                             </span>
                           )}
@@ -734,7 +734,7 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
                           <React.Fragment key={msg.id}>
                             {showDateSeparator && (
                               <div className="flex justify-center my-3 select-none">
-                                <span className="bg-white dark:bg-slate-800 border border-gray-100 dark:border-slate-700 px-3.5 py-1 rounded-full text-[11px] font-semibold text-gray-500 dark:text-slate-300 shadow-sm">
+                                <span className="bg-white dark:bg-slate-800 border border-gray-100 dark:border-slate-700 px-3.5 py-1 rounded-full text-xs font-semibold text-gray-500 dark:text-slate-300 shadow-sm">
                                   {new Date(msg.sent_at).toLocaleDateString(getCurrentLocale(), {
                                     weekday: "long",
                                     day: "numeric",
@@ -759,17 +759,17 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
                                 </div>
                               )}
                               {isMe && (
-                                <div className="w-8 h-8 rounded-full bg-secondary text-white flex items-center justify-center text-[11px] font-bold shrink-0 uppercase shadow-sm">
+                                <div className="w-8 h-8 rounded-full bg-secondary text-white flex items-center justify-center text-xs font-bold shrink-0 uppercase shadow-sm">
                                   {user?.profile?.full_name ? user.profile.full_name.substring(0, 2) : "ME"}
                                 </div>
                               )}
                               <div className="space-y-1.5 max-w-[calc(100%-2.5rem)]">
                                 <div className="flex items-center gap-2 mb-0.5">
                                   {!isMe && msg.sender?.role?.role_name?.toUpperCase() === 'MANAGER' && (
-                                    <span className="bg-blue-500 text-white text-[10px] font-bold uppercase px-1.5 py-0.5 rounded shadow-sm">Quản lý</span>
+                                    <span className="bg-blue-500 text-white text-xs font-bold uppercase px-1.5 py-0.5 rounded shadow-sm">Quản lý</span>
                                   )}
                                   {!isMe && msg.sender?.role?.role_name?.toUpperCase() === 'ADMIN' && (
-                                    <span className="bg-red-500 text-white text-[10px] font-bold uppercase px-1.5 py-0.5 rounded shadow-sm">Admin</span>
+                                    <span className="bg-red-500 text-white text-xs font-bold uppercase px-1.5 py-0.5 rounded shadow-sm">Admin</span>
                                   )}
                                 </div>
                                 <div className={`p-3.5 rounded-2xl shadow-sm text-left ${isMe ? "bg-primary text-white rounded-tr-none" : "bg-white dark:bg-slate-800 text-gray-800 dark:text-slate-100 rounded-tl-none border border-gray-100 dark:border-slate-700"}`}>
@@ -821,7 +821,7 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
                                               </span>
                                             </div>
                                             <span
-                                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide shrink-0 ${
+                                              className={`text-xs font-bold px-2 py-0.5 rounded-full uppercase tracking-wide shrink-0 ${
                                                 order.status === "DELIVERED" || order.status === "COMPLETED"
                                                   ? "bg-green-100 text-green-700"
                                                   : order.status === "SHIPPING"
@@ -897,11 +897,11 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
                                                 <span className="font-mono font-bold text-xs text-gray-900 tracking-wide">
                                                   {voucher.code}
                                                 </span>
-                                                <span className="bg-primary text-white text-[10px] font-bold uppercase px-1.5 py-0.5 rounded">
+                                                <span className="bg-primary text-white text-xs font-bold uppercase px-1.5 py-0.5 rounded">
                                                   {voucher.discount_type === "PERCENT" ? `-${voucher.discount_value}%` : "VOUCHER"}
                                                 </span>
                                               </div>
-                                              <p className="text-[11px] text-gray-600 line-clamp-2 font-medium mt-0.5">
+                                              <p className="text-xs text-gray-600 line-clamp-2 font-medium mt-0.5">
                                                 {voucher.description}
                                               </p>
                                             </div>
@@ -914,7 +914,7 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
                                               setCopiedVoucher(voucher.code);
                                               setTimeout(() => setCopiedVoucher(null), 2000);
                                             }}
-                                            className="px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-[11px] font-semibold text-gray-700 hover:text-primary hover:border-primary shrink-0 transition-all shadow-xs flex items-center gap-1 cursor-pointer active:scale-95"
+                                            className="px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-semibold text-gray-700 hover:text-primary hover:border-primary shrink-0 transition-all shadow-xs flex items-center gap-1 cursor-pointer active:scale-95"
                                           >
                                             {copiedVoucher === voucher.code ? (
                                               <>
@@ -952,7 +952,7 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
                                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                             />
                                             {prod.sale_price && prod.sale_price < prod.price && (
-                                              <span className="absolute top-1.5 left-1.5 bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow-xs">
+                                              <span className="absolute top-1.5 left-1.5 bg-red-500 text-white text-xs font-bold px-1.5 py-0.5 rounded shadow-xs">
                                                 GIẢM
                                               </span>
                                             )}
@@ -966,13 +966,13 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
                                                 {Number(prod.sale_price || prod.price).toLocaleString(getCurrentLocale())}đ
                                               </span>
                                               {prod.sale_price && prod.sale_price < prod.price && (
-                                                <span className="text-[11px] text-gray-400 line-through">
+                                                <span className="text-xs text-gray-400 line-through">
                                                   {Number(prod.price).toLocaleString(getCurrentLocale())}đ
                                                 </span>
                                               )}
                                             </div>
                                             {prod.shop_name && (
-                                              <p className="text-[11px] text-gray-400 truncate mt-0.5 font-medium">
+                                              <p className="text-xs text-gray-400 truncate mt-0.5 font-medium">
                                                 {prod.shop_name}
                                               </p>
                                             )}
@@ -998,7 +998,7 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
                                     ))}
                                   </div>
                                 )}
-                                <span className="text-[11px] font-medium text-gray-400 block px-1 select-none">
+                                <span className="text-xs font-medium text-gray-400 block px-1 select-none">
                                   {new Date(msg.sent_at).toLocaleTimeString(getCurrentLocale(), {
                                     hour: "2-digit",
                                     minute: "2-digit",
@@ -1050,7 +1050,7 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
                           <p className="text-xs font-semibold text-gray-700 dark:text-slate-200 truncate">
                             {attachedFile.name}
                           </p>
-                          <span className="text-[11px] text-gray-400 dark:text-slate-400 font-medium">
+                          <span className="text-xs text-gray-400 dark:text-slate-400 font-medium">
                             {attachedFile.type.startsWith("image/") ? (isEn ? "Image" : "Hình ảnh") : (isEn ? "Document" : "Tài liệu")}
                           </span>
                         </div>
@@ -1106,7 +1106,7 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
                   </button>
                 </div>
                 <div className="flex justify-end mt-1.5 px-1">
-                  <span className="text-[11px] font-medium text-gray-400 dark:text-slate-400">
+                  <span className="text-xs font-medium text-gray-400 dark:text-slate-400">
                     {isEn ? "Press Enter to send" : "Nhấn Enter để gửi"}
                   </span>
                 </div>

@@ -93,8 +93,10 @@ export const vendorService = {
   },
 
   // Lấy thống kê của shop
-  getShopStatistics: async () => {
-    const response = await axiosClient.get("/shops/my-shop/statistics");
+  getShopStatistics: async (range: "7d" | "15d" | "30d" = "7d") => {
+    const response = await axiosClient.get("/shops/my-shop/statistics", {
+      params: { range },
+    });
     return response.data;
   },
 
@@ -207,11 +209,11 @@ export const vendorService = {
     return response.data;
   },
 
-  // Bàn giao cho UTE Express (PREPARING -> SHIPPING)
-  readyOrder: async (orderId: number | string) => {
+  // Bàn giao cho đơn vị vận chuyển (PREPARING -> SHIPPING)
+  readyOrder: async (orderId: number | string, shippingProvider?: string) => {
     const response = await axiosClient.patch(`/orders/${orderId}/status`, {
       status: "SHIPPING",
-      shippingProvider: "UTE_EXPRESS",
+      ...(shippingProvider ? { shippingProvider } : {}),
     });
     return response.data;
   },

@@ -52,7 +52,7 @@ const PaymentCountdownButton = ({
         <CreditCard size={14} className="group-hover:animate-pulse" />
         <span className="flex flex-col sm:flex-row items-center gap-1 sm:gap-2">
           <span>Thanh toán lại</span>
-          <span className="bg-white/20 px-2 py-0.5 rounded text-[10px] sm:text-xs tracking-widest font-mono">
+          <span className="bg-white/20 px-2 py-0.5 rounded text-xs sm:text-xs tracking-widest font-mono">
             {formatUnit(hours)}:{formatUnit(minutes)}:{formatUnit(seconds)}
           </span>
         </span>

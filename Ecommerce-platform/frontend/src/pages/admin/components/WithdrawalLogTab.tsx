@@ -143,7 +143,7 @@ export const WithdrawalLogTab = ({ showToast }: WithdrawalLogTabProps) => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                {/* Search by shop/bank */}
                <div className="relative">
-                  <label className="block text-[10px] font-black uppercase tracking-wider mb-2 text-black">
+                  <label className="block text-xs font-black uppercase tracking-wider mb-2 text-black">
                      Tìm kiếm từ khóa
                   </label>
                   <div className="relative">
@@ -163,7 +163,7 @@ export const WithdrawalLogTab = ({ showToast }: WithdrawalLogTabProps) => {
 
                {/* Status filter */}
                <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider mb-2 text-black">
+                  <label className="block text-xs font-black uppercase tracking-wider mb-2 text-black">
                      Trạng thái yêu cầu
                   </label>
                   <select
@@ -184,7 +184,7 @@ export const WithdrawalLogTab = ({ showToast }: WithdrawalLogTabProps) => {
 
                {/* Date range from */}
                <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider mb-2 text-black">
+                  <label className="block text-xs font-black uppercase tracking-wider mb-2 text-black">
                      Từ ngày yêu cầu
                   </label>
                   <input
@@ -200,7 +200,7 @@ export const WithdrawalLogTab = ({ showToast }: WithdrawalLogTabProps) => {
 
                {/* Date range to */}
                <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider mb-2 text-black">
+                  <label className="block text-xs font-black uppercase tracking-wider mb-2 text-black">
                      Đến ngày yêu cầu
                   </label>
                   <input
@@ -226,7 +226,7 @@ export const WithdrawalLogTab = ({ showToast }: WithdrawalLogTabProps) => {
                         setToDate("");
                         setPage(1);
                      }}
-                     className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-red-600 hover:text-red-800 transition-colors"
+                     className="flex items-center gap-1.5 text-xs font-black uppercase tracking-widest text-red-600 hover:text-red-800 transition-colors"
                   >
                      <X size={12} /> Xóa bộ lọc
                   </button>
@@ -239,7 +239,7 @@ export const WithdrawalLogTab = ({ showToast }: WithdrawalLogTabProps) => {
             <div className="overflow-x-auto">
                <table className="w-full text-left border-collapse">
                   <thead>
-                     <tr className="border-b-2 border-black bg-gray-50 text-[10px] font-black uppercase tracking-widest text-black">
+                     <tr className="border-b-2 border-black bg-gray-50 text-xs font-black uppercase tracking-widest text-black">
                         <th className="p-4 md:p-6 w-36">Thời gian yêu cầu</th>
                         <th className="p-4 md:p-6 w-56">Gian hàng / Vendor</th>
                         <th className="p-4 md:p-6 w-40">Số tiền rút</th>
@@ -284,7 +284,7 @@ export const WithdrawalLogTab = ({ showToast }: WithdrawalLogTabProps) => {
                                        </div>
                                        <div>
                                           <p className="font-black line-clamp-1">{log.shop?.shop_name || "Gian hàng vi phạm"}</p>
-                                          <p className="text-[10px] text-gray-400 line-clamp-1">Vendor: {vendorName}</p>
+                                          <p className="text-xs text-gray-400 line-clamp-1">Vendor: {vendorName}</p>
                                        </div>
                                     </div>
                                  </td>
@@ -296,12 +296,12 @@ export const WithdrawalLogTab = ({ showToast }: WithdrawalLogTabProps) => {
                                        <Landmark size={14} className="text-gray-400 mt-0.5 shrink-0" />
                                        <div>
                                           <p className="font-bold">{log.bank_name || "N/A"}</p>
-                                          <p className="text-[10px] text-gray-500 font-mono">STK: {log.bank_account || "N/A"}</p>
+                                          <p className="text-xs text-gray-500 font-mono">STK: {log.bank_account || "N/A"}</p>
                                        </div>
                                     </div>
                                  </td>
                                  <td className="p-4 md:p-6 whitespace-nowrap">
-                                    <span className={`px-2.5 py-1 rounded-md text-[9px] font-black uppercase border-2 flex items-center gap-1 w-max ${status.color}`}>
+                                    <span className={`px-2.5 py-1 rounded-md text-xs font-black uppercase border-2 flex items-center gap-1 w-max ${status.color}`}>
                                        {status.icon}
                                        {status.label}
                                     </span>
@@ -309,7 +309,7 @@ export const WithdrawalLogTab = ({ showToast }: WithdrawalLogTabProps) => {
                                  <td className="p-4 md:p-6 text-center">
                                     <button
                                        onClick={() => setSelectedPayout(log)}
-                                       className="inline-flex items-center gap-1 px-3 py-1.5 border-2 border-black rounded-lg font-black text-[10px] uppercase tracking-wider bg-white hover:bg-black hover:text-white transition-all shadow-subtle active:translate-y-[1px]"
+                                       className="inline-flex items-center gap-1 px-3 py-1.5 border-2 border-black rounded-lg font-black text-xs uppercase tracking-wider bg-white hover:bg-black hover:text-white transition-all shadow-subtle active:translate-y-[1px]"
                                        title="Xem chi tiết kỹ thuật"
                                     >
                                        <Info size={12} /> Chi tiết
@@ -333,14 +333,14 @@ export const WithdrawalLogTab = ({ showToast }: WithdrawalLogTabProps) => {
                      <button
                         onClick={() => setPage((p) => Math.max(p - 1, 1))}
                         disabled={page === 1}
-                        className="px-4 py-2 border-2 border-black rounded-xl font-black text-[10px] uppercase bg-white hover:bg-gray-50 active:translate-y-[2px] transition-all shadow-subtle disabled:opacity-50 disabled:translate-y-0 disabled:shadow-none text-black"
+                        className="px-4 py-2 border-2 border-black rounded-xl font-black text-xs uppercase bg-white hover:bg-gray-50 active:translate-y-[2px] transition-all shadow-subtle disabled:opacity-50 disabled:translate-y-0 disabled:shadow-none text-black"
                      >
                         Trước
                      </button>
                      <button
                         onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
                         disabled={page === totalPages}
-                        className="px-4 py-2 border-2 border-black rounded-xl font-black text-[10px] uppercase bg-white hover:bg-gray-50 active:translate-y-[2px] transition-all shadow-subtle disabled:opacity-50 disabled:translate-y-0 disabled:shadow-none text-black"
+                        className="px-4 py-2 border-2 border-black rounded-xl font-black text-xs uppercase bg-white hover:bg-gray-50 active:translate-y-[2px] transition-all shadow-subtle disabled:opacity-50 disabled:translate-y-0 disabled:shadow-none text-black"
                      >
                         Sau
                      </button>
@@ -390,7 +390,7 @@ export const WithdrawalLogTab = ({ showToast }: WithdrawalLogTabProps) => {
                         </div>
 
                         <div className="bg-gray-50 border-2 border-black rounded-xl p-3.5 space-y-2 text-xs">
-                           <p className="font-black uppercase text-[10px] text-gray-400 mb-1 border-b border-gray-200 pb-1">Tài khoản nhận tiền</p>
+                           <p className="font-black uppercase text-xs text-gray-400 mb-1 border-b border-gray-200 pb-1">Tài khoản nhận tiền</p>
                            <div className="flex justify-between">
                               <span className="text-gray-500 font-bold">Ngân hàng:</span>
                               <span className="font-black text-black">{selectedPayout.bank_name || "N/A"}</span>
@@ -412,14 +412,14 @@ export const WithdrawalLogTab = ({ showToast }: WithdrawalLogTabProps) => {
 
                         <div className="flex justify-between items-center text-xs">
                            <span className="text-gray-500 font-bold uppercase">Trạng thái:</span>
-                           <span className={`px-2 py-0.5 rounded border ${getStatusDisplay(selectedPayout.status).color} text-[10px] font-black uppercase`}>
+                           <span className={`px-2 py-0.5 rounded border ${getStatusDisplay(selectedPayout.status).color} text-xs font-black uppercase`}>
                               {getStatusDisplay(selectedPayout.status).label}
                            </span>
                         </div>
 
                         {selectedPayout.status === "COMPLETED" && (
                            <div className="bg-emerald-50 border-2 border-emerald-300 rounded-xl p-3.5 space-y-1 text-xs">
-                              <p className="font-black uppercase text-[10px] text-emerald-800">Thông tin xử lý</p>
+                              <p className="font-black uppercase text-xs text-emerald-800">Thông tin xử lý</p>
                               <div className="flex justify-between">
                                  <span className="text-emerald-700 font-bold">Người duyệt:</span>
                                  <span className="font-black text-emerald-900">{selectedPayout.processor?.profile?.full_name || selectedPayout.processor?.email || "Admin"}</span>
@@ -433,7 +433,7 @@ export const WithdrawalLogTab = ({ showToast }: WithdrawalLogTabProps) => {
 
                         {selectedPayout.status === "REJECTED" && (
                            <div className="bg-red-50 border-2 border-red-300 rounded-xl p-3.5 space-y-1 text-xs">
-                              <p className="font-black uppercase text-[10px] text-red-800">Yêu cầu bị từ chối</p>
+                              <p className="font-black uppercase text-xs text-red-800">Yêu cầu bị từ chối</p>
                               <div className="flex justify-between mb-1">
                                  <span className="text-red-700 font-bold">Người từ chối:</span>
                                  <span className="font-black text-red-900">{selectedPayout.processor?.profile?.full_name || selectedPayout.processor?.email || "Admin"}</span>

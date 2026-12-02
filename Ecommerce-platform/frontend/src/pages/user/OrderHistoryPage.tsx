@@ -224,7 +224,7 @@ const OrderHistoryPage = () => {
               <div className={`w-10 h-10 rounded-full flex items-center justify-center border-[3px] text-sm transition-all duration-300 ${isActive ? 'bg-pink-500 border-pink-500 text-white shadow-[0_0_15px_rgba(236,72,153,0.3)] scale-110' : 'bg-white border-gray-300 text-gray-400 font-bold dark:bg-slate-800 dark:border-slate-600'}`}>
                 {isCompleted ? <CheckCircle size={20} /> : idx + 1}
               </div>
-              <p className={`text-[11px] mt-4 font-black uppercase tracking-wider text-center transition-all ${isActive ? 'text-pink-600 translate-y-1' : 'text-gray-400'}`}>
+              <p className={`text-xs mt-4 font-black uppercase tracking-wider text-center transition-all ${isActive ? 'text-pink-600 translate-y-1' : 'text-gray-400'}`}>
                 {s.label}
               </p>
             </div>
@@ -278,7 +278,7 @@ const OrderHistoryPage = () => {
               <div className={`w-10 h-10 rounded-full flex items-center justify-center border-[3px] text-sm transition-all duration-300 ${isActive ? `${stepColor} text-white shadow-[0_0_15px_${shadowColor}] scale-110` : 'bg-white border-gray-300 text-gray-400 font-bold'}`}>
                 {isCompleted ? <CheckCircle size={20} /> : idx + 1}
               </div>
-              <p className={`text-[11px] mt-4 font-black uppercase tracking-wider text-center transition-all ${isActive ? `${textColor} translate-y-1` : 'text-gray-400'}`}>
+              <p className={`text-xs mt-4 font-black uppercase tracking-wider text-center transition-all ${isActive ? `${textColor} translate-y-1` : 'text-gray-400'}`}>
                 {s.label}
               </p>
             </div>
@@ -328,7 +328,7 @@ const OrderHistoryPage = () => {
                 {isCompleted ? <CheckCircle size={20} /> : idx + 1}
               </div>
               <p
-                className={`text-[11px] mt-4 font-black uppercase tracking-wider text-center transition-all ${isActive ? "text-black translate-y-1" : "text-gray-400"}`}
+                className={`text-xs mt-4 font-black uppercase tracking-wider text-center transition-all ${isActive ? "text-black translate-y-1" : "text-gray-400"}`}
               >
                 {s.label}
               </p>
@@ -398,7 +398,7 @@ const OrderHistoryPage = () => {
         <div className="mb-8 rounded-[28px] border border-[#ebe7df] bg-white p-5 shadow-[0_12px_32px_rgba(15,23,42,0.06)] dark:border-slate-800 dark:bg-slate-900 md:p-7">
           <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
             <div>
-              <p className="mb-2 text-[11px] font-black uppercase tracking-[0.24em] text-[#ee4d2d]">
+              <p className="mb-2 text-xs font-black uppercase tracking-[0.24em] text-[#ee4d2d]">
                 {t("orders_account")}
               </p>
               <h1 className="text-3xl font-black tracking-[-0.04em] text-slate-900 dark:text-slate-100 md:text-4xl">
@@ -431,7 +431,7 @@ const OrderHistoryPage = () => {
                 className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 py-2.5 font-bold transition-all duration-200 ${activeTab === tab.id ? "border-[#ee4d2d] bg-[#ee4d2d] text-white shadow-[0_10px_24px_rgba(238,77,45,0.25)]" : "border-slate-200 bg-white text-slate-600 hover:border-[#ee4d2d]/40 hover:text-[#ee4d2d] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"}`}
               >
                 {tab.icon}
-                <span className="text-[10px] uppercase tracking-[0.12em]">
+                <span className="text-xs uppercase tracking-[0.12em]">
                   {tab.label}
                 </span>
                 {(() => {
@@ -447,7 +447,7 @@ const OrderHistoryPage = () => {
                   };
                   return counts && (
                     <span
-                      className={`rounded-full px-1.5 py-0.5 text-[9px] font-black ${activeTab === tab.id ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300"}`}
+                      className={`rounded-full px-1.5 py-0.5 text-xs font-black ${activeTab === tab.id ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300"}`}
                     >
                       {getTabCount(tab.countKey)}
                     </span>
@@ -488,14 +488,14 @@ const OrderHistoryPage = () => {
                       <div className="flex flex-wrap items-center gap-2 md:gap-4">
                         <div className="flex items-center gap-2 rounded-full border border-[#ffd9cc] bg-[#fff3ef] px-2.5 py-1.5 text-[#ee4d2d]">
                           <Store size={14} />
-                          <span className="text-[10px] font-black uppercase tracking-[0.12em]">
+                          <span className="text-xs font-black uppercase tracking-[0.12em]">
                             {order.shop?.shop_name || order.shop?.name || "MeeMart Mall"}
                           </span>
                         </div>
 
                         <div className="flex items-center gap-2 text-slate-500">
                           <Hash size={13} />
-                          <span className="text-[11px] font-bold uppercase tracking-[0.12em]">
+                          <span className="text-xs font-bold uppercase tracking-[0.12em]">
                             {order.shop_order_code || order.order_code}
                           </span>
                         </div>
@@ -509,7 +509,7 @@ const OrderHistoryPage = () => {
                       </div>
 
                       <div
-                        className={`inline-flex items-center justify-center rounded-full border px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.14em] ${getStatusColor(order.status)}`}
+                        className={`inline-flex items-center justify-center rounded-full border px-3 py-1.5 text-xs font-black uppercase tracking-[0.14em] ${getStatusColor(order.status)}`}
                       >
                         {getOrderStatusLabel(order.status, language)}
                       </div>
@@ -558,7 +558,7 @@ const OrderHistoryPage = () => {
                                 </div>
 
                                 {(item.size || item.color) && (
-                                  <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+                                  <p className="mt-1 text-xs font-bold uppercase tracking-[0.12em] text-slate-400">
                                     {t("orders_item_type")} {item.size || t("orders_default_variant")}{item.color ? ` / ${item.color}` : ""}
                                   </p>
                                 )}
@@ -567,7 +567,7 @@ const OrderHistoryPage = () => {
                                   <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-1 text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700">
                                     {t("orders_quantity")} {item.quantity}
                                   </span>
-                                  <span className="text-[10px] font-black uppercase tracking-[0.12em] text-[#ee4d2d]">
+                                  <span className="text-xs font-black uppercase tracking-[0.12em] text-[#ee4d2d]">
                                     {t("orders_buy")}
                                   </span>
                                 </div>
@@ -580,7 +580,7 @@ const OrderHistoryPage = () => {
                           <button
                             type="button"
                             onClick={() => navigate(`/orders/${order.id}`)}
-                            className="inline-flex w-fit items-center gap-2 rounded-full bg-slate-100 px-3 py-2 text-[10px] font-black uppercase tracking-[0.14em] text-slate-700 transition-colors hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                            className="inline-flex w-fit items-center gap-2 rounded-full bg-slate-100 px-3 py-2 text-xs font-black uppercase tracking-[0.14em] text-slate-700 transition-colors hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                           >
                             +{(order.items?.length || 0) - 2} {t("orders_more_products")}
                             <ChevronRight size={14} />
@@ -590,7 +590,7 @@ const OrderHistoryPage = () => {
 
                       <div className="rounded-[20px] border border-slate-200 bg-[#f8fafc] p-4 dark:border-slate-700 dark:bg-slate-800">
                         <div className="flex items-center justify-between gap-3">
-                          <span className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">
+                          <span className="text-xs font-black uppercase tracking-[0.16em] text-slate-400">
                             {t("orders_total")}
                           </span>
                           <span className="text-xl font-black tracking-[-0.04em] text-slate-900">
@@ -634,7 +634,7 @@ const OrderHistoryPage = () => {
                           <PaymentCountdownButton
                             createdAt={order.created_at}
                             onRetryPayment={() => handleRetryPayment(order.parentOrder!.id)}
-                            className="inline-flex items-center justify-center rounded-xl bg-[#ee4d2d] px-5 py-3 text-[10px] font-black uppercase tracking-[0.16em] text-white transition-all hover:bg-[#d9461c]"
+                            className="inline-flex items-center justify-center rounded-xl bg-[#ee4d2d] px-5 py-3 text-xs font-black uppercase tracking-[0.16em] text-white transition-all hover:bg-[#d9461c]"
                           />
                         );
                       }
@@ -650,7 +650,7 @@ const OrderHistoryPage = () => {
                           <button
                             onClick={() => handleOpenCancelModal(order.id, order.status)}
                             disabled={cancelOrderMutation.isPending}
-                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-[10px] font-black uppercase tracking-[0.16em] text-red-500 transition-all hover:bg-red-100 disabled:opacity-50"
+                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-xs font-black uppercase tracking-[0.16em] text-red-500 transition-all hover:bg-red-100 disabled:opacity-50"
                           >
                             <XCircle size={14} /> {isRequest ? t("orders_cancel_request") : t("orders_cancel")}
                           </button>
@@ -761,7 +761,7 @@ const OrderHistoryPage = () => {
                     ) : (
                       <button
                         onClick={() => navigate(`/orders/${order.id}`)}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-[10px] font-black uppercase tracking-[0.16em] text-slate-700 transition-all hover:border-slate-900 hover:text-slate-900"
+                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-xs font-black uppercase tracking-[0.16em] text-slate-700 transition-all hover:border-slate-900 hover:text-slate-900"
                       >
                         {t("orders_view_details")}
                       </button>

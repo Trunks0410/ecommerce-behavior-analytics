@@ -124,7 +124,7 @@ export const SettingsTab = ({ showToast, showConfirm }: SettingsTabProps) => {
                      <div key={fs.key} className="border-2 border-black/10 rounded-2xl p-6 hover:border-black transition-all">
                         <div className="flex items-center gap-3 mb-4">
                            <div className="w-10 h-10 bg-gray-50 rounded-xl flex items-center justify-center border-2 border-black/5">{fs.icon}</div>
-                           <label className="text-[10px] font-black uppercase tracking-widest text-gray-500">{fs.label}</label>
+                           <label className="text-xs font-black uppercase tracking-widest text-gray-500">{fs.label}</label>
                         </div>
                         <div className="flex items-center gap-2">
                            <input
@@ -137,7 +137,7 @@ export const SettingsTab = ({ showToast, showConfirm }: SettingsTabProps) => {
                         {changed && (
                            <button
                               onClick={() => handleSaveSetting(fs.key)} disabled={savingKey === fs.key}
-                              className="mt-4 w-full py-2.5 border-2 border-black rounded-xl font-black text-[10px] uppercase tracking-widest bg-red-600 text-white hover:bg-red-700 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                              className="mt-4 w-full py-2.5 border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest bg-red-600 text-white hover:bg-red-700 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                            >
                               {savingKey === fs.key ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Lưu thay đổi
                            </button>
@@ -166,7 +166,7 @@ export const SettingsTab = ({ showToast, showConfirm }: SettingsTabProps) => {
                      <div key={fs.key} className="border-2 border-black/10 rounded-2xl p-6 hover:border-black transition-all">
                         <div className="flex items-center gap-3 mb-4">
                            <div className="w-10 h-10 bg-gray-50 rounded-xl flex items-center justify-center border-2 border-black/5">{fs.icon}</div>
-                           <label className="text-[10px] font-black uppercase tracking-widest text-gray-500">{fs.label}</label>
+                           <label className="text-xs font-black uppercase tracking-widest text-gray-500">{fs.label}</label>
                         </div>
                         <div className="flex items-center gap-2">
                            <input
@@ -179,7 +179,7 @@ export const SettingsTab = ({ showToast, showConfirm }: SettingsTabProps) => {
                         {changed && (
                            <button
                               onClick={() => handleSaveSetting(fs.key)} disabled={savingKey === fs.key}
-                              className="mt-4 w-full py-2.5 border-2 border-black rounded-xl font-black text-[10px] uppercase tracking-widest bg-red-600 text-white hover:bg-red-700 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+                              className="mt-4 w-full py-2.5 border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest bg-red-600 text-white hover:bg-red-700 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                            >
                               {savingKey === fs.key ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Lưu thay đổi
                            </button>
@@ -198,7 +198,7 @@ export const SettingsTab = ({ showToast, showConfirm }: SettingsTabProps) => {
                </h3>
                <button
                   onClick={() => setShowCatForm(!showCatForm)}
-                  className="px-6 py-3 border-2 border-black rounded-xl font-black text-[10px] uppercase tracking-widest bg-black text-white hover:bg-red-600 transition-all shadow-subtle active:translate-x-[2px] active:translate-y-[2px] active:shadow-none flex items-center gap-2"
+                  className="px-6 py-3 border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest bg-black text-white hover:bg-red-600 transition-all shadow-subtle active:translate-x-[2px] active:translate-y-[2px] active:shadow-none flex items-center gap-2"
                >
                   <Plus size={14} /> Thêm danh mục
                </button>
@@ -208,7 +208,7 @@ export const SettingsTab = ({ showToast, showConfirm }: SettingsTabProps) => {
                <div className="mb-8 p-6 bg-gray-50 border-2 border-black/10 rounded-2xl space-y-4">
                   <div className="grid grid-cols-2 gap-4">
                      <div>
-                        <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2 block">Tên danh mục *</label>
+                        <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">Tên danh mục *</label>
                         <input
                            type="text" value={catForm.name}
                            onChange={e => setCatForm({ ...catForm, name: e.target.value })}
@@ -217,7 +217,7 @@ export const SettingsTab = ({ showToast, showConfirm }: SettingsTabProps) => {
                         />
                      </div>
                      <div>
-                        <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2 block">Mô tả</label>
+                        <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">Mô tả</label>
                         <input
                            type="text" value={catForm.description}
                            onChange={e => setCatForm({ ...catForm, description: e.target.value })}
@@ -226,7 +226,7 @@ export const SettingsTab = ({ showToast, showConfirm }: SettingsTabProps) => {
                         />
                      </div>
                   </div>
-                  <button onClick={handleCreateCategory} className="px-6 py-2.5 border-2 border-black rounded-xl font-black text-[10px] uppercase tracking-widest bg-red-600 text-white hover:bg-red-700 transition-all flex items-center gap-2">
+                  <button onClick={handleCreateCategory} className="px-6 py-2.5 border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest bg-red-600 text-white hover:bg-red-700 transition-all flex items-center gap-2">
                      <Check size={12} /> Tạo
                   </button>
                </div>
@@ -241,7 +241,7 @@ export const SettingsTab = ({ showToast, showConfirm }: SettingsTabProps) => {
                         </div>
                         <div>
                            <p className="text-sm font-black">{cat.name}</p>
-                           <p className="text-[10px] text-gray-400 font-bold">{cat.slug}</p>
+                           <p className="text-xs text-gray-400 font-bold">{cat.slug}</p>
                         </div>
                      </div>
                      <button

@@ -59,7 +59,7 @@ export const EmojiPicker: React.FC<EmojiPickerProps> = ({ onSelectEmoji, theme =
 
       {isOpen && (
         <div className={containerClasses}>
-          <p className="text-[9px] font-black uppercase tracking-widest text-gray-400 mb-2">Chọn Emoji</p>
+          <p className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2">Chọn Emoji</p>
           <div className="flex-grow overflow-y-auto grid grid-cols-8 gap-2 p-1 scrollbar-thin">
             {EMOJI_LIST.map((emoji) => (
               <button

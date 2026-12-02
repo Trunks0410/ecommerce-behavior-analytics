@@ -47,7 +47,7 @@ export const BlogListPage = () => {
       <div className="max-w-7xl mx-auto space-y-12">
         {/* Page Header Title */}
         <div className="text-center space-y-4 max-w-2xl mx-auto">
-          <span className="inline-block rounded-full border-2 border-black bg-primary px-4 py-1 text-[10px] font-black uppercase tracking-[0.3em] text-black shadow-subtle dark:border-primary">
+          <span className="inline-block rounded-full border-2 border-black bg-primary px-4 py-1 text-xs font-black uppercase tracking-[0.3em] text-black shadow-subtle dark:border-primary">
             {t("blog_news_trends")}
           </span>
           <h1 className="font-serif text-5xl font-black uppercase tracking-tight text-black dark:text-slate-100">
@@ -149,7 +149,7 @@ export const BlogListPage = () => {
                       MeeMart Blog
                     </div>
                   )}
-                  <span className="absolute top-4 left-4 bg-purple-100 text-purple-700 border border-purple-200 text-[8px] font-black uppercase px-2.5 py-1 rounded-md shadow-subtle select-none">
+                  <span className="absolute top-4 left-4 bg-purple-100 text-purple-700 border border-purple-200 text-xs font-black uppercase px-2.5 py-1 rounded-md shadow-subtle select-none">
                     {blog.category}
                   </span>
                 </div>
@@ -157,7 +157,7 @@ export const BlogListPage = () => {
                 {/* Content body */}
                 <div className="p-6 flex-grow flex flex-col justify-between">
                   <div className="space-y-3">
-                    <div className="flex items-center gap-4 text-[9px] font-bold uppercase text-gray-400 dark:text-slate-400">
+                    <div className="flex items-center gap-4 text-xs font-bold uppercase text-gray-400 dark:text-slate-400">
                       <span className="flex items-center gap-1">
                         <Calendar size={10} />{" "}
                         {new Date(blog.created_at).toLocaleDateString(locale)}
@@ -177,13 +177,13 @@ export const BlogListPage = () => {
                   </div>
 
                   <div className="flex shrink-0 items-center justify-between border-t border-gray-100 pt-4 dark:border-slate-700">
-                    <span className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 dark:text-slate-300">
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-gray-500 dark:text-slate-300">
                       <User size={12} className="text-gray-400 dark:text-slate-500" />
                       {blog.author?.profile?.full_name || t("blog_manager")}
                     </span>
                     <Link
                       to={`/blogs/${blog.slug}`}
-                      className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-black transition-colors hover:text-primary dark:text-slate-100"
+                      className="flex items-center gap-1 text-xs font-black uppercase tracking-wider text-black transition-colors hover:text-primary dark:text-slate-100"
                     >
                       {t("blog_read_article")} <ArrowRight size={14} />
                     </Link>

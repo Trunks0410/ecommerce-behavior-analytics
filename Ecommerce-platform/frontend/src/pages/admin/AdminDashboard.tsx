@@ -2,6 +2,7 @@ import {
    Users,
    Store,
    Settings,
+   Search,
    Bell,
    ExternalLink,
    Check,
@@ -11,14 +12,12 @@ import {
    Menu,
    Landmark,
    Activity,
-   ClipboardList,
    AlertCircle,
    Wallet,
    Ticket,
    Eye,
    EyeOff,
    Truck,
-   ChevronRight,
    Shield,
    LogOut,
    ChevronDown
@@ -29,6 +28,8 @@ import { useSelector, useDispatch } from 'react-redux';
 import { setUser } from '@/app/stores/slices/authSlice';
 import { adminService } from '@/services/adminService';
 import { authService } from '@/services/authService';
+import { shipmentService } from '@/services/shipmentService';
+import { ShipmentDetailModal } from '@/shared/components/shipment/ShipmentDetailModal';
 import type { RootState } from '@/app/stores/store';
 import useAuth from '@/hooks/useAuth';
 import { NotificationDropdown } from '@/shared/components/layout/NotificationDropdown';
@@ -40,7 +41,6 @@ import { SettingsTab } from './components/SettingsTab';
 import { FinanceTab } from './components/FinanceTab';
 import { ReconciliationTab } from './components/ReconciliationTab';
 import { WithdrawalLogTab } from './components/WithdrawalLogTab';
-import { SystemLogTab } from './components/SystemLogTab';
 import { DisputeTab } from '../manager/components/DisputeTab';
 import { ShopWalletTab } from './components/ShopWalletTab';
 import { MarketingTab } from '../manager/components/MarketingTab';
@@ -209,12 +209,41 @@ export const AdminDashboard = () => {
       }
    };
 
+   const [orderSearchCode, setOrderSearchCode] = useState("");
+   const [adminOrderModal, setAdminOrderModal] = useState<{
+      isOpen: boolean;
+      loading: boolean;
+      order: any;
+      shipmentData: any;
+      error: string | null;
+   }>({ isOpen: false, loading: false, order: null, shipmentData: null, error: null });
+
+   const handleAdminLookupOrder = async (codeToSearch?: string) => {
+      const code = (codeToSearch ?? orderSearchCode).trim().replace(/^#/, "");
+      if (!code) return;
+      setAdminOrderModal({ isOpen: true, loading: true, order: { shop_order_code: code }, shipmentData: null, error: null });
+      try {
+         const res = await adminService.getOrderByCode(code);
+         const orderData = res?.data;
+         const shipmentData = orderData?.id ? await shipmentService.getShipmentByOrderId(orderData.id) : null;
+         setAdminOrderModal({ isOpen: true, loading: false, order: orderData, shipmentData, error: null });
+      } catch (err: any) {
+         setAdminOrderModal({
+            isOpen: true,
+            loading: false,
+            order: { shop_order_code: code },
+            shipmentData: null,
+            error: err?.response?.data?.message || `Không tìm thấy đơn hàng #${code}.`,
+         });
+      }
+   };
+
    // Danh sách các mục quản trị hệ thống
    const sidebarItems = [
       { id: "users", label: "Quản lý Tài khoản", icon: <Users size={18} /> },
-      { id: "iam", label: "Phân quyền IAM (Role & Policy)", icon: <Shield size={18} /> },
+      { id: "iam", label: "Phân quyền IAM", icon: <Shield size={18} /> },
       { id: "vendors", label: "Duyệt gian hàng", icon: <Store size={18} /> },
-      { id: "shipping_partners", label: "Đối tác Vận chuyển (UTE Express)", icon: <Truck size={18} /> },
+      { id: "shipping_partners", label: "Đối tác vận chuyển", icon: <Truck size={18} /> },
       { id: "disputes", label: "Giải quyết khiếu nại", icon: <AlertCircle size={18} /> },
       { id: "shop_wallets", label: "Quản lý ví Shop", icon: <Wallet size={18} /> },
       { id: "finance", label: "Báo cáo tài chính", icon: <BarChart3 size={18} /> },
@@ -222,44 +251,37 @@ export const AdminDashboard = () => {
       { id: "withdrawal_logs", label: "Lịch sử rút tiền", icon: <Activity size={18} /> },
       { id: "marketing", label: "Chiến dịch Marketing", icon: <Ticket size={18} /> },
       { id: "settings", label: "Cấu hình hệ thống", icon: <Settings size={18} /> },
-      { id: "system_logs", label: "Nhật ký hệ thống", icon: <ClipboardList size={18} /> },
    ];
 
-   // Lấy tiêu đề hiển thị của tab hiện hành
-   const getActiveTabTitle = () => {
-      const item = sidebarItems.find(i => i.id === activeTab);
-      return item ? item.label : "Quản trị sàn";
-   };
-
    return (
-      <div className="min-h-screen bg-slate-50 text-slate-900 flex antialiased font-sans">
+      <div className="min-h-screen bg-[#FFFFFF] text-[#1E293B] flex antialiased font-sans">
 
          {/* Backdrop trên màn hình di động */}
          {isSidebarOpen && (
             <div 
-               className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 lg:hidden"
+               className="fixed inset-0 bg-[#1E293B]/50 backdrop-blur-sm z-50 lg:hidden"
                onClick={() => setIsSidebarOpen(false)}
             />
          )}
 
          {/* =====================================================================
-             SIDEBAR BÊN TRÁI (LEFT SIDEBAR - 260px)
+             SIDEBAR BÊN TRÁI (LEFT SIDEBAR - Dark Slate #1E293B)
             ===================================================================== */}
-         <aside className={`w-64 bg-white border-r border-slate-200 flex flex-col h-screen fixed lg:sticky top-0 left-0 z-50 shrink-0 select-none transition-transform duration-200
+         <aside className={`w-64 bg-[#1E293B] text-white border-r border-slate-700/60 flex flex-col h-screen fixed lg:sticky top-0 left-0 z-50 shrink-0 select-none transition-transform duration-200
             lg:translate-x-0 lg:flex
             ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
          `}>
             {/* Header thương hiệu */}
-            <div className="p-5 border-b border-slate-200 flex items-center justify-between">
-               <Link to="/" className="flex items-center gap-3 group" onClick={() => setIsSidebarOpen(false)}>
-                  <div className="w-9 h-9 bg-slate-900 text-white rounded-xl flex items-center justify-center font-bold text-sm shadow-xs group-hover:bg-blue-600 transition-colors">
-                     M
+            <div className="p-5 border-b border-slate-700/60 flex items-center justify-between">
+               <Link to="/admin" className="flex items-center gap-3 group" onClick={() => setIsSidebarOpen(false)}>
+                  <div className="bg-white rounded-xl px-2 py-1 shadow-xs shrink-0 flex items-center justify-center">
+                     <img src="/logo-meemart.png" alt="MeeMart" className="h-7 w-auto object-contain" />
                   </div>
                   <div>
-                     <h2 className="text-sm font-bold tracking-tight text-slate-900 leading-none">
+                     <h2 className="text-sm font-bold tracking-tight text-white leading-none">
                         MeeMart Admin
                      </h2>
-                     <span className="text-[11px] font-medium text-slate-500 mt-1 block">
+                     <span className="text-xs font-medium text-slate-300 mt-1 block">
                         Cổng quản trị sàn TMĐT
                      </span>
                   </div>
@@ -268,7 +290,7 @@ export const AdminDashboard = () => {
                {/* Nút đóng menu trên mobile */}
                <button 
                   onClick={() => setIsSidebarOpen(false)}
-                  className="lg:hidden p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
+                  className="lg:hidden p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
                   aria-label="Đóng menu"
                >
                   <X size={18} />
@@ -285,8 +307,8 @@ export const AdminDashboard = () => {
                         onClick={() => handleSelectTab(item.id)}
                         className={`w-full flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                            isActive
-                              ? 'bg-slate-900 text-white shadow-xs'
-                              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                              ? 'bg-[#F97316] text-white shadow-xs'
+                              : 'text-slate-300 hover:bg-white/10 hover:text-white'
                         }`}
                      >
                         <span className={isActive ? 'text-white' : 'text-slate-400'}>
@@ -302,12 +324,12 @@ export const AdminDashboard = () => {
          {/* =====================================================================
              NỘI DUNG CHÍNH BÊN PHẢI (MAIN CANVAS)
             ===================================================================== */}
-         <main className="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto">
+         <main className="flex-1 flex flex-col min-w-0 h-screen overflow-y-auto bg-[#FFFFFF]">
 
-            {/* TOPBAR TRÊN CÙNG: BREADCRUMB + TÌM KIẾM + PHÂN HỆ + ADMIN DROPDOWN */}
-            <header className="sticky top-0 z-30 h-16 px-6 md:px-8 bg-white/90 backdrop-blur-md border-b border-slate-200 flex items-center justify-between shadow-xs">
+            {/* TOPBAR TRÊN CÙNG: MENU MOBILE + PHÂN HỆ + ADMIN DROPDOWN */}
+            <header className="sticky top-0 z-30 h-16 px-6 md:px-8 bg-[#FFFFFF] border-b border-slate-200 flex items-center justify-between shadow-xs">
                
-               {/* Khu vực trái: Mobile menu toggle + Breadcrumb & Title */}
+               {/* Khu vực trái: Mobile menu toggle */}
                <div className="flex items-center gap-3 min-w-0">
                   <button
                      onClick={() => setIsSidebarOpen(true)}
@@ -316,21 +338,28 @@ export const AdminDashboard = () => {
                   >
                      <Menu size={18} />
                   </button>
-
-                  <div>
-                     <div className="flex items-center gap-1.5 text-xs text-slate-400">
-                        <span>Quản trị sàn</span>
-                        <ChevronRight size={12} />
-                        <span className="font-semibold text-slate-700">{getActiveTabTitle()}</span>
-                     </div>
-                     <h1 className="text-sm font-bold tracking-tight text-slate-900 truncate">
-                        {getActiveTabTitle()}
-                     </h1>
-                  </div>
                </div>
 
-               {/* Khu vực phải: Thông báo, Xem website, Tài khoản Admin */}
+               {/* Khu vực phải: Tra cứu đơn, Thông báo, Xem website, Tài khoản Admin */}
                <div className="flex items-center gap-3">
+
+                  {/* Tra cứu nhanh đơn hàng & vận đơn GHN */}
+                  <form
+                     onSubmit={(e) => {
+                        e.preventDefault();
+                        handleAdminLookupOrder();
+                     }}
+                     className="hidden lg:flex items-center relative"
+                  >
+                     <Search size={14} className="absolute left-3 text-slate-400" />
+                     <input
+                        type="text"
+                        value={orderSearchCode}
+                        onChange={(e) => setOrderSearchCode(e.target.value)}
+                        placeholder="Tra mã đơn (VD: MM...)"
+                        className="pl-8 pr-3 py-1.5 w-48 rounded-xl border border-slate-200 bg-slate-50 text-xs text-[#1E293B] focus:outline-none focus:bg-white focus:border-[#F97316]"
+                     />
+                  </form>
 
                   {/* Nút xem Website khách hàng */}
                   <Link 
@@ -371,7 +400,7 @@ export const AdminDashboard = () => {
                            <div className="text-xs font-bold text-slate-900 truncate max-w-[140px]">
                               {currentUser?.email || "admin@meemart.com"}
                            </div>
-                           <div className="text-[10px] text-emerald-600 font-medium flex items-center gap-1">
+                           <div className="text-xs text-emerald-600 font-medium flex items-center gap-1">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                               Quản trị viên
                            </div>
@@ -388,13 +417,13 @@ export const AdminDashboard = () => {
                      {showUserDropdown && (
                         <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-xl py-2 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
                            <div className="px-4 py-2.5 border-b border-slate-100">
-                              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                              <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
                                  Tài khoản Quản trị
                               </div>
                               <div className="text-xs font-bold truncate mt-0.5 text-slate-900">
                                  {currentUser?.email || "admin@meemart.com"}
                               </div>
-                              <div className="text-[11px] text-emerald-600 font-medium">
+                              <div className="text-xs text-emerald-600 font-medium">
                                  Quyền: System Administrator
                               </div>
                            </div>
@@ -429,7 +458,7 @@ export const AdminDashboard = () => {
                            <div className="p-1.5">
                               <button
                                  type="button"
-                                 onClick={handleLogout}
+                                 onClick={() => handleLogout("/admin/login")}
                                  className="w-full flex items-center gap-2.5 p-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                               >
                                  <LogOut size={15} />
@@ -453,7 +482,6 @@ export const AdminDashboard = () => {
                {activeTab === "finance" && <FinanceTab />}
                {activeTab === "reconciliation" && <ReconciliationTab showToast={showToast} showConfirm={showConfirm} />}
                {activeTab === "withdrawal_logs" && <WithdrawalLogTab showToast={showToast} showConfirm={showConfirm} />}
-               {activeTab === "system_logs" && <SystemLogTab showToast={showToast} showConfirm={showConfirm} />}
                {activeTab === "disputes" && <DisputeTab addNotification={(msg) => showToast(msg, "success")} />}
                {activeTab === "marketing" && <MarketingTab addNotification={(msg) => showToast(msg, "success")} />}
                {activeTab === "shop_wallets" && <ShopWalletTab showToast={showToast} showConfirm={showConfirm} />}
@@ -498,7 +526,7 @@ export const AdminDashboard = () => {
                                  {currentUser?.fullName || currentUser?.profile?.full_name || "Super Admin"}
                               </h3>
                               <p className="text-xs text-slate-500">{currentUser?.email || "admin@meemart.com"}</p>
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-[10px] font-semibold">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-xs font-semibold">
                                  {typeof currentUser?.role === 'object' && currentUser?.role !== null
                                     ? currentUser.role?.role_name || "Admin"
                                     : currentUser?.role || "Admin"}
@@ -533,7 +561,7 @@ export const AdminDashboard = () => {
 
                         <button
                            onClick={() => setIsEditingAdmin(true)}
-                           className="w-full min-h-[44px] py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer shadow-xs"
+                           className="w-full min-h-[44px] py-2.5 rounded-xl bg-[#F97316] hover:bg-orange-600 text-white text-xs font-semibold transition-colors cursor-pointer shadow-xs"
                         >
                            Chỉnh sửa hồ sơ
                         </button>
@@ -681,6 +709,20 @@ export const AdminDashboard = () => {
             </div>
          )}
 
+         <ShipmentDetailModal
+            isOpen={adminOrderModal.isOpen}
+            loading={adminOrderModal.loading}
+            error={adminOrderModal.error}
+            order={adminOrderModal.order}
+            shipmentData={adminOrderModal.shipmentData}
+            role="admin"
+            onClose={() => setAdminOrderModal({ isOpen: false, loading: false, order: null, shipmentData: null, error: null })}
+            onRefresh={async () => {
+               if (adminOrderModal.order?.shop_order_code) {
+                  await handleAdminLookupOrder(adminOrderModal.order.shop_order_code);
+               }
+            }}
+         />
       </div>
    );
 };

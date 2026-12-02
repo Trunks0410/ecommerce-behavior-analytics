@@ -182,7 +182,7 @@ const Footer = () => {
         </div>
 
         {/* Bottom Copyright Notice */}
-        <div className="border-t border-gray-200 dark:border-slate-800 mt-10 pt-6 text-center space-y-1 text-gray-500 dark:text-slate-500 text-[11px]">
+        <div className="border-t border-gray-200 dark:border-slate-800 mt-10 pt-6 text-center space-y-1 text-gray-500 dark:text-slate-500 text-xs">
           <p>{t("copyright")}</p>
           <p>{t("office_address")}</p>
         </div>

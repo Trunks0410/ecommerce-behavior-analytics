@@ -1,10 +1,13 @@
-import { RouteObject } from "react-router-dom";
+import { Navigate, RouteObject } from "react-router-dom";
 import { lazy, Suspense } from "react";
 import MainLayout from "@/shared/components/layout/MainLayout";
 import AuthLayout from "@/shared/components/layout/AuthLayout";
 import AuthGuard from "@/hocs/AuthGuard";
 import NotFound from "@/pages/NotFound";
 import Login from "@/pages/auth/Login";
+import Register from "@/pages/auth/Register";
+import VerifyOTP from "@/pages/auth/VerifyOTP";
+import ForgotPassword from "@/pages/auth/ForgotPassword";
 import HomePage from "@/pages/shop/HomePage";
 import ProductListPage from "@/pages/shop/ProductListPage";
 import ProductDetailPage from "@/pages/shop/ProductDetailPage";
@@ -23,9 +26,6 @@ const withSuspense = (Component: React.ComponentType) => (
 );
 
 // Lazy-loaded secondary & heavy pages to optimize initial bundle size
-const Register = lazy(() => import("@/pages/auth/Register"));
-const VerifyOTP = lazy(() => import("@/pages/auth/VerifyOTP"));
-const ForgotPassword = lazy(() => import("@/pages/auth/ForgotPassword"));
 const Profile = lazy(() => import("@/pages/user/Profile"));
 const NotificationsPage = lazy(() => import("@/pages/user/NotificationsPage"));
 const VoucherCenterPage = lazy(() => import("@/pages/shop/VoucherCenterPage"));
@@ -122,6 +122,10 @@ export const getRoutes = (role: string = "GUEST"): RouteObject[] => {
           element: withSuspense(VNPayReturn),
         },
         {
+          path: "vnpay-return",
+          element: withSuspense(VNPayReturn),
+        },
+        {
           path: "payment/sepay-return",
           element: withSuspense(SePayReturn),
         },
@@ -177,15 +181,15 @@ export const getRoutes = (role: string = "GUEST"): RouteObject[] => {
         },
         {
           path: "register",
-          element: withSuspense(Register),
+          element: <Register />,
         },
         {
           path: "verify-otp",
-          element: withSuspense(VerifyOTP),
+          element: <VerifyOTP />,
         },
         {
           path: "forgot-password",
-          element: withSuspense(ForgotPassword),
+          element: <ForgotPassword />,
         },
         {
           path: "logout",
@@ -211,6 +215,14 @@ export const getRoutes = (role: string = "GUEST"): RouteObject[] => {
           {withSuspense(AdminDashboard)}
         </AuthGuard>
       ),
+    },
+    {
+      path: "login",
+      element: <Navigate to="/auth/login" replace />,
+    },
+    {
+      path: "register",
+      element: <Navigate to="/auth/register" replace />,
     },
     {
       path: "*",

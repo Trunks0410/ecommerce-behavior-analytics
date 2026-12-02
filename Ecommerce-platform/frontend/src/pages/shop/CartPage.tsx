@@ -176,7 +176,7 @@ const CartPage = () => {
                     <span className="font-bold text-xs text-gray-900 dark:text-slate-100">
                       {shop?.shop_name || "MeeMart Mall"}
                     </span>
-                    <span className="bg-[#ee4d2d] text-white text-[9px] font-bold px-1.5 py-0.5 rounded-xs ml-1">
+                    <span className="bg-[#ee4d2d] text-white text-xs font-bold px-1.5 py-0.5 rounded-xs ml-1">
                       MALL
                     </span>
                   </div>
@@ -235,7 +235,7 @@ const CartPage = () => {
                                 {product?.name}
                               </Link>
                               {variantName && (
-                                <p className="text-[11px] text-gray-400 dark:text-slate-500 mt-1">
+                                <p className="text-xs text-gray-400 dark:text-slate-500 mt-1">
                                   Phân loại: {variantName}
                                 </p>
                               )}
@@ -366,7 +366,7 @@ const CartPage = () => {
                       {formatPrice(selectedSubtotal)}
                     </span>
                   </div>
-                  <p className="text-[10px] text-gray-400">Tiết kiệm nhiều hơn với Voucher sàn</p>
+                  <p className="text-xs text-gray-400">Tiết kiệm nhiều hơn với Voucher sàn</p>
                 </div>
 
                 <button

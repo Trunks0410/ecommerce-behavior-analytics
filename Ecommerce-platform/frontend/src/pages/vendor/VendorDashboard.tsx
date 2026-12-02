@@ -33,10 +33,12 @@ import {
   Paperclip,
   Eye,
   EyeOff,
-  Printer,
-  ClipboardList
+  ClipboardList,
+  Truck
 } from 'lucide-react';
 import { getOrderStatusLabel } from '@/shared/utils/statusUtils';
+import { ShipmentDetailModal } from '@/shared/components/shipment/ShipmentDetailModal';
+import { shipmentService } from '@/services/shipmentService';
 import { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
@@ -60,7 +62,7 @@ const DEFAULT_SHOP_LOGO =
   "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' width='128' height='128'><rect width='100' height='100' fill='%23FFE4D6' stroke='black' stroke-width='4'/><path d='M20 40 L50 15 L80 40 L80 85 L20 85 Z' fill='white' stroke='black' stroke-width='4'/><rect x='40' y='55' width='20' height='30' fill='%23D97736' stroke='black' stroke-width='4'/><path d='M15 40 L85 40' stroke='black' stroke-width='4'/></svg>";
 
 // Gọi API danh mục để hiển thị trong form thêm/sửa sản phẩm
-import { publicAxios } from "@/shared/api/axiosClient";
+import { publicAxios, axiosClient } from "@/shared/api/axiosClient";
 
 interface CustomSelectProps {
   label: string;
@@ -102,7 +104,7 @@ const CustomSelect = ({
 
   return (
     <div className="space-y-2 relative" ref={selectRef}>
-      <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">
+      <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">
         {label}
       </label>
       <button
@@ -159,7 +161,7 @@ const VALID_VENDOR_TABS = new Set([
 
 const VendorDashboard = () => {
   const { user, handleLogout, handleInitAuth } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [isRegistered, setIsRegistered] = useState(false);
   const initialUrlTab = searchParams.get("tab");
   const [activeTab, setActiveTab] = useState(
@@ -192,9 +194,19 @@ const VendorDashboard = () => {
   });
 
   // Overview Stats state
+  const [revenueRange, setRevenueRange] = useState<"7d" | "15d" | "30d">("7d");
   const [statsLoading, setStatsLoading] = useState(true);
   const [stats, setStats] = useState<{
     revenue: number;
+    todayRevenue?: number;
+    yesterdayRevenue?: number;
+    revenueChangePct?: number | null;
+    todayOrdersCount?: number;
+    chartRange?: "7d" | "15d" | "30d";
+    periodRevenue?: number;
+    previousPeriodRevenue?: number;
+    periodChangePct?: number | null;
+    previousPeriodAvgDaily?: number;
     netRevenue: number;
     availableBalance: number;
     pendingBalance: number;
@@ -203,6 +215,29 @@ const VendorDashboard = () => {
     productsCount: number;
     commentsCount: number;
     dailyRevenue: number[];
+    dailyLabels?: string[];
+    orderStatusSummary?: {
+      pending: number;
+      confirmed: number;
+      preparing: number;
+      shipping: number;
+      delivered: number;
+      failed: number;
+      cancelled: number;
+    };
+    topProducts?: Array<{
+      id: number;
+      name: string;
+      totalSold: number;
+      totalRevenue: number;
+      imageUrl?: string | null;
+    }>;
+    lowStockProducts?: Array<{
+      id: number;
+      name: string;
+      stockQuantity: number;
+      imageUrl?: string | null;
+    }>;
     todoStats?: {
       pendingOrdersCount: number;
       toPackCount: number;
@@ -212,6 +247,10 @@ const VendorDashboard = () => {
     };
   }>({
     revenue: 0,
+    todayRevenue: 0,
+    yesterdayRevenue: 0,
+    revenueChangePct: null,
+    todayOrdersCount: 0,
     netRevenue: 0,
     availableBalance: 0,
     pendingBalance: 0,
@@ -220,6 +259,18 @@ const VendorDashboard = () => {
     productsCount: 0,
     commentsCount: 0,
     dailyRevenue: [0, 0, 0, 0, 0, 0, 0],
+    dailyLabels: [],
+    orderStatusSummary: {
+      pending: 0,
+      confirmed: 0,
+      preparing: 0,
+      shipping: 0,
+      delivered: 0,
+      failed: 0,
+      cancelled: 0,
+    },
+    topProducts: [],
+    lowStockProducts: [],
     todoStats: {
       pendingOrdersCount: 0,
       toPackCount: 0,
@@ -229,7 +280,11 @@ const VendorDashboard = () => {
     },
   });
 
-  // Products state
+  // Products & Search state
+  const [globalSearchTerm, setGlobalSearchTerm] = useState("");
+  const [showGlobalSearch, setShowGlobalSearch] = useState(false);
+  const [orderSearchTerm, setOrderSearchTerm] = useState("");
+  const [chatSearchTerm, setChatSearchTerm] = useState("");
   const [products, setProducts] = useState<any[]>([]);
   const [productSearchTerm, setProductSearchTerm] = useState("");
   const [productStatusFilter, setProductStatusFilter] = useState("ALL");
@@ -534,10 +589,10 @@ const VendorDashboard = () => {
         setLoading(false);
       }
     };
-    if (user) {
+    if (user?.id) {
       fetchShopData();
     }
-  }, [user]);
+  }, [user?.id]);
 
   // Tải danh mục sản phẩm từ backend
   useEffect(() => {
@@ -569,7 +624,7 @@ const VendorDashboard = () => {
     if (activeTab === "overview") {
       setStatsLoading(true);
       vendorService
-        .getShopStatistics()
+        .getShopStatistics(revenueRange)
         .then((res) => {
           if (res && res.data) {
             setStats(res.data);
@@ -590,7 +645,24 @@ const VendorDashboard = () => {
     } else if (activeTab === "returns") {
       fetchShopReturns();
     }
-  }, [activeTab, isRegistered, shopInfo, productsPage]);
+  }, [activeTab, isRegistered, shopInfo, productsPage, revenueRange]);
+
+  // Tự động đồng bộ đơn hàng & yêu cầu hoàn trả khi có sự kiện realtime hoặc chuyển tab trình duyệt (không cần F5)
+  useEffect(() => {
+    if (!isRegistered || !shopInfo) return;
+    const syncVendorData = () => {
+      if (activeTab === "orders") fetchShopOrders();
+      if (activeTab === "returns") fetchShopReturns();
+    };
+    window.addEventListener("meemart:realtime-sync", syncVendorData);
+    window.addEventListener("focus", syncVendorData);
+    const interval = setInterval(syncVendorData, 15000);
+    return () => {
+      window.removeEventListener("meemart:realtime-sync", syncVendorData);
+      window.removeEventListener("focus", syncVendorData);
+      clearInterval(interval);
+    };
+  }, [activeTab, isRegistered, shopInfo]);
 
   // Polling lấy danh sách cuộc trò chuyện cho Vendor
   useEffect(() => {
@@ -1157,9 +1229,118 @@ const VendorDashboard = () => {
     ]);
   };
 
-  // In phiếu giao hàng nhanh chuẩn Shopee / UTE Express
-  const handlePrintWaybill = (order: any) => {
-    const trackingNo = order.shipment?.tracking_number || "ĐANG CẬP NHẬT";
+  const [trackingModal, setTrackingModal] = useState<{
+    isOpen: boolean;
+    loading: boolean;
+    order: any;
+    shipmentData: any;
+    error: string | null;
+  }>({
+    isOpen: false,
+    loading: false,
+    order: null,
+    shipmentData: null,
+    error: null,
+  });
+
+  const [handoverModal, setHandoverModal] = useState<{
+    isOpen: boolean;
+    order: any | null;
+    weight: number;
+    length: number;
+    width: number;
+    height: number;
+    codAmount: number;
+    previewData: any | null;
+    previewLoading: boolean;
+    submitting: boolean;
+    error: string | null;
+  }>({
+    isOpen: false,
+    order: null,
+    weight: 500,
+    length: 20,
+    width: 15,
+    height: 10,
+    codAmount: 0,
+    previewData: null,
+    previewLoading: false,
+    submitting: false,
+    error: null,
+  });
+
+  const openHandoverModal = (order: any) => {
+    const isCod = order?.parentOrder?.payment_method === "COD";
+    setHandoverModal({
+      isOpen: true,
+      order,
+      weight: 500,
+      length: 20,
+      width: 15,
+      height: 10,
+      codAmount: isCod ? Number(order.final_amount || 0) : 0,
+      previewData: null,
+      previewLoading: false,
+      submitting: false,
+      error: null,
+    });
+  };
+
+  const handleOpenTrackingModal = async (order: any) => {
+    setTrackingModal({
+      isOpen: true,
+      loading: true,
+      order,
+      shipmentData: null,
+      error: null,
+    });
+    try {
+      const res = await axiosClient.get(`/shipments/order/${order.id}`);
+      setTrackingModal((prev) => ({
+        ...prev,
+        loading: false,
+        shipmentData: res.data?.data || null,
+      }));
+    } catch (err: any) {
+      setTrackingModal((prev) => ({
+        ...prev,
+        loading: false,
+        error: err.response?.data?.message || "Không thể tải thông tin hành trình giao vận.",
+      }));
+    }
+  };
+
+  // In phiếu giao hàng UTE Express (gọi API in A5 từ GHN Sandbox nếu đã có mã vận đơn)
+  const handlePrintWaybill = async (order: any) => {
+    const trackingNo = order.shipment?.tracking_number || `MM-${order.shop_order_code}`;
+    if (order.shipment?.tracking_number && !String(order.shipment.tracking_number).startsWith("GHN-SIM-")) {
+      try {
+        const res = await shipmentService.printGhnOrder(order.id, "A5");
+        window.open(res.printUrl, "_blank", "noopener,noreferrer");
+        return;
+      } catch {
+        // Fallback sang phiếu in HTML nếu chưa tạo được link in A5
+      }
+    }
+    const carrierBrand = "MeeMart × UTE EXPRESS";
+    const carrierLabel = order.shipment?.tracking_number
+      ? "UTE Express"
+      : "Chờ bàn giao UTE Express";
+    const shopPickupAddress = [
+      settingsForm.pickupStreet,
+      settingsForm.pickupWard,
+      settingsForm.pickupDistrict,
+      settingsForm.pickupProvince,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const senderAddress =
+      shopInfo?.pickup_address ||
+      shopInfo?.address ||
+      shopPickupAddress ||
+      settingsForm.address ||
+      "01 Đ. Võ Văn Ngân, Thủ Đức, Hồ Chí Minh";
+    const senderPhone = shopInfo?.phone || settingsForm.phone || "";
     const rawShipping = String(order.parentOrder?.shipping_address || "")
       .split(",")
       .map((s) => s.trim())
@@ -1168,7 +1349,7 @@ const VendorDashboard = () => {
     for (const part of rawShipping) {
       if (!uniqueAddrParts.includes(part)) uniqueAddrParts.push(part);
     }
-    const cleanAddress = uniqueAddrParts.join(", ") || "Chưa cập nhật địa chỉ";
+    const cleanAddress = uniqueAddrParts.join(", ") || "Nhận tại quầy / Địa chỉ mặc định";
     const isCod = order.parentOrder?.payment_method === "COD";
     const codAmount = isCod ? Number(order.final_amount || 0) : 0;
 
@@ -1206,14 +1387,19 @@ const VendorDashboard = () => {
         <body>
           <div class="box">
             <div class="header">
-              <div class="brand">MeeMart × UTE EXPRESS</div>
+              <div>
+                <div class="brand">${carrierBrand}</div>
+                <div style="font-size:11px;color:#555;margin-top:2px;">Đơn vị vận chuyển: ${carrierLabel}</div>
+              </div>
               <div style="text-align:right;font-size:12px;">
                 <div><strong>Mã đơn:</strong> #${order.shop_order_code}</div>
-                <div><strong>Vận đơn:</strong> ${trackingNo}</div>
+                <div><strong>Mã vận đơn:</strong> ${trackingNo}</div>
+                <div><strong>Thanh toán:</strong> ${order.parentOrder?.payment_method || "COD"}</div>
               </div>
             </div>
             <div class="section">
-              <strong>Từ (Người gửi):</strong> ${shopInfo?.name || "Gian hàng MeeMart"}
+              <strong>Từ (Người gửi):</strong> ${shopInfo?.name || shopInfo?.shop_name || settingsForm.name || "Gian hàng MeeMart"}${senderPhone ? ` (${senderPhone})` : ""}<br/>
+              <span style="color:#444;">Địa chỉ lấy hàng: ${senderAddress}</span>
             </div>
             <div class="section">
               <strong>Đến (Người nhận):</strong><br/>
@@ -1232,6 +1418,69 @@ const VendorDashboard = () => {
       </html>
     `);
     printWin.document.close();
+  };
+
+  // Xuất báo cáo doanh thu & đơn hàng của gian hàng ra file CSV
+  const handleExportVendorReport = () => {
+    const rows = Array.isArray(orders) ? orders : [];
+    if (rows.length === 0) {
+      alert("Chưa có dữ liệu đơn hàng để xuất báo cáo.");
+      return;
+    }
+
+    const escapeCsv = (val: any) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+    const headers = [
+      "Mã đơn hàng",
+      "Mã vận đơn",
+      "Khách hàng",
+      "Phương thức TT",
+      "Tổng tiền hàng",
+      "Phí vận chuyển",
+      "Giảm giá",
+      "Hoa hồng sàn",
+      "Thực nhận",
+      "Trạng thái",
+      "Ngày tạo",
+    ];
+
+    const csvLines = [
+      headers.map(escapeCsv).join(","),
+      ...rows.map((o: any) => {
+        const finalAmount = Number(o.final_amount || 0);
+        const commission = Number(o.commission_amount || 0);
+        const net = Math.max(0, finalAmount - commission);
+        const customerName =
+          o.parentOrder?.user?.profile?.full_name ||
+          o.parentOrder?.user?.email ||
+          "Khách hàng";
+        return [
+          o.shop_order_code,
+          o.shipment?.tracking_number || `MM-${o.shop_order_code}`,
+          customerName,
+          o.parentOrder?.payment_method || "COD",
+          Number(o.subtotal || 0),
+          Number(o.shipping_fee || 0),
+          Number(o.discount_amount || 0),
+          commission,
+          net,
+          o.status,
+          o.created_at ? new Date(o.created_at).toLocaleString("vi-VN") : "",
+        ]
+          .map(escapeCsv)
+          .join(",");
+      }),
+    ];
+
+    const bom = "\uFEFF";
+    const blob = new Blob([bom + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `bao-cao-gian-hang-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const removeVariant = (index: number) => {
@@ -1328,6 +1577,18 @@ const VendorDashboard = () => {
     });
   };
 
+  const selectOrderStatusTab = (nextStatus: string) => {
+    setFilterStatus(nextStatus);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("tab", "orders");
+    if (nextStatus === "ALL") {
+      nextParams.delete("status");
+    } else {
+      nextParams.set("status", nextStatus);
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
+
   // Xác nhận đơn hàng
   const handleConfirmOrder = async (orderId: number) => {
     setConfirmModal({
@@ -1338,8 +1599,9 @@ const VendorDashboard = () => {
         setConfirmModal((prev) => ({ ...prev, isOpen: false }));
         try {
           await vendorService.confirmOrder(orderId);
+          await fetchShopOrders();
+          selectOrderStatusTab("CONFIRMED");
           alert("Đã xác nhận đơn hàng thành công!");
-          fetchShopOrders();
         } catch (err: any) {
           console.error(err);
           alert(err.response?.data?.message || "Lỗi khi xác nhận đơn hàng!");
@@ -1357,8 +1619,9 @@ const VendorDashboard = () => {
         setConfirmModal((prev) => ({ ...prev, isOpen: false }));
         try {
           await vendorService.cancelOrder(orderId);
+          await fetchShopOrders();
+          selectOrderStatusTab("CANCELLED");
           alert("Đã hủy đơn hàng thành công!");
-          fetchShopOrders();
         } catch (err: any) {
           console.error(err);
           alert(err.response?.data?.message || "Lỗi khi hủy đơn hàng!");
@@ -1378,32 +1641,12 @@ const VendorDashboard = () => {
         setConfirmModal((prev) => ({ ...prev, isOpen: false }));
         try {
           await vendorService.prepareOrder(orderId);
-          alert("Đã chuẩn bị hàng thành công!");
-          fetchShopOrders();
+          await fetchShopOrders();
+          selectOrderStatusTab("PREPARING");
+          alert("Đã chuyển sang Đang chuẩn bị hàng!");
         } catch (err: any) {
           console.error(err);
           alert(err.response?.data?.message || "Lỗi khi chuẩn bị hàng!");
-        }
-      },
-    });
-  };
-
-  // Đang giao hàng 
-  const handleReadyOrder = async (orderId: number) => {
-    setConfirmModal({
-      isOpen: true,
-      title: "Sẵn sàng giao hàng",
-      message:
-        "Bạn có chắc chắn muốn bàn giao đơn hàng này cho UTE Express?",
-      onConfirm: async () => {
-        setConfirmModal((prev) => ({ ...prev, isOpen: false }));
-        try {
-          await vendorService.readyOrder(orderId);
-          alert("Đã sẵn sàng giao thành công!");
-          fetchShopOrders();
-        } catch (err: any) {
-          console.error(err);
-          alert(err.response?.data?.message || "Lỗi khi cập nhật!");
         }
       },
     });
@@ -1415,13 +1658,14 @@ const VendorDashboard = () => {
       isOpen: true,
       title: "Xác nhận nhận hàng hoàn",
       message:
-        "Bạn có chắc chắn đã nhận lại hàng hoàn từ shipper?",
+        "Bạn có chắc chắn đã nhận lại kiện hàng hoàn từ đơn vị vận chuyển UTE Express?",
       onConfirm: async () => {
         setConfirmModal((prev) => ({ ...prev, isOpen: false }));
         try {
-          await vendorService.confirmReturn(orderId);
+          await shipmentService.confirmVendorReturn(orderId);
+          await fetchShopOrders();
+          selectOrderStatusTab("RETURNED");
           alert("Xác nhận nhận hàng hoàn thành công!");
-          fetchShopOrders();
         } catch (err: any) {
           console.error(err);
           alert(err.response?.data?.message || "Lỗi khi cập nhật!");
@@ -1447,28 +1691,32 @@ const VendorDashboard = () => {
       return;
     }
 
-    const eligibleOrders = orders
-      .filter((o: any) => o.status === status)
-      .map((o: any) => o.id);
+    const eligibleOrderObjs = orders.filter((o: any) => o.status === status);
+    const eligibleOrders = eligibleOrderObjs.map((o: any) => o.id);
     if (eligibleOrders.length === 0) {
       alert(`Không có đơn hàng nào hợp lệ để ${actionText}!`);
       return;
     }
 
+    let shippingSummary = "";
+    if (targetStatus === "SHIPPING") {
+      shippingSummary = ` (UTE Express: ${eligibleOrderObjs.length} đơn)`;
+    }
+
     setConfirmModal({
       isOpen: true,
-      title: "Xử lý hàng loạt",
-      message: `Bạn có chắc chắn muốn ${actionText} ${eligibleOrders.length} đơn hàng này${targetStatus === "SHIPPING" ? " cho UTE Express" : ""} không?`,
+      title: targetStatus === "SHIPPING" ? "Bàn giao hàng loạt cho UTE Express" : "Xử lý hàng loạt",
+      message: `Bạn có chắc chắn muốn ${actionText} ${eligibleOrders.length} đơn hàng này${targetStatus === "SHIPPING" ? ` cho UTE Express${shippingSummary}` : ""} không?`,
       onConfirm: async () => {
         setConfirmModal((prev) => ({ ...prev, isOpen: false }));
         try {
           await vendorService.bulkUpdateOrdersStatus(
             eligibleOrders,
             targetStatus,
-            targetStatus === "SHIPPING" ? "UTE_EXPRESS" : undefined,
           );
+          await fetchShopOrders();
+          selectOrderStatusTab(targetStatus);
           alert(`Đã ${actionText} thành công!`);
-          fetchShopOrders();
         } catch (err: any) {
           console.error(err);
           alert(err.response?.data?.message || `Lỗi khi ${actionText}!`);
@@ -1823,7 +2071,7 @@ const VendorDashboard = () => {
             <form className="space-y-8" onSubmit={handleRegisterShopSubmit}>
               <div className="space-y-6">
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">Tên gian hàng</label>
+                  <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">Tên gian hàng</label>
                   <input
                     type="text"
                     placeholder="Ví dụ: MeeMart Official"
@@ -1836,7 +2084,7 @@ const VendorDashboard = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">Số điện thoại kinh doanh</label>
+                    <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">Số điện thoại kinh doanh</label>
                     <input
                       type="tel"
                       placeholder="0xxx xxx xxx"
@@ -1861,7 +2109,7 @@ const VendorDashboard = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">Địa chỉ kho hàng (Lấy hàng)</label>
+                  <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">Địa chỉ kho hàng (Lấy hàng)</label>
                   <textarea
                     rows={3}
                     placeholder="Số nhà, tên đường, phường/xã..."
@@ -1873,7 +2121,7 @@ const VendorDashboard = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">Mô tả shop (Giới thiệu ngắn gọn)</label>
+                  <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">Mô tả shop (Giới thiệu ngắn gọn)</label>
                   <input
                     type="text"
                     placeholder="Giới thiệu phong cách sản phẩm của shop..."
@@ -1885,7 +2133,7 @@ const VendorDashboard = () => {
 
                 <div className="flex items-start gap-3 p-4 bg-primary/5 border border-primary/20 rounded-2xl">
                   <input type="checkbox" className="mt-1 w-4 h-4 rounded border-black text-primary focus:ring-primary" required />
-                  <p className="text-[10px] font-bold text-gray-600 uppercase tracking-widest leading-relaxed">
+                  <p className="text-xs font-bold text-gray-600 uppercase tracking-widest leading-relaxed">
                     Tôi đồng ý với các <span className="text-primary underline cursor-pointer">{"Điều khoản & Chính sách"}</span> dành cho Người bán của MeeMart.
                   </p>
                 </div>
@@ -1901,61 +2149,99 @@ const VendorDashboard = () => {
     );
   }
 
+  const formatRelativeTime = (dateInput?: string) => {
+    if (!dateInput) return "Vừa xong";
+    const diffMs = Date.now() - new Date(dateInput).getTime();
+    if (!Number.isFinite(diffMs) || diffMs < 60_000) return "Vừa xong";
+    const mins = Math.floor(diffMs / 60_000);
+    if (mins < 60) return `${mins} phút trước`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours} giờ trước`;
+    const days = Math.floor(hours / 24);
+    if (days < 30) return `${days} ngày trước`;
+    return new Date(dateInput).toLocaleDateString(getCurrentLocale());
+  };
+
   // Lấy các hoạt động gần đây thật của shop từ đơn hàng và đánh giá
   const getRecentActivities = () => {
-    const activities: Array<{ title: string; time: string; icon: any }> = [];
+    const activities: Array<{ title: string; time: string; ts: number; icon: any }> = [];
 
-    // Thêm đơn hàng
     orders.forEach((order: any) => {
+      const code = order.shop_order_code || order.order_code || order.id;
+      const dateVal = order.updated_at || order.created_at;
+      const ts = dateVal ? new Date(dateVal).getTime() : 0;
+      const relTime = formatRelativeTime(dateVal);
+
       if (order.status === "PENDING") {
         activities.push({
-          title: `Đơn hàng mới #${order.order_code} chờ xác nhận`,
-          time: order.created_at
-            ? new Date(order.created_at).toLocaleTimeString(getCurrentLocale(), {
-              hour: "2-digit",
-              minute: "2-digit",
-            })
-            : "Vừa xong",
-          icon: <Plus size={14} className="text-green-500" />,
+          title: `Đơn hàng #${code} mới đặt, đang chờ xác nhận`,
+          time: relTime,
+          ts,
+          icon: <Clock size={15} className="text-amber-500" />,
         });
-      } else if (order.status === "CONFIRMED" || order.status === "PREPARING") {
+      } else if (order.status === "CONFIRMED") {
         activities.push({
-          title: `Đơn hàng #${order.order_code} đang được xử lý`,
-          time: order.created_at
-            ? new Date(order.created_at).toLocaleDateString(getCurrentLocale())
-            : "Gần đây",
-          icon: <Clock size={14} className="text-blue-500" />,
+          title: `Đơn hàng #${code} đã được xác nhận`,
+          time: relTime,
+          ts,
+          icon: <CheckCircle2 size={15} className="text-[#F97316]" />,
+        });
+      } else if (order.status === "PREPARING") {
+        activities.push({
+          title: `Đơn hàng #${code} đang chuẩn bị / chờ lấy hàng`,
+          time: relTime,
+          ts,
+          icon: <Package size={15} className="text-[#F97316]" />,
+        });
+      } else if (order.status === "SHIPPING") {
+        activities.push({
+          title: `Đơn hàng #${code} đang được vận chuyển`,
+          time: relTime,
+          ts,
+          icon: <Truck size={15} className="text-[#F97316]" />,
+        });
+      } else if (order.status === "DELIVERED" || order.status === "COMPLETED") {
+        activities.push({
+          title: `Đơn hàng #${code} đã giao thành công`,
+          time: relTime,
+          ts,
+          icon: <CheckCircle2 size={15} className="text-emerald-600" />,
+        });
+      } else if (order.status === "FAILED" || order.status === "CANCELLED") {
+        activities.push({
+          title:
+            order.status === "FAILED"
+              ? `Đơn hàng #${code} giao thất bại`
+              : `Đơn hàng #${code} đã bị hủy`,
+          time: relTime,
+          ts,
+          icon: <AlertCircle size={15} className="text-red-500" />,
         });
       }
     });
 
-    // Thêm đánh giá
     reviews.forEach((review: any) => {
+      const ts = review.created_at ? new Date(review.created_at).getTime() : 0;
       activities.push({
         title: `Đánh giá ${review.rating} sao từ ${review.user?.profile?.full_name || "khách hàng"}`,
-        time: review.created_at
-          ? new Date(review.created_at).toLocaleDateString(getCurrentLocale())
-          : "Gần đây",
-        icon: <Star size={14} className="text-yellow-500 fill-yellow-500" />,
+        time: formatRelativeTime(review.created_at),
+        ts,
+        icon: <Star size={15} className="text-amber-500 fill-amber-500" />,
       });
     });
 
     if (activities.length === 0) {
       return [
         {
-          title: "Hệ thống hoạt động bình thường",
-          time: "Vừa xong",
-          icon: <CheckCircle2 size={14} className="text-green-500" />,
-        },
-        {
-          title: "Đang chờ đơn hàng và tương tác đầu tiên",
+          title: "Hệ thống hoạt động bình thường, chưa có phát sinh mới",
           time: "Hôm nay",
-          icon: <Clock size={14} className="text-orange-500" />,
+          ts: Date.now(),
+          icon: <CheckCircle2 size={15} className="text-emerald-600" />,
         },
       ];
     }
 
-    return activities.slice(0, 4);
+    return activities.sort((a, b) => b.ts - a.ts).slice(0, 6);
   };
 
   // Lấy danh sách khách hàng chat từ conversations thực tế
@@ -1969,23 +2255,23 @@ const VendorDashboard = () => {
   }));
 
   // Lấy giá trị lớn nhất trong stats để làm mốc biểu đồ
-  const maxRevenue = Math.max(...stats.dailyRevenue, 1);
+  const maxRevenue = Math.max(...stats.dailyRevenue, stats.previousPeriodAvgDaily || 0, 1);
 
   // --- TRANG DASHBOARD CHÍNH ---
   return (
-    <div className="min-h-screen bg-[#F4F4F0] flex overflow-hidden">
-      {/* Sidebar - Reference from admin-dashboard layout but Neo-Brutalist style */}
-      <aside className="w-64 bg-white border-r-2 border-black flex flex-col h-screen sticky top-0 z-50 shrink-0">
-        <div className="p-8 border-b-2 border-black/5">
+    <div className="min-h-screen bg-[#FFFFFF] text-[#1E293B] flex overflow-hidden">
+      {/* Sidebar - Dark Slate (#1E293B) with Orange (#F97316) active highlight */}
+      <aside className="w-64 bg-[#1E293B] text-white border-r border-slate-700/60 flex flex-col h-screen sticky top-0 z-50 shrink-0">
+        <div className="p-8 border-b border-slate-700/60">
           <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 bg-black text-white border-2 border-black rounded-xl flex items-center justify-center group-hover:bg-primary transition-all shadow-subtle group-hover:shadow-none">
-              <ShoppingBag size={24} />
+            <div className="bg-white rounded-xl px-2 py-1 shadow-xs shrink-0 flex items-center justify-center">
+              <img src="/logo-meemart.png" alt="MeeMart" className="h-7 w-auto object-contain" />
             </div>
             <div className="flex flex-col">
-              <span className="font-serif text-lg font-black tracking-tighter uppercase leading-none">
+              <span className="font-serif text-lg font-black tracking-tighter uppercase leading-none text-white">
                 MeeMart
               </span>
-              <span className="text-[10px] font-black text-primary uppercase tracking-[0.2em] mt-1">
+              <span className="text-xs font-black text-[#F97316] uppercase tracking-[0.2em] mt-1">
                 VENDOR
               </span>
             </div>
@@ -1997,7 +2283,11 @@ const VendorDashboard = () => {
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`w-full flex items-center gap-4 px-6 py-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-all ${activeTab === item.id ? "bg-black text-white shadow-brutal translate-x-1" : "hover:bg-primary/10 text-gray-400 hover:text-black"}`}
+              className={`w-full flex items-center gap-4 px-5 py-3.5 rounded-2xl font-black text-xs uppercase tracking-widest transition-all cursor-pointer ${
+                activeTab === item.id
+                  ? "bg-[#F97316] text-white shadow-md translate-x-0.5"
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
+              }`}
             >
               {item.icon}
               {item.label}
@@ -2007,19 +2297,169 @@ const VendorDashboard = () => {
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-grow flex flex-col h-screen overflow-y-auto relative">
-        {/* Topbar (AppHeader style) */}
-        <header className="bg-white/80 backdrop-blur-md border-b border-black/5 h-20 px-10 flex items-center justify-between sticky top-0 z-40 shadow-sm">
+      <main className="flex-grow flex flex-col h-screen overflow-y-auto relative bg-[#FFFFFF]">
+        {/* Topbar */}
+        <header className="bg-[#FFFFFF] border-b border-slate-200 h-20 px-10 flex items-center justify-between sticky top-0 z-40 shadow-xs">
           <div className="relative w-96 my-4">
             <input
               type="text"
-              placeholder="Tìm kiếm..."
-              className="w-full bg-gray-50 border-2 border-black rounded-xl px-12 py-3 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-primary/10 transition-all shadow-inner"
+              placeholder="Tìm đơn hàng, sản phẩm, voucher, khách..."
+              value={globalSearchTerm}
+              onFocus={() => setShowGlobalSearch(true)}
+              onBlur={() => setTimeout(() => setShowGlobalSearch(false), 180)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setGlobalSearchTerm(val);
+                setShowGlobalSearch(true);
+                if (activeTab === "products") setProductSearchTerm(val);
+                if (activeTab === "orders") setOrderSearchTerm(val);
+                if (activeTab === "chat") setChatSearchTerm(val);
+              }}
+              className="w-full bg-slate-50 border border-slate-200 focus:border-[#F97316] rounded-xl pl-11 pr-9 py-2.5 font-semibold text-sm text-[#1E293B] focus:outline-none focus:ring-4 focus:ring-[#F97316]/10 transition-all"
             />
             <Search
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
               size={18}
             />
+            {globalSearchTerm && (
+              <button
+                type="button"
+                onClick={() => {
+                  setGlobalSearchTerm("");
+                  setOrderSearchTerm("");
+                  setProductSearchTerm("");
+                  setChatSearchTerm("");
+                }}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#1E293B] cursor-pointer"
+                aria-label="Xóa tìm kiếm"
+              >
+                <X size={15} />
+              </button>
+            )}
+
+            {showGlobalSearch && globalSearchTerm.trim().length > 0 && (() => {
+              const q = globalSearchTerm.trim().toLowerCase();
+              const matchedOrders = orders
+                .filter((o: any) => {
+                  const code = String(o.shop_order_code || o.order_code || "").toLowerCase();
+                  const addr = String(o.parentOrder?.shipping_address || "").toLowerCase();
+                  const custName = String(o.parentOrder?.user?.profile?.full_name || "").toLowerCase();
+                  const itemNames = (o.items || []).map((it: any) => String(it.product_name || "").toLowerCase()).join(" ");
+                  return code.includes(q) || addr.includes(q) || custName.includes(q) || itemNames.includes(q);
+                })
+                .slice(0, 4);
+              const matchedProducts = products
+                .filter((p: any) => String(p.name || "").toLowerCase().includes(q) || String(p.sku || "").toLowerCase().includes(q))
+                .slice(0, 4);
+              const matchedVouchers = vouchers
+                .filter((v: any) => String(v.code || "").toLowerCase().includes(q) || String(v.description || "").toLowerCase().includes(q))
+                .slice(0, 3);
+              const matchedChats = chatCustomers
+                .map((c, idx) => ({ ...c, originalIdx: idx }))
+                .filter((c) => String(c.name || "").toLowerCase().includes(q) || String(c.lastMessage || "").toLowerCase().includes(q))
+                .slice(0, 3);
+              const hasResults = matchedOrders.length > 0 || matchedProducts.length > 0 || matchedVouchers.length > 0 || matchedChats.length > 0;
+
+              return (
+                <div className="absolute left-0 right-0 top-full mt-2 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 max-h-96 overflow-y-auto p-2 space-y-2">
+                  {!hasResults ? (
+                    <div className="px-4 py-6 text-center text-xs font-semibold text-slate-400">
+                      Không tìm thấy kết quả phù hợp với "{globalSearchTerm}"
+                    </div>
+                  ) : (
+                    <>
+                      {matchedOrders.length > 0 && (
+                        <div>
+                          <p className="px-3 py-1 text-xs font-black uppercase tracking-wider text-slate-400">Đơn hàng</p>
+                          {matchedOrders.map((o: any) => (
+                            <button
+                              key={`gs-ord-${o.id}`}
+                              type="button"
+                              onMouseDown={() => {
+                                setFilterStatus("ALL");
+                                setOrderSearchTerm(o.shop_order_code || "");
+                                setActiveTab("orders");
+                                setShowGlobalSearch(false);
+                              }}
+                              className="w-full text-left px-3 py-2 rounded-xl hover:bg-orange-50 flex items-center justify-between gap-2 cursor-pointer"
+                            >
+                              <span className="text-xs font-bold text-[#1E293B] truncate">
+                                #{o.shop_order_code || o.id}
+                              </span>
+                              <span className="text-xs font-semibold text-[#F97316] shrink-0">
+                                {getOrderStatusLabel(o.status)}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {matchedProducts.length > 0 && (
+                        <div>
+                          <p className="px-3 py-1 text-xs font-black uppercase tracking-wider text-slate-400">Sản phẩm</p>
+                          {matchedProducts.map((p: any) => (
+                            <button
+                              key={`gs-prod-${p.id}`}
+                              type="button"
+                              onMouseDown={() => {
+                                setProductView("list");
+                                setProductSearchTerm(p.name || "");
+                                setActiveTab("products");
+                                setShowGlobalSearch(false);
+                              }}
+                              className="w-full text-left px-3 py-2 rounded-xl hover:bg-orange-50 flex items-center justify-between gap-2 cursor-pointer"
+                            >
+                              <span className="text-xs font-bold text-[#1E293B] truncate">{p.name}</span>
+                              <span className="text-xs font-semibold text-slate-500 shrink-0">
+                                {Number(p.price || 0).toLocaleString("vi-VN")}đ
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {matchedVouchers.length > 0 && (
+                        <div>
+                          <p className="px-3 py-1 text-xs font-black uppercase tracking-wider text-slate-400">Khuyến mãi</p>
+                          {matchedVouchers.map((v: any) => (
+                            <button
+                              key={`gs-v-${v.id}`}
+                              type="button"
+                              onMouseDown={() => {
+                                setActiveTab("promos");
+                                setShowGlobalSearch(false);
+                              }}
+                              className="w-full text-left px-3 py-2 rounded-xl hover:bg-orange-50 flex items-center justify-between gap-2 cursor-pointer"
+                            >
+                              <span className="text-xs font-bold text-[#1E293B]">{v.code}</span>
+                              <span className="text-xs text-slate-500 truncate">{v.description}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {matchedChats.length > 0 && (
+                        <div>
+                          <p className="px-3 py-1 text-xs font-black uppercase tracking-wider text-slate-400">Khách hàng</p>
+                          {matchedChats.map((c) => (
+                            <button
+                              key={`gs-c-${c.id}`}
+                              type="button"
+                              onMouseDown={() => {
+                                setActiveChatIndex(c.originalIdx);
+                                setActiveTab("chat");
+                                setShowGlobalSearch(false);
+                              }}
+                              className="w-full text-left px-3 py-2 rounded-xl hover:bg-orange-50 flex items-center justify-between gap-2 cursor-pointer"
+                            >
+                              <span className="text-xs font-bold text-[#1E293B] truncate">{c.name}</span>
+                              <span className="text-xs text-slate-500 truncate max-w-[140px]">{c.lastMessage}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           <div className="flex items-center gap-6">
@@ -2027,7 +2467,7 @@ const VendorDashboard = () => {
               <span className="text-xs font-black uppercase text-gray-500">
                 {shopInfo?.name}
               </span>
-              <span className="text-[9px] text-gray-400 font-bold uppercase tracking-widest">
+              <span className="text-xs text-gray-400 font-bold uppercase tracking-widest">
                 {shopInfo?.industry}
               </span>
             </div>
@@ -2085,7 +2525,7 @@ const VendorDashboard = () => {
                         <p className="text-xs font-bold text-gray-900 dark:text-slate-100 truncate">
                           {shopInfo?.shop_name || shopInfo?.name}
                         </p>
-                        <p className="text-[11px] text-[#ee4d2d] font-medium truncate">
+                        <p className="text-xs text-[#ee4d2d] font-medium truncate">
                           {user?.email}
                         </p>
                       </div>
@@ -2120,34 +2560,141 @@ const VendorDashboard = () => {
 
             <Link
               to="/"
-              className="flex items-center gap-2 px-6 py-3 border-2 border-black rounded-xl font-black text-[10px] uppercase tracking-widest bg-black text-white hover:bg-primary transition-all shadow-subtle active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+              className="flex items-center gap-2 px-6 py-3 border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest bg-black text-white hover:bg-primary transition-all shadow-subtle active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
             >
               Website <ExternalLink size={14} />
             </Link>
 
-            <button className="flex items-center gap-2 px-6 py-3 border-2 border-black rounded-xl font-black text-[10px] uppercase tracking-widest bg-white text-black hover:bg-green-500 hover:text-white transition-all shadow-subtle active:translate-x-[2px] active:translate-y-[2px] active:shadow-none">
+            <button
+              type="button"
+              onClick={handleExportVendorReport}
+              title="Xuất báo cáo đơn hàng & doanh thu (CSV)"
+              className="flex items-center gap-2 px-6 py-3 border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest bg-white text-black hover:bg-green-500 hover:text-white transition-all shadow-subtle active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
+            >
               Báo cáo <FileDown size={14} />
             </button>
           </div>
         </header>
 
         {/* Dynamic Content */}
-        <div className="p-10 max-w-7xl w-full mx-auto">
+        <div className="p-6 md:p-8 w-full">
           {/* TAB: TỔNG QUAN (Overview) */}
           {activeTab === "overview" && (
-            <div className="space-y-10">
-              <div className="flex justify-between items-end">
+            <div className="space-y-6">
+              {/* Tiêu đề trang */}
+              <div className="flex flex-wrap justify-between items-end gap-4">
                 <div>
-                  <h1 className="text-4xl font-serif font-black tracking-tighter uppercase mb-2">
-                    Thống kê cửa hàng
+                  <h1 className="text-2xl md:text-3xl font-black tracking-tight uppercase text-[#1E293B]">
+                    Tổng quan cửa hàng
                   </h1>
-                  <p className="text-gray-500 font-medium italic">
-                    Tổng hợp tình hình kinh doanh của shop trong ngày.
+                  <p className="text-sm text-slate-500 font-medium mt-1">
+                    Thống kê hoạt động kinh doanh của cửa hàng (dữ liệu thời gian thực)
                   </p>
                 </div>
               </div>
 
-              {/* Khối Việc cần làm (Shopee Seller Centre To-Do List) */}
+              {/* 4 KPI Cards */}
+              {(() => {
+                const todayRev = stats.todayRevenue ?? stats.dailyRevenue[6] ?? 0;
+                const todayOrders =
+                  stats.todayOrdersCount ??
+                  orders.filter((o: any) => {
+                    if (!o.created_at) return false;
+                    const d = new Date(o.created_at);
+                    const now = new Date();
+                    return (
+                      d.getDate() === now.getDate() &&
+                      d.getMonth() === now.getMonth() &&
+                      d.getFullYear() === now.getFullYear()
+                    );
+                  }).length;
+                const pendingOrdersCount =
+                  stats.todoStats?.pendingOrdersCount ??
+                  orders.filter((o: any) => o.status === "PENDING").length;
+                const toPackCount =
+                  stats.todoStats?.toPackCount ??
+                  orders.filter((o: any) => o.status === "CONFIRMED" || o.status === "PREPARING").length;
+                const actionNeededCount = pendingOrdersCount + toPackCount;
+                const pct = stats.revenueChangePct;
+                const revBadgeText =
+                  pct === null || pct === undefined
+                    ? "Hôm nay"
+                    : `${pct >= 0 ? "+" : ""}${pct}%`;
+                const revBadgeClass =
+                  pct === null || pct === undefined
+                    ? "text-emerald-700 bg-emerald-50 border-emerald-200"
+                    : pct >= 0
+                      ? "text-emerald-700 bg-emerald-50 border-emerald-200"
+                      : "text-red-700 bg-red-50 border-red-200";
+
+                const kpis = [
+                  {
+                    label: "Doanh thu hôm nay",
+                    value: `${Number(todayRev).toLocaleString("vi-VN")}đ`,
+                    badge: revBadgeText,
+                    badgeClass: revBadgeClass,
+                    icon: <Wallet size={20} className="text-[#F97316]" />,
+                  },
+                  {
+                    label: "Đơn hàng hôm nay",
+                    value: String(todayOrders),
+                    badge: `${todayOrders} đơn`,
+                    badgeClass: "text-[#1E293B] bg-slate-100 border-slate-200",
+                    icon: <ShoppingBag size={20} className="text-[#F97316]" />,
+                  },
+                  {
+                    label: "Đơn cần xử lý",
+                    value: String(actionNeededCount),
+                    badge: actionNeededCount > 0 ? "Cần xử lý" : "Đã xử lý hết",
+                    badgeClass:
+                      actionNeededCount > 0
+                        ? "text-amber-700 bg-amber-50 border-amber-200"
+                        : "text-emerald-700 bg-emerald-50 border-emerald-200",
+                    icon: <Clock size={20} className={actionNeededCount > 0 ? "text-amber-500" : "text-emerald-600"} />,
+                  },
+                  {
+                    label: "Sản phẩm đang bán",
+                    value: Number(stats.productsCount || 0).toLocaleString("vi-VN"),
+                    badge: "Hoạt động",
+                    badgeClass: "text-emerald-700 bg-emerald-50 border-emerald-200",
+                    icon: <Package size={20} className="text-[#1E293B]" />,
+                  },
+                ];
+
+                return (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    {kpis.map((kpi) => (
+                      <div
+                        key={kpi.label}
+                        className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs hover:border-[#F97316]/50 transition-colors flex flex-col gap-3"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="w-10 h-10 bg-slate-50 rounded-xl flex items-center justify-center border border-slate-200">
+                            {kpi.icon}
+                          </div>
+                          <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${kpi.badgeClass}`}>
+                            {kpi.badge}
+                          </span>
+                        </div>
+                        <div>
+                          <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                            {kpi.label}
+                          </p>
+                          <p className="text-2xl font-black text-[#1E293B] tracking-tight mt-1">
+                            {statsLoading ? (
+                              <span className="inline-block w-20 h-7 bg-slate-100 rounded animate-pulse" />
+                            ) : (
+                              kpi.value
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+
+              {/* Danh sách việc cần làm */}
               {(() => {
                 const pendingOrdersCount =
                   stats.todoStats?.pendingOrdersCount ??
@@ -2169,8 +2716,7 @@ const VendorDashboard = () => {
                   {
                     label: "Đơn chờ xác nhận",
                     count: pendingOrdersCount,
-                    color: "text-orange-600",
-                    bg: "hover:bg-orange-50/70",
+                    color: pendingOrdersCount > 0 ? "text-[#F97316]" : "text-[#1E293B]",
                     onClick: () => {
                       setFilterStatus("PENDING");
                       setActiveTab("orders");
@@ -2179,25 +2725,22 @@ const VendorDashboard = () => {
                   {
                     label: "Đơn chờ lấy hàng",
                     count: toPackCount,
-                    color: "text-blue-600",
-                    bg: "hover:bg-blue-50/70",
+                    color: toPackCount > 0 ? "text-amber-600" : "text-[#1E293B]",
                     onClick: () => {
-                      setFilterStatus("CONFIRMED");
+                      setFilterStatus("PREPARING");
                       setActiveTab("orders");
                     },
                   },
                   {
                     label: "Yêu cầu hoàn / trả hàng",
                     count: pendingReturnsCount,
-                    color: "text-pink-600",
-                    bg: "hover:bg-pink-50/70",
+                    color: pendingReturnsCount > 0 ? "text-red-600" : "text-[#1E293B]",
                     onClick: () => setActiveTab("returns"),
                   },
                   {
                     label: "Sản phẩm sắp hết hàng",
                     count: lowStockCount,
-                    color: "text-red-600",
-                    bg: "hover:bg-red-50/70",
+                    color: lowStockCount > 0 ? "text-red-600" : "text-[#1E293B]",
                     onClick: () => {
                       setProductView("list");
                       setActiveTab("products");
@@ -2206,8 +2749,7 @@ const VendorDashboard = () => {
                   {
                     label: "Đánh giá chưa phản hồi",
                     count: unrepliedReviewsCount,
-                    color: "text-purple-600",
-                    bg: "hover:bg-purple-50/70",
+                    color: unrepliedReviewsCount > 0 ? "text-amber-600" : "text-[#1E293B]",
                     onClick: () => {
                       setReviewFilterStatus("UNREPLIED");
                       setActiveTab("interactions");
@@ -2216,13 +2758,13 @@ const VendorDashboard = () => {
                 ];
 
                 return (
-                  <div className="bg-white border-2 border-black rounded-2xl p-6 shadow-sm space-y-4">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-sm font-black uppercase tracking-wider flex items-center gap-2 text-gray-900">
-                        <ClipboardList size={18} className="text-primary" />
+                  <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-sm font-black uppercase tracking-wider flex items-center gap-2 text-[#1E293B]">
+                        <ClipboardList size={18} className="text-[#F97316]" />
                         Danh sách việc cần làm
                       </h2>
-                      <span className="text-xs text-gray-500 font-medium">
+                      <span className="text-xs text-slate-500 font-medium">
                         Bấm vào từng mục để xử lý nhanh
                       </span>
                     </div>
@@ -2232,17 +2774,20 @@ const VendorDashboard = () => {
                           key={todo.label}
                           type="button"
                           onClick={todo.onClick}
-                          className={`p-4 rounded-xl border border-gray-200 hover:border-black transition-all text-center cursor-pointer group ${todo.bg}`}
+                          className="p-4 rounded-xl border border-slate-200 bg-white hover:border-[#F97316] hover:bg-orange-50/40 transition-all text-center cursor-pointer group"
                         >
                           <p className={`text-2xl font-black tracking-tight ${todo.color}`}>
                             {statsLoading ? (
-                              <span className="inline-block w-8 h-7 bg-gray-200 rounded animate-pulse align-middle" />
+                              <span className="inline-block w-8 h-7 bg-slate-100 rounded animate-pulse align-middle" />
                             ) : (
                               todo.count
                             )}
                           </p>
-                          <p className="text-xs font-bold text-gray-700 mt-1 group-hover:text-black">
+                          <p className="text-xs font-bold text-[#1E293B] mt-1">
                             {todo.label}
+                          </p>
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            {todo.count} cần xử lý
                           </p>
                         </button>
                       ))}
@@ -2251,107 +2796,394 @@ const VendorDashboard = () => {
                 );
               })()}
 
-              {/* Bento Widgets */}
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                {[
-                  {
-                    label: "Doanh thu",
-                    value: `${stats.revenue.toLocaleString()}₫`,
-                    sub: "Hôm nay",
-                    icon: <Wallet className="text-green-500" />,
-                  },
-                  {
-                    label: "Đơn hàng",
-                    value: stats.ordersCount.toString(),
-                    sub: "Hôm nay",
-                    icon: <ShoppingBag className="text-blue-500" />,
-                  },
-                  {
-                    label: "Sản phẩm đang bán",
-                    value: stats.productsCount.toString(),
-                    sub: "Hoạt động",
-                    icon: <Package className="text-orange-500" />,
-                  },
-                  {
-                    label: "Bình luận & Đánh giá",
-                    value: stats.commentsCount.toString(),
-                    sub: "Tất cả",
-                    icon: <MessageSquare className="text-red-500" />,
-                  },
-                ].map((stat, i) => (
-                  <div
-                    key={i}
-                    className="bg-white border-2 border-black rounded-2xl p-6 shadow-sm flex flex-col gap-4"
-                  >
-                    <div className="flex justify-between items-center">
-                      <div className="w-10 h-10 bg-gray-50 rounded-xl flex items-center justify-center border border-black/5">
-                        {stat.icon}
-                      </div>
-                      <span className="text-[10px] font-black text-green-600 bg-green-50 px-2 py-0.5 rounded border border-green-100">
-                        {stat.sub}
-                      </span>
-                    </div>
+              {/* Biểu đồ Doanh thu 7 ngày + Tổng hợp trạng thái đơn hàng */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* Biểu đồ doanh thu (7 ngày / 15 ngày / 30 ngày) */}
+                <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex flex-col justify-between">
+                  <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
                     <div>
-                      <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
-                        {stat.label}
+                      <h3 className="text-base font-black uppercase tracking-tight flex items-center gap-2 text-[#1E293B]">
+                        <TrendingUp size={18} className="text-[#F97316]" />
+                        {revenueRange === "7d"
+                          ? "Doanh thu 7 ngày"
+                          : revenueRange === "15d"
+                            ? "Doanh thu 15 ngày"
+                            : "Doanh thu 30 ngày"}
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Trục X: Ngày · Trục Y: Doanh thu (VNĐ)
                       </p>
-                      <p className="text-2xl font-black tracking-tighter mt-1">
-                        {stat.value}
-                      </p>
+                    </div>
+
+                    {/* Bộ lọc kỳ thời gian */}
+                    <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200">
+                      {[
+                        { id: "7d", label: "7 ngày" },
+                        { id: "15d", label: "15 ngày" },
+                        { id: "30d", label: "30 ngày" },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setRevenueRange(opt.id as "7d" | "15d" | "30d")}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            revenueRange === opt.id
+                              ? "bg-[#F97316] text-white shadow-xs"
+                              : "text-[#1E293B] hover:bg-white"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
                     </div>
                   </div>
-                ))}
-              </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Chart Mockup */}
-                <div className="lg:col-span-2 bg-white border-2 border-black rounded-[2rem] p-8 shadow-sm">
-                  <h3 className="text-lg font-black uppercase tracking-tighter mb-8 flex items-center gap-2">
-                    <TrendingUp className="text-primary" /> Doanh thu 7 ngày qua
-                    (₫)
-                  </h3>
-                  <div className="h-64 flex items-end justify-between gap-3 px-4">
-                    {stats.dailyRevenue.map((val, i) => {
-                      const heightPercentage = Math.round(
-                        (val / maxRevenue) * 100,
-                      );
-                      return (
-                        <div
-                          key={i}
-                          className="flex-grow bg-black rounded-t-xl hover:bg-primary transition-all relative group cursor-pointer"
-                          style={{
-                            height: `${Math.max(heightPercentage, 5)}%`,
-                          }}
-                        >
-                          <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-black text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-all whitespace-nowrap">
-                            {val.toLocaleString()}₫
+                  {/* Thông tin so sánh với kỳ trước */}
+                  {(() => {
+                    const periodRev =
+                      stats.periodRevenue ??
+                      stats.dailyRevenue.reduce((sum, v) => sum + Number(v || 0), 0);
+                    const prevRev = stats.previousPeriodRevenue ?? 0;
+                    const periodPct = stats.periodChangePct;
+                    const prevAvg = stats.previousPeriodAvgDaily ?? 0;
+                    const prevAvgPctHeight =
+                      maxRevenue > 0 && prevAvg > 0
+                        ? Math.min(98, Math.round((prevAvg / maxRevenue) * 100))
+                        : 0;
+
+                    const labels =
+                      stats.dailyLabels && stats.dailyLabels.length === stats.dailyRevenue.length
+                        ? stats.dailyLabels
+                        : stats.dailyRevenue.map((_, i) => {
+                            const d = new Date();
+                            d.setDate(d.getDate() - (stats.dailyRevenue.length - 1 - i));
+                            return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+                          });
+                    const yTicks = [maxRevenue, Math.round(maxRevenue * 0.5), 0];
+                    const labelStep = labels.length > 20 ? 5 : labels.length > 10 ? 3 : 1;
+
+                    return (
+                      <>
+                        <div className="flex flex-wrap items-center justify-between gap-3 mb-5 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                          <div className="flex flex-wrap items-center gap-4 text-xs">
+                            <div>
+                              <span className="text-slate-500 font-medium">Tổng kỳ này: </span>
+                              <span className="font-black text-[#1E293B]">
+                                {Number(periodRev).toLocaleString("vi-VN")} VNĐ
+                              </span>
+                            </div>
+                            <div>
+                              <span className="text-slate-500 font-medium">Kỳ trước: </span>
+                              <span className="font-bold text-slate-700">
+                                {Number(prevRev).toLocaleString("vi-VN")} VNĐ
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3">
+                            {prevAvg > 0 && (
+                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                                <span className="w-4 border-t-2 border-dashed border-[#1E293B]/60 inline-block" />
+                                TB kỳ trước ({prevAvg.toLocaleString("vi-VN")}đ/ngày)
+                              </span>
+                            )}
+                            <span
+                              className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
+                                periodPct === null || periodPct === undefined
+                                  ? "text-slate-600 bg-white border-slate-200"
+                                  : periodPct >= 0
+                                    ? "text-emerald-700 bg-emerald-50 border-emerald-200"
+                                    : "text-red-700 bg-red-50 border-red-200"
+                              }`}
+                            >
+                              {periodPct === null || periodPct === undefined
+                                ? "Kỳ trước: 0đ"
+                                : `${periodPct >= 0 ? "+" : ""}${periodPct}% so với kỳ trước`}
+                            </span>
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
+
+                        <div className="flex gap-3 items-stretch pb-7">
+                          {/* Trục Y (đơn vị VNĐ) */}
+                          <div className="flex flex-col justify-between text-right pr-2 py-1 text-xs font-semibold text-slate-400 shrink-0 h-56">
+                            {yTicks.map((tick, idx) => (
+                              <span key={idx}>
+                                {tick >= 1_000_000
+                                  ? `${(tick / 1_000_000).toFixed(1)}M`
+                                  : tick >= 1_000
+                                    ? `${Math.round(tick / 1_000)}k`
+                                    : tick}
+                              </span>
+                            ))}
+                          </div>
+
+                          {/* Khu vực cột + trục X */}
+                          <div className="flex-1 flex flex-col min-w-0">
+                            <div
+                              className={`h-56 border-b border-l border-slate-200 flex items-end justify-between ${
+                                labels.length > 20 ? "gap-1" : labels.length > 10 ? "gap-2" : "gap-3"
+                              } px-3 pt-4 relative`}
+                            >
+                              {/* Đường kẻ ngang tham chiếu */}
+                              <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-slate-100 pointer-events-none" />
+                              <div className="absolute inset-x-0 top-0 border-t border-dashed border-slate-100 pointer-events-none" />
+
+                              {/* Đường so sánh trung bình kỳ trước */}
+                              {prevAvgPctHeight > 0 && (
+                                <div
+                                  className="absolute inset-x-0 border-t-2 border-dashed border-[#1E293B]/45 pointer-events-none z-[5]"
+                                  style={{ bottom: `${prevAvgPctHeight}%` }}
+                                  title={`Trung bình kỳ trước: ${prevAvg.toLocaleString("vi-VN")} VNĐ/ngày`}
+                                />
+                              )}
+
+                              {stats.dailyRevenue.map((val, i) => {
+                                const pctHeight = maxRevenue > 0 ? Math.round((val / maxRevenue) * 100) : 0;
+                                const showLabel =
+                                  i === 0 ||
+                                  i === labels.length - 1 ||
+                                  (i % labelStep === 0 && labels.length - 1 - i >= 2);
+                                return (
+                                  <div
+                                    key={i}
+                                    className="flex-1 h-full flex flex-col justify-end items-center group relative"
+                                  >
+                                    <div className="absolute -top-9 left-1/2 -translate-x-1/2 bg-[#1E293B] text-white text-xs font-bold px-2.5 py-1 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none shadow-md z-20">
+                                      {labels[i]}: {Number(val || 0).toLocaleString("vi-VN")} VNĐ
+                                    </div>
+                                    {val > 0 ? (
+                                      <div
+                                        className="w-full max-w-[44px] bg-[#F97316] hover:bg-[#FB923C] rounded-t-md transition-all cursor-pointer"
+                                        style={{ height: `${Math.max(pctHeight, 4)}%` }}
+                                      />
+                                    ) : (
+                                      <div className="w-full max-w-[44px] h-[2px] bg-slate-200 rounded-full cursor-pointer" />
+                                    )}
+                                    {showLabel && (
+                                      <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap text-xs font-semibold text-slate-500 pointer-events-none">
+                                        {labels[i]}
+                                      </span>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
 
-                {/* Recent Activity */}
-                <div className="bg-white border-2 border-black rounded-[2rem] p-8 shadow-sm">
-                  <h3 className="text-lg font-black uppercase tracking-tighter mb-6">
-                    Hoạt động gần đây
-                  </h3>
-                  <div className="space-y-6">
-                    {getRecentActivities().map((item, i) => (
-                      <div key={i} className="flex gap-4 items-start">
-                        <div className="mt-1">{item.icon}</div>
-                        <div>
-                          <p className="text-xs font-black uppercase leading-tight">
-                            {item.title}
-                          </p>
-                          <p className="text-[10px] font-bold text-gray-400 mt-1">
-                            {item.time}
-                          </p>
+                {/* Tổng hợp trạng thái đơn hàng */}
+                {(() => {
+                  const s = stats.orderStatusSummary || {
+                    pending: orders.filter((o: any) => o.status === "PENDING").length,
+                    confirmed: orders.filter((o: any) => o.status === "CONFIRMED").length,
+                    preparing: orders.filter((o: any) => o.status === "PREPARING").length,
+                    shipping: orders.filter((o: any) => o.status === "SHIPPING").length,
+                    delivered: orders.filter((o: any) => o.status === "DELIVERED" || o.status === "COMPLETED").length,
+                    failed: orders.filter((o: any) => o.status === "FAILED").length,
+                    cancelled: orders.filter((o: any) => o.status === "CANCELLED").length,
+                  };
+                  const statusRows = [
+                    { label: "Chờ xác nhận", count: s.pending, dot: "bg-amber-500", text: "text-amber-700", tab: "PENDING" },
+                    { label: "Đang chuẩn bị", count: s.confirmed + s.preparing, dot: "bg-[#F97316]", text: "text-[#F97316]", tab: "PREPARING" },
+                    { label: "Đang giao", count: s.shipping, dot: "bg-[#F97316]", text: "text-[#F97316]", tab: "SHIPPING" },
+                    { label: "Hoàn thành", count: s.delivered, dot: "bg-emerald-500", text: "text-emerald-700", tab: "DELIVERED" },
+                    { label: "Giao thất bại / Hủy", count: s.failed + s.cancelled, dot: "bg-red-500", text: "text-red-600", tab: "FAILED" },
+                  ];
+
+                  return (
+                    <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between mb-4">
+                          <div>
+                            <h3 className="text-base font-black uppercase tracking-tight text-[#1E293B]">
+                              Đơn hàng
+                            </h3>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              Tổng hợp trạng thái
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("orders")}
+                            className="text-xs font-bold text-[#F97316] hover:underline cursor-pointer"
+                          >
+                            Xem tất cả
+                          </button>
+                        </div>
+
+                        <div className="space-y-2.5">
+                          {statusRows.map((row) => (
+                            <button
+                              key={row.label}
+                              type="button"
+                              onClick={() => {
+                                setFilterStatus(row.tab);
+                                setActiveTab("orders");
+                              }}
+                              className="w-full flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-[#F97316]/50 hover:bg-orange-50/30 transition-colors cursor-pointer"
+                            >
+                              <span className="flex items-center gap-2.5 text-sm font-semibold text-[#1E293B]">
+                                <span className={`w-2.5 h-2.5 rounded-full ${row.dot}`} />
+                                {row.label}
+                              </span>
+                              <span className={`text-sm font-black ${row.text}`}>
+                                {row.count}
+                              </span>
+                            </button>
+                          ))}
                         </div>
                       </div>
-                    ))}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* Sản phẩm bán chạy + Sản phẩm sắp hết */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Sản phẩm bán chạy */}
+                <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h3 className="text-base font-black uppercase tracking-tight text-[#1E293B]">
+                        Sản phẩm bán chạy
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Top sản phẩm theo doanh thu
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProductView("list");
+                        setActiveTab("products");
+                      }}
+                      className="text-xs font-bold text-[#F97316] hover:underline cursor-pointer"
+                    >
+                      Xem danh sách
+                    </button>
                   </div>
+                  {(stats.topProducts || []).length === 0 ? (
+                    <p className="text-sm text-slate-400 py-6 text-center">
+                      Chưa có dữ liệu doanh thu sản phẩm.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-slate-100">
+                      {(stats.topProducts || []).map((prod, idx) => (
+                        <div key={prod.id} className="py-3 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="w-6 h-6 rounded-lg bg-slate-100 text-[#1E293B] text-xs font-black flex items-center justify-center shrink-0">
+                              {idx + 1}
+                            </span>
+                            {prod.imageUrl ? (
+                              <img
+                                src={prod.imageUrl}
+                                alt={prod.name}
+                                className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0"
+                              />
+                            ) : (
+                              <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
+                                <Package size={16} className="text-slate-400" />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-[#1E293B] truncate">{prod.name}</p>
+                              <p className="text-xs text-slate-500">Đã bán: {prod.totalSold}</p>
+                            </div>
+                          </div>
+                          <span className="text-sm font-black text-[#F97316] shrink-0">
+                            {Number(prod.totalRevenue || 0).toLocaleString("vi-VN")}đ
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Sản phẩm sắp hết */}
+                <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h3 className="text-base font-black uppercase tracking-tight text-[#1E293B]">
+                        Sản phẩm sắp hết
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Danh sách sản phẩm cần bổ sung tồn
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProductView("list");
+                        setActiveTab("products");
+                      }}
+                      className="text-xs font-bold text-[#F97316] hover:underline cursor-pointer"
+                    >
+                      Quản lý sản phẩm
+                    </button>
+                  </div>
+                  {(stats.lowStockProducts || []).length === 0 ? (
+                    <p className="text-sm text-emerald-600 font-medium py-6 text-center">
+                      Tất cả sản phẩm đều còn tồn kho an toàn.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-slate-100">
+                      {(stats.lowStockProducts || []).map((prod) => (
+                        <div key={prod.id} className="py-3 flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            {prod.imageUrl ? (
+                              <img
+                                src={prod.imageUrl}
+                                alt={prod.name}
+                                className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0"
+                              />
+                            ) : (
+                              <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
+                                <Package size={16} className="text-slate-400" />
+                              </div>
+                            )}
+                            <p className="text-sm font-bold text-[#1E293B] truncate">{prod.name}</p>
+                          </div>
+                          <span
+                            className={`text-xs font-black px-2.5 py-1 rounded-full border shrink-0 ${
+                              prod.stockQuantity === 0
+                                ? "text-red-700 bg-red-50 border-red-200"
+                                : "text-amber-700 bg-amber-50 border-amber-200"
+                            }`}
+                          >
+                            {prod.stockQuantity === 0 ? "Hết hàng" : `Còn ${prod.stockQuantity}`}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Hoạt động gần đây */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
+                <h3 className="text-base font-black uppercase tracking-tight text-[#1E293B] mb-4">
+                  Hoạt động gần đây
+                </h3>
+                <div className="divide-y divide-slate-100">
+                  {getRecentActivities().map((item, i) => (
+                    <div key={i} className="py-3 flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0">
+                          {item.icon}
+                        </div>
+                        <p className="text-sm font-bold text-[#1E293B] truncate">
+                          {item.title}
+                        </p>
+                      </div>
+                      <span className="text-xs font-semibold text-slate-400 shrink-0">
+                        {item.time}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -2449,7 +3281,7 @@ const VendorDashboard = () => {
                     <div className="overflow-x-auto">
                       <table className="w-full text-left">
                         <thead>
-                          <tr className="border-b-2 border-black/5 text-[10px] font-black uppercase tracking-widest text-gray-400 bg-gray-50/30">
+                          <tr className="border-b-2 border-black/5 text-xs font-black uppercase tracking-widest text-gray-400 bg-gray-50/30">
                             <th className="px-8 py-4">Sản phẩm</th>
                             <th className="px-8 py-4">Mã SKU</th>
                             <th className="px-8 py-4">Giá bán</th>
@@ -2513,7 +3345,7 @@ const VendorDashboard = () => {
 
 
 
-                                  <span className={`text-[9px] font-black uppercase px-2 py-1 rounded border ${prod.approval_status === 'APPROVED'
+                                  <span className={`text-xs font-black uppercase px-2 py-1 rounded border ${prod.approval_status === 'APPROVED'
                                     ? 'bg-green-50 text-green-600 border-green-100'
                                     : prod.approval_status === 'PENDING'
                                       ? 'bg-yellow-50 text-yellow-600 border-yellow-100'
@@ -2571,7 +3403,7 @@ const VendorDashboard = () => {
                       <ChevronLeft size={18} />
                     </button>
                     <div>
-                      <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
+                      <span className="text-xs font-black text-gray-400 uppercase tracking-widest">
                         Quay lại danh sách
                       </span>
                       <h2 className="text-2xl font-serif font-black uppercase tracking-tight">
@@ -2590,7 +3422,7 @@ const VendorDashboard = () => {
                       </h3>
 
                       <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                        <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                           Tên sản phẩm
                         </label>
                         <input
@@ -2643,21 +3475,21 @@ const VendorDashboard = () => {
                         </div>
                         <div className="space-y-2">
                           <div className="flex justify-between items-center mb-1">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                            <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                               Ảnh sản phẩm
                             </label>
                             <div className="flex gap-2">
                               <button
                                 type="button"
                                 onClick={() => setProductImageType("url")}
-                                className={`px-3 py-1 text-[9px] font-black uppercase tracking-widest border-2 border-black rounded-lg transition-all ${productImageType === "url" ? "bg-black text-white shadow-sm" : "bg-white text-black hover:bg-gray-50 active:translate-y-[1px]"}`}
+                                className={`px-3 py-1 text-xs font-black uppercase tracking-widest border-2 border-black rounded-lg transition-all ${productImageType === "url" ? "bg-black text-white shadow-sm" : "bg-white text-black hover:bg-gray-50 active:translate-y-[1px]"}`}
                               >
                                 Sử dụng URL
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setProductImageType("file")}
-                                className={`px-3 py-1 text-[9px] font-black uppercase tracking-widest border-2 border-black rounded-lg transition-all ${productImageType === "file" ? "bg-black text-white shadow-sm" : "bg-white text-black hover:bg-gray-50 active:translate-y-[1px]"}`}
+                                className={`px-3 py-1 text-xs font-black uppercase tracking-widest border-2 border-black rounded-lg transition-all ${productImageType === "file" ? "bg-black text-white shadow-sm" : "bg-white text-black hover:bg-gray-50 active:translate-y-[1px]"}`}
                               >
                                 Tải ảnh từ máy
                               </button>
@@ -2740,7 +3572,7 @@ const VendorDashboard = () => {
                           {/* Lưới quản lý 5 ảnh Gallery */}
                           {galleryImages.length > 0 && (
                             <div className="mt-4 p-4 bg-gray-50 border-2 border-black rounded-[1.5rem] space-y-3">
-                              <label className="text-[9px] font-black uppercase tracking-widest text-gray-400 block">
+                              <label className="text-xs font-black uppercase tracking-widest text-gray-400 block">
                                 Thư viện ảnh sản phẩm ({galleryImages.length}/5) - Click chọn làm ảnh chính
                               </label>
                               <div className="grid grid-cols-5 gap-3">
@@ -2757,11 +3589,11 @@ const VendorDashboard = () => {
                                     >
                                       <img src={url} alt={`Gallery ${idx}`} className="w-full h-full object-cover" />
                                       {isPrimary ? (
-                                        <div className="absolute bottom-1 left-1 right-1 bg-primary text-white border border-black rounded text-[7px] font-black uppercase tracking-tight text-center py-0.5">
+                                        <div className="absolute bottom-1 left-1 right-1 bg-primary text-white border border-black rounded text-xs font-black uppercase tracking-tight text-center py-0.5">
                                           ★ CHÍNH
                                         </div>
                                       ) : (
-                                        <div className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 flex items-center justify-center transition-opacity text-white text-[8px] font-bold text-center">
+                                        <div className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 flex items-center justify-center transition-opacity text-white text-xs font-bold text-center">
                                           CHỌN CHÍNH
                                         </div>
                                       )}
@@ -2814,7 +3646,7 @@ const VendorDashboard = () => {
                         <div className="flex items-center justify-between">
                           <div>
                             <span className="text-xs font-black uppercase text-black">Hàng Mới Về</span>
-                            <p className="text-[9px] font-bold text-gray-400 uppercase mt-0.5">Đánh dấu sản phẩm mới trong gian hàng</p>
+                            <p className="text-xs font-bold text-gray-400 uppercase mt-0.5">Đánh dấu sản phẩm mới trong gian hàng</p>
                           </div>
                           <label className="relative inline-flex items-center cursor-pointer">
                             <input
@@ -2830,7 +3662,7 @@ const VendorDashboard = () => {
                         <div className="flex items-center justify-between">
                           <div>
                             <span className="text-xs font-black uppercase text-black">Hàng Nổi Bật</span>
-                            <p className="text-[9px] font-bold text-gray-400 uppercase mt-0.5">Hiển thị sản phẩm ở mục nổi bật trang chủ</p>
+                            <p className="text-xs font-bold text-gray-400 uppercase mt-0.5">Hiển thị sản phẩm ở mục nổi bật trang chủ</p>
                           </div>
                           <label className="relative inline-flex items-center cursor-pointer">
                             <input
@@ -2880,7 +3712,7 @@ const VendorDashboard = () => {
                         /* CHẾ ĐỘ SẢN PHẨM ĐƠN BIẾN THỂ */
                         <div className="bg-gray-50 border-2 border-black rounded-2xl p-6 grid grid-cols-1 md:grid-cols-3 gap-6 animate-in fade-in duration-200">
                           <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                            <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                               Giá bán cơ bản (₫)
                             </label>
                             <input
@@ -2897,7 +3729,7 @@ const VendorDashboard = () => {
                             />
                           </div>
                           <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                            <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                               Giá khuyến mãi (₫ - Nếu có)
                             </label>
                             <input
@@ -2913,7 +3745,7 @@ const VendorDashboard = () => {
                             />
                           </div>
                           <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                            <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                               Số lượng tồn kho chung
                             </label>
                             <input
@@ -3013,7 +3845,7 @@ const VendorDashboard = () => {
                               <button
                                 type="button"
                                 onClick={generateBulkVariants}
-                                className="md:col-span-2 py-3 bg-black text-white hover:bg-primary font-black text-[10px] uppercase tracking-widest rounded-xl border-2 border-black transition-all active:translate-y-[2px] active:translate-x-[2px] active:shadow-none"
+                                className="md:col-span-2 py-3 bg-black text-white hover:bg-primary font-black text-xs uppercase tracking-widest rounded-xl border-2 border-black transition-all active:translate-y-[2px] active:translate-x-[2px] active:shadow-none"
                               >
                                 Tự động sinh danh sách biến thể
                               </button>
@@ -3022,7 +3854,7 @@ const VendorDashboard = () => {
                             {/* Dòng 2: Thiết lập nhanh giá & tồn kho */}
                             <div className="grid grid-cols-1 md:grid-cols-4 gap-6 bg-white border-2 border-black rounded-2xl p-6 shadow-sm items-end">
                               <div className="space-y-2">
-                                <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                                <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                                   Giá gốc chung (₫)
                                 </label>
                                 <input
@@ -3034,7 +3866,7 @@ const VendorDashboard = () => {
                                 />
                               </div>
                               <div className="space-y-2">
-                                <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                                <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                                   Giá khuyến mãi chung (₫)
                                 </label>
                                 <input
@@ -3048,7 +3880,7 @@ const VendorDashboard = () => {
                                 />
                               </div>
                               <div className="space-y-2">
-                                <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                                <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                                   Số lượng tồn kho áp dụng chung
                                 </label>
                                 <input
@@ -3062,7 +3894,7 @@ const VendorDashboard = () => {
                               <button
                                 type="button"
                                 onClick={applyBulkSettings}
-                                className="py-2.5 bg-green-500 text-white hover:bg-green-600 font-black text-[10px] uppercase tracking-widest rounded-xl border-2 border-black transition-all active:translate-y-[2px] active:translate-x-[2px] active:shadow-none shadow-subtle"
+                                className="py-2.5 bg-green-500 text-white hover:bg-green-600 font-black text-xs uppercase tracking-widest rounded-xl border-2 border-black transition-all active:translate-y-[2px] active:translate-x-[2px] active:shadow-none shadow-subtle"
                               >
                                 Áp dụng cho toàn bộ biến thể
                               </button>
@@ -3079,7 +3911,7 @@ const VendorDashboard = () => {
                               <button
                                 type="button"
                                 onClick={addSingleVariant}
-                                className="px-4 py-2 border-2 border-black rounded-lg font-black text-[9px] uppercase tracking-widest bg-white text-black hover:bg-gray-100 transition-all flex items-center gap-1.5 active:translate-y-[2px] active:translate-x-[2px] active:shadow-none"
+                                className="px-4 py-2 border-2 border-black rounded-lg font-black text-xs uppercase tracking-widest bg-white text-black hover:bg-gray-100 transition-all flex items-center gap-1.5 active:translate-y-[2px] active:translate-x-[2px] active:shadow-none"
                               >
                                 <Plus size={12} /> Thêm biến thể đơn lẻ
                               </button>
@@ -3197,12 +4029,12 @@ const VendorDashboard = () => {
                                                 <input
                                                   type="text"
                                                   placeholder="URL ảnh"
-                                                  className="flex-grow bg-gray-50 border border-black rounded px-1.5 py-1 text-[10px] font-bold focus:outline-none min-w-[80px]"
+                                                  className="flex-grow bg-gray-50 border border-black rounded px-1.5 py-1 text-xs font-bold focus:outline-none min-w-[80px]"
                                                   value={v.image_url || ""}
                                                   onChange={(e) => updateVariantField(idx, "image_url", e.target.value)}
                                                 />
 
-                                                <label className="shrink-0 cursor-pointer bg-black text-white px-2 py-1 text-[8px] font-black uppercase tracking-widest rounded border border-black hover:bg-primary transition-all active:scale-95">
+                                                <label className="shrink-0 cursor-pointer bg-black text-white px-2 py-1 text-xs font-black uppercase tracking-widest rounded border border-black hover:bg-primary transition-all active:scale-95">
                                                   Chọn
                                                   <input
                                                     type="file"
@@ -3372,7 +4204,7 @@ const VendorDashboard = () => {
                               <>
                                 <button
                                   onClick={() => handleOpenRejectModal(req.id)}
-                                  className="px-4 py-2 border-2 border-red-500 text-red-500 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-red-50 transition-all active:translate-y-1"
+                                  className="px-4 py-2 border-2 border-red-500 text-red-500 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-red-50 transition-all active:translate-y-1"
                                 >
                                   Từ chối
                                 </button>
@@ -3398,7 +4230,7 @@ const VendorDashboard = () => {
                                       }
                                     }
                                   }}
-                                  className="px-4 py-2 border-2 border-black bg-primary text-black rounded-xl font-black text-[10px] uppercase tracking-widest shadow-brutal hover:shadow-none hover:translate-x-1 hover:translate-y-1 transition-all"
+                                  className="px-4 py-2 border-2 border-black bg-primary text-black rounded-xl font-black text-xs uppercase tracking-widest shadow-brutal hover:shadow-none hover:translate-x-1 hover:translate-y-1 transition-all"
                                 >
                                   Chấp nhận
                                 </button>
@@ -3418,7 +4250,7 @@ const VendorDashboard = () => {
                         </div>
 
                         <div className="pt-2">
-                          <p className="text-[10px] font-black uppercase text-gray-400 mb-3">
+                          <p className="text-xs font-black uppercase text-gray-400 mb-3">
                             Sản phẩm trả lại
                           </p>
                           <div className="space-y-3">
@@ -3455,7 +4287,7 @@ const VendorDashboard = () => {
                         </div>
 
                         <div className="pt-2 border-t border-gray-100">
-                          <p className="text-[10px] font-black uppercase text-gray-400 mb-3 mt-3">
+                          <p className="text-xs font-black uppercase text-gray-400 mb-3 mt-3">
                             Ảnh minh chứng từ khách
                           </p>
                           <div className="flex flex-wrap gap-2">
@@ -3499,7 +4331,7 @@ const VendorDashboard = () => {
                   filterStatus === "PREPARING") && (
                     <button
                       onClick={() => handleBulkUpdate(filterStatus)}
-                      className="flex items-center gap-2 px-6 py-3 border-2 border-black rounded-xl font-black text-[10px] uppercase tracking-widest bg-black text-white hover:bg-primary transition-all shadow-subtle active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                      className="flex items-center gap-2 px-6 py-3 border-2 border-[#F97316] rounded-xl font-black text-xs uppercase tracking-widest bg-[#F97316] text-white hover:bg-[#ea580c] hover:border-[#ea580c] transition-all shadow-sm active:translate-y-[1px] cursor-pointer"
                     >
                       <CheckCircle2 size={16} />
                       {filterStatus === "PENDING"
@@ -3511,76 +4343,83 @@ const VendorDashboard = () => {
                   )}
               </div>
 
-              {/* Bộ lọc trạng thái */}
-              <div className="flex gap-2 overflow-x-auto pb-2 custom-scrollbar">
+              {/* Bộ lọc trạng thái (Grid cân đối, không xuống hàng lẻ 1 mục) */}
+              <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
                 {[
-                  "ALL",
-                  "PENDING",
-                  "CONFIRMED",
-                  "PREPARING",
-                  "SHIPPING",
-                  "DELIVERED",
-                  "CANCELLED",
-                ].map((status) => (
+                  { id: "ALL", label: "Tất cả", tip: "Hiển thị toàn bộ đơn hàng của gian hàng" },
+                  { id: "PENDING", label: "Chờ xác nhận", tip: "Đơn mới đặt đang chờ nhà bán hàng xác nhận" },
+                  { id: "CONFIRMED", label: "Đã xác nhận", tip: "Đơn đã xác nhận, chờ chuyển sang bước chuẩn bị hàng" },
+                  { id: "PREPARING", label: "Đang chuẩn bị", tip: "Đang lấy hàng, kiểm tra và đóng gói trước khi bàn giao ĐVVC" },
+                  { id: "SHIPPING", label: "Đang vận chuyển", tip: "Bao gồm chờ lấy hàng, đã lấy hàng và đang trên đường giao" },
+                  { id: "DELIVERED", label: "Hoàn tất", tip: "Đơn đã giao thành công hoặc khách hàng đã xác nhận nhận hàng" },
+                  { id: "FAILED", label: "Giao thất bại", tip: "Trạng thái tạm thời: có thể yêu cầu giao lại hoặc chuyển hoàn về Shop" },
+                  { id: "RETURNED", label: "Trả / Hoàn tiền", tip: "Bao gồm yêu cầu trả hàng/hoàn tiền và đơn hoàn về từ vận chuyển" },
+                  { id: "CANCELLED", label: "Đã hủy", tip: "Các đơn hàng đã hủy trước hoặc trong quá trình xử lý" },
+                ].map((tab) => (
                   <button
-                    key={status}
-                    onClick={() => setFilterStatus(status)}
-                    className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest whitespace-nowrap transition-all border-2 ${filterStatus === status ? "bg-black text-white border-black" : "bg-white text-gray-500 border-gray-200 hover:border-black"}`}
+                    key={tab.id}
+                    type="button"
+                    title={tab.tip}
+                    onClick={() => selectOrderStatusTab(tab.id)}
+                    className={`px-2 py-2.5 rounded-xl text-xs font-black uppercase tracking-wide text-center leading-tight transition-all border-2 cursor-pointer ${
+                      filterStatus === tab.id
+                        ? "bg-[#F97316] text-white border-[#F97316] shadow-2xs"
+                        : "bg-white text-[#1E293B] border-slate-200 hover:border-[#F97316] hover:text-[#F97316]"
+                    }`}
                   >
-                    {status === "ALL"
-                      ? "Tất cả"
-                      : status === "PENDING"
-                        ? "Đang chờ"
-                        : status === "CONFIRMED"
-                          ? "Đã xác nhận"
-                          : status === "PREPARING"
-                            ? "Đang chuẩn bị"
-                            : status === "SHIPPING"
-                              ? "Đang giao hàng"
-                              : status === "DELIVERED"
-                                ? "Hoàn tất"
-                                : "Đã hủy"}
+                    {tab.label}
                   </button>
                 ))}
               </div>
 
               <div className="bg-white border-2 border-black rounded-[2rem] overflow-hidden shadow-sm">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
+                <div className="w-full">
+                  <table className="w-full text-left border-collapse table-auto">
                     <thead>
-                      <tr className="border-b-2 border-black/5 text-[11px] font-black uppercase tracking-wider text-gray-500 bg-gray-50/70">
-                        <th className="px-4 py-4 whitespace-nowrap">Mã đơn hàng</th>
-                        <th className="px-4 py-4 whitespace-nowrap">Khách hàng</th>
-                        <th className="px-4 py-4">Chi tiết sản phẩm</th>
-                        <th className="px-4 py-4 whitespace-nowrap text-right">Tổng tiền nhận</th>
-                        <th className="px-4 py-4 whitespace-nowrap text-center">Trạng thái</th>
-                        <th className="px-4 py-4 whitespace-nowrap text-right">Thao tác</th>
+                      <tr className="border-b-2 border-black/5 text-xs font-black uppercase tracking-wider text-gray-500 bg-gray-50/70">
+                        <th className="px-3 py-3.5 whitespace-nowrap">Mã đơn hàng</th>
+                        <th className="px-3 py-3.5">Khách hàng</th>
+                        <th className="px-3 py-3.5">Chi tiết sản phẩm</th>
+                        <th className="px-3 py-3.5 whitespace-nowrap text-right">Tổng tiền</th>
+                        <th className="px-3 py-3.5 whitespace-nowrap text-center">Trạng thái</th>
+                        <th className="px-3 py-3.5 whitespace-nowrap text-right">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y-2 divide-black/5">
-                      {orders.filter((o: any) => {
-                        if (filterStatus === "ALL") return true;
-                        if (filterStatus === "DELIVERED") return ["DELIVERED", "COMPLETED"].includes(o.status);
-                        if (filterStatus === "SHIPPING") return ["READY_FOR_PICKUP", "PICKED_UP", "IN_TRANSIT", "DELIVERING", "SHIPPING"].includes(o.status);
-                        return o.status === filterStatus;
-                      }).length === 0 ? (
-                        <tr>
-                          <td
-                            colSpan={6}
-                            className="px-8 py-8 text-center text-xs font-bold text-gray-400 uppercase tracking-widest"
-                          >
-                            Không có đơn hàng nào
-                          </td>
-                        </tr>
-                      ) : (
-                        orders
-                          .filter((o: any) => {
-                            if (filterStatus === "ALL") return true;
-                            if (filterStatus === "DELIVERED") return ["DELIVERED", "COMPLETED"].includes(o.status);
-                            if (filterStatus === "SHIPPING") return ["READY_FOR_PICKUP", "PICKED_UP", "IN_TRANSIT", "DELIVERING", "SHIPPING"].includes(o.status);
-                            return o.status === filterStatus;
-                          })
-                          .map((order, i) => {
+                      {(() => {
+                        const q = orderSearchTerm.trim().toLowerCase();
+                        const filteredOrders = orders.filter((o: any) => {
+                          const matchStatus =
+                            filterStatus === "ALL"
+                              ? true
+                              : filterStatus === "DELIVERED"
+                                ? ["DELIVERED", "COMPLETED"].includes(o.status)
+                                : filterStatus === "SHIPPING"
+                                  ? ["READY_FOR_PICKUP", "PICKED_UP", "IN_TRANSIT", "DELIVERING", "SHIPPING"].includes(o.status)
+                                  : filterStatus === "RETURNED"
+                                    ? ["RETURN_PENDING", "RETURNED"].includes(o.status)
+                                    : o.status === filterStatus;
+                          if (!matchStatus) return false;
+                          if (!q) return true;
+                          const code = String(o.shop_order_code || o.order_code || "").toLowerCase();
+                          const addr = String(o.parentOrder?.shipping_address || "").toLowerCase();
+                          const cust = String(o.parentOrder?.user?.profile?.full_name || "").toLowerCase();
+                          const itemsText = (o.items || []).map((it: any) => String(it.product_name || "").toLowerCase()).join(" ");
+                          return code.includes(q) || addr.includes(q) || cust.includes(q) || itemsText.includes(q);
+                        });
+                        if (filteredOrders.length === 0) {
+                          return (
+                            <tr>
+                              <td
+                                colSpan={6}
+                                className="px-8 py-8 text-center text-xs font-bold text-gray-400 uppercase tracking-widest"
+                              >
+                                Không có đơn hàng nào
+                              </td>
+                            </tr>
+                          );
+                        }
+                        return filteredOrders.map((order, i) => {
                             let customerName = "Khách hàng";
                             let customerContact = "";
 
@@ -3611,25 +4450,25 @@ const VendorDashboard = () => {
                                 key={order.id || i}
                                 className="hover:bg-gray-50/80 transition-colors group"
                               >
-                                <td className="px-4 py-4 text-xs font-black uppercase text-gray-800 whitespace-nowrap align-middle">
+                                <td className="px-3 py-3.5 text-xs font-black uppercase text-gray-800 whitespace-nowrap align-middle">
                                   <div>#{order.shop_order_code}</div>
                                   {order.shipment?.tracking_number && (
-                                    <div className="text-[11px] font-mono text-blue-600 mt-1">
+                                    <div className="text-xs font-mono text-[#F97316] mt-1">
                                       UTE: {order.shipment.tracking_number}
                                     </div>
                                   )}
                                 </td>
-                                <td className="px-4 py-4 text-xs font-bold align-middle min-w-[160px]">
-                                  <p className="text-gray-900">{customerName}</p>
-                                  <p className="text-[11px] font-medium text-gray-500 break-all">
+                                <td className="px-3 py-3.5 text-xs font-bold align-middle max-w-[170px]">
+                                  <p className="text-gray-900 break-words">{customerName}</p>
+                                  <p className="text-xs font-medium text-gray-500 break-all">
                                     {customerContact}
                                   </p>
                                 </td>
-                                <td className="px-4 py-4 text-xs align-middle min-w-[220px]">
+                                <td className="px-3 py-3.5 text-xs align-middle max-w-[260px]">
                                   {order.items.map((item: any, idx: number) => (
                                     <div
                                       key={idx}
-                                      className="mb-1 last:mb-0 text-gray-600 font-medium leading-snug"
+                                      className="mb-1 last:mb-0 text-gray-600 font-medium leading-snug break-words"
                                     >
                                       {item.product_name}{" "}
                                       <span className="font-bold text-black">
@@ -3640,15 +4479,15 @@ const VendorDashboard = () => {
                                     </div>
                                   ))}
                                 </td>
-                                <td className="px-4 py-4 text-xs font-black text-primary whitespace-nowrap text-right align-middle">
+                                <td className="px-3 py-3.5 text-xs font-black text-primary whitespace-nowrap text-right align-middle">
                                   {parseFloat(
                                     order.final_amount || 0,
                                   ).toLocaleString()}
                                   ₫
                                 </td>
-                                <td className="px-4 py-4 whitespace-nowrap text-center align-middle">
+                                <td className="px-3 py-3.5 whitespace-nowrap text-center align-middle">
                                   <span
-                                    className={`inline-flex items-center justify-center whitespace-nowrap text-[11px] font-black uppercase px-2.5 py-1 rounded-lg border ${
+                                    className={`inline-flex items-center justify-center whitespace-nowrap text-xs font-black uppercase px-2.5 py-1 rounded-lg border ${
                                       order.status === "PENDING"
                                         ? "bg-orange-50 text-orange-600 border-orange-200"
                                         : order.status === "CONFIRMED"
@@ -3669,69 +4508,113 @@ const VendorDashboard = () => {
                                     {getOrderStatusLabel(order.status)}
                                   </span>
                                 </td>
-                                <td className="px-4 py-4 text-right whitespace-nowrap align-middle">
-                                  <div className="inline-flex justify-end items-center gap-2 flex-nowrap">
-                                    <button
-                                      type="button"
-                                      onClick={() => handlePrintWaybill(order)}
-                                      className="h-9 px-3 bg-gray-100 text-gray-800 border border-gray-300 rounded-lg text-xs font-bold hover:bg-black hover:text-white hover:border-black transition-all inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-                                      title="In phiếu giao hàng"
-                                    >
-                                      <Printer size={14} />
-                                      <span>In phiếu</span>
-                                    </button>
-                                    {order.status === "PENDING" && (
-                                      <>
+                                <td className="px-3 py-3.5 text-right align-middle whitespace-nowrap">
+                                  <div className="flex flex-col items-end gap-1.5">
+                                    {/* Hàng 1: Thao tác xử lý chính theo trạng thái đơn */}
+                                    <div className="inline-flex justify-end items-center gap-1.5 flex-wrap">
+                                      {order.status === "PENDING" && (
+                                        <>
+                                          <button
+                                            onClick={() =>
+                                              handleConfirmOrder(order.id)
+                                            }
+                                            className="h-8 px-3 bg-black text-white border border-black rounded-lg text-xs font-bold uppercase tracking-wide hover:bg-green-600 hover:border-green-600 transition-all inline-flex items-center justify-center whitespace-nowrap cursor-pointer"
+                                          >
+                                            Xác nhận đơn
+                                          </button>
+                                          <button
+                                            onClick={() =>
+                                              handleCancelOrder(order.id)
+                                            }
+                                            className="h-8 px-2.5 bg-white text-red-600 border border-red-400 rounded-lg text-xs font-bold uppercase tracking-wide hover:bg-red-500 hover:text-white transition-all inline-flex items-center justify-center whitespace-nowrap cursor-pointer"
+                                          >
+                                            Từ chối
+                                          </button>
+                                        </>
+                                      )}
+                                      {order.status === "CONFIRMED" && (
                                         <button
-                                          onClick={() =>
-                                            handleCancelOrder(order.id)
-                                          }
-                                          className="h-9 px-3.5 bg-white text-red-600 border border-red-500 rounded-lg text-xs font-bold uppercase tracking-wide hover:bg-red-500 hover:text-white transition-all inline-flex items-center justify-center whitespace-nowrap cursor-pointer"
+                                          onClick={() => handlePrepareOrder(order.id)}
+                                          className="h-8 px-3 bg-primary text-white border border-primary rounded-lg text-xs font-bold uppercase tracking-wide hover:bg-black hover:border-black transition-all inline-flex items-center justify-center whitespace-nowrap cursor-pointer"
                                         >
-                                          Từ chối
+                                          Chuẩn bị hàng
                                         </button>
+                                      )}
+                                      {order.status === "PREPARING" && (
                                         <button
-                                          onClick={() =>
-                                            handleConfirmOrder(order.id)
-                                          }
-                                          className="h-9 px-3.5 bg-black text-white border border-black rounded-lg text-xs font-bold uppercase tracking-wide hover:bg-green-600 hover:border-green-600 transition-all inline-flex items-center justify-center whitespace-nowrap cursor-pointer"
+                                          onClick={() => openHandoverModal(order)}
+                                          className="h-8 px-3 bg-[#F97316] text-white border border-[#F97316] rounded-lg text-xs font-bold uppercase tracking-wide hover:bg-orange-600 transition-all inline-flex items-center justify-center whitespace-nowrap cursor-pointer"
                                         >
-                                          Xác nhận đơn
+                                          Bàn giao ĐVVC
                                         </button>
-                                      </>
-                                    )}
-                                    {order.status === "CONFIRMED" && (
-                                      <button
-                                        onClick={() =>
-                                          handlePrepareOrder(order.id)
-                                        }
-                                        className="h-9 px-3.5 bg-blue-600 text-white border border-blue-600 rounded-lg text-xs font-bold uppercase tracking-wide hover:bg-black hover:border-black transition-all inline-flex items-center justify-center whitespace-nowrap cursor-pointer"
-                                      >
-                                        Chuẩn bị hàng
-                                      </button>
-                                    )}
-                                    {order.status === "PREPARING" && (
-                                      <button
-                                        onClick={() => handleReadyOrder(order.id)}
-                                        className="h-9 px-3.5 bg-primary text-white border border-primary rounded-lg text-xs font-bold uppercase tracking-wide hover:bg-black hover:border-black transition-all inline-flex items-center justify-center whitespace-nowrap cursor-pointer"
-                                      >
-                                        Sẵn sàng giao hàng
-                                      </button>
-                                    )}
-                                    {order.status === "RETURN_PENDING" && (
-                                      <button
-                                        onClick={() => handleConfirmReturn(order.id)}
-                                        className="h-9 px-3.5 bg-pink-600 text-white border border-pink-600 rounded-lg text-xs font-bold uppercase tracking-wide hover:bg-black hover:border-black transition-all inline-flex items-center justify-center whitespace-nowrap cursor-pointer"
-                                      >
-                                        Nhận hàng hoàn
-                                      </button>
+                                      )}
+                                      {order.status === "RETURN_PENDING" && (
+                                        <button
+                                          onClick={() => handleConfirmReturn(order.id)}
+                                          className="h-8 px-3 bg-pink-600 text-white border border-pink-600 rounded-lg text-xs font-bold uppercase tracking-wide hover:bg-black hover:border-black transition-all inline-flex items-center justify-center whitespace-nowrap cursor-pointer"
+                                        >
+                                          Nhận hàng hoàn
+                                        </button>
+                                      )}
+                                      {order.status === "FAILED" && (
+                                        <>
+                                          <button
+                                            type="button"
+                                            onClick={async () => {
+                                              if (!window.confirm(`Xác nhận yêu cầu UTE Express giao lại đơn #${order.shop_order_code}?`)) return;
+                                              try {
+                                                await shipmentService.deliveryAgainGhnOrder(order.id);
+                                                await fetchShopOrders();
+                                                selectOrderStatusTab("SHIPPING");
+                                                alert("Đã gửi yêu cầu giao lại cho UTE Express!");
+                                              } catch (err: any) {
+                                                alert(err.response?.data?.message || "Không thể yêu cầu giao lại.");
+                                              }
+                                            }}
+                                            className="h-8 px-2.5 bg-blue-600 text-white border border-blue-600 rounded-lg text-xs font-bold uppercase tracking-wide hover:bg-black hover:border-black transition-all inline-flex items-center justify-center whitespace-nowrap cursor-pointer"
+                                          >
+                                            Giao lại
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={async () => {
+                                              if (!window.confirm(`Xác nhận yêu cầu UTE Express chuyển hoàn đơn #${order.shop_order_code} về cửa hàng?`)) return;
+                                              try {
+                                                await shipmentService.returnGhnOrder(order.id);
+                                                await fetchShopOrders();
+                                                alert("Đã gửi yêu cầu chuyển hoàn tới UTE Express!");
+                                              } catch (err: any) {
+                                                alert(err.response?.data?.message || "Đơn vị vận chuyển từ chối yêu cầu chuyển hoàn.");
+                                              }
+                                            }}
+                                            className="h-8 px-2.5 bg-red-600 text-white border border-red-600 rounded-lg text-xs font-bold uppercase tracking-wide hover:bg-black hover:border-black transition-all inline-flex items-center justify-center whitespace-nowrap cursor-pointer"
+                                          >
+                                            Yêu cầu chuyển hoàn
+                                          </button>
+                                        </>
+                                      )}
+                                    </div>
+
+                                    {/* Hàng 2: Tiện ích theo dõi giao vận (chỉ hiện khi phù hợp trạng thái) */}
+                                    {!["PENDING", "CANCELLED"].includes(order.status) && (
+                                      <div className="inline-flex justify-end items-center gap-1.5">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleOpenTrackingModal(order)}
+                                          className="h-7 px-2.5 rounded-lg text-xs font-bold transition-all inline-flex items-center gap-1 whitespace-nowrap cursor-pointer border bg-orange-50 text-[#F97316] border-orange-200 hover:bg-[#F97316] hover:text-white hover:border-[#F97316]"
+                                          title="Chi tiết vận chuyển"
+                                        >
+                                          <Truck size={13} />
+                                          <span>Vận chuyển · UTE</span>
+                                        </button>
+                                      </div>
                                     )}
                                   </div>
                                 </td>
                               </tr>
                             );
-                          })
-                      )}
+                          });
+                      })()}
                     </tbody>
                   </table>
                 </div>
@@ -3793,7 +4676,7 @@ const VendorDashboard = () => {
                               ? `Giảm ${v.discount_value}%`
                               : `Giảm ${v.discount_value.toLocaleString()}₫`}
                           </h4>
-                          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                          <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">
                             Mã: <span className="text-primary">{v.code}</span>
                           </p>
                         </div>
@@ -3808,13 +4691,13 @@ const VendorDashboard = () => {
                           </span>
                         </div>
                         <div className="pt-4 flex justify-between items-center border-t border-gray-100">
-                          <span className="text-[10px] font-bold text-gray-400">
+                          <span className="text-xs font-bold text-gray-400">
                             Đơn tối thiểu:{" "}
                             {parseFloat(v.min_order_amount).toLocaleString()}₫
                           </span>
                           <button
                             onClick={() => handleDeleteVoucher(v.id)}
-                            className="text-[9px] font-black text-red-600 hover:underline uppercase"
+                            className="text-xs font-black text-red-600 hover:underline uppercase"
                           >
                             Xóa mã
                           </button>
@@ -3908,7 +4791,7 @@ const VendorDashboard = () => {
                       >
                         <div className="flex justify-between items-start mb-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-[10px] font-black uppercase">
+                            <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-xs font-black uppercase">
                               {rev.user?.profile?.full_name
                                 ? rev.user.profile.full_name.substring(0, 2)
                                 : "KH"}
@@ -3933,7 +4816,7 @@ const VendorDashboard = () => {
                                 ))}
                               </div>
                               {rev.product && (
-                                <p className="text-[9px] text-gray-400 mt-1 uppercase font-bold">
+                                <p className="text-xs text-gray-400 mt-1 uppercase font-bold">
                                   Sản phẩm: {rev.product.name}{" "}
                                   {rev.variant
                                     ? `(${rev.variant.size}/${rev.variant.color})`
@@ -3942,7 +4825,7 @@ const VendorDashboard = () => {
                               )}
                             </div>
                           </div>
-                          <span className="text-[9px] font-bold text-gray-400">
+                          <span className="text-xs font-bold text-gray-400">
                             {rev.created_at
                               ? new Date(rev.created_at).toLocaleDateString(
                                 "vi-VN",
@@ -3955,7 +4838,7 @@ const VendorDashboard = () => {
                         </p>
                         {rev.vendor_reply ? (
                           <div className="bg-primary/5 rounded-xl p-4 border border-primary/20 mt-4">
-                            <p className="text-[9px] font-black text-primary uppercase tracking-widest mb-2 flex items-center gap-2">
+                            <p className="text-xs font-black text-primary uppercase tracking-widest mb-2 flex items-center gap-2">
                               <span className="w-1.5 h-1.5 rounded-full bg-primary inline-block"></span>
                               Phản hồi của bạn
                             </p>
@@ -3965,7 +4848,7 @@ const VendorDashboard = () => {
                           </div>
                         ) : (
                           <div className="bg-gray-50 rounded-xl p-4 border border-black/5 mt-4">
-                            <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-2">
+                            <p className="text-xs font-black text-gray-400 uppercase tracking-widest mb-2">
                               Phản hồi của bạn
                             </p>
                             <textarea
@@ -3980,7 +4863,7 @@ const VendorDashboard = () => {
                               <button 
                                 onClick={() => handleReplyReview(rev.id)}
                                 disabled={isReplying[rev.id]}
-                                className="px-4 py-1.5 bg-black text-white rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-primary transition-all disabled:opacity-50"
+                                className="px-4 py-1.5 bg-black text-white rounded-lg text-xs font-black uppercase tracking-widest hover:bg-primary transition-all disabled:opacity-50"
                               >
                                 {isReplying[rev.id] ? "Đang gửi..." : "Gửi phản hồi"}
                               </button>
@@ -4030,7 +4913,7 @@ const VendorDashboard = () => {
                               <p className="text-xs font-black uppercase truncate max-w-[200px]">
                                 {prod.name}
                               </p>
-                              <p className="text-[10px] font-bold text-gray-400 mt-1 flex items-center gap-1">
+                              <p className="text-xs font-bold text-gray-400 mt-1 flex items-center gap-1">
                                 <Heart
                                   size={10}
                                   className="text-red-500 fill-red-500"
@@ -4065,13 +4948,13 @@ const VendorDashboard = () => {
                 {/* Card 1: Doanh thu tích lũy */}
 
                 <div className="bg-white border-2 border-black rounded-3xl p-6 shadow-sm">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">Doanh thu tích lũy</span>
+                  <span className="text-xs font-black uppercase tracking-widest text-gray-400">Doanh thu tích lũy</span>
                   <h4 className="text-2xl font-black tracking-tighter text-black mt-2">{(stats.revenue || 0).toLocaleString()}₫</h4>
                 </div>
 
                 {/* Card 2: Số dư chờ giải ngân */}
                 <div className="bg-white border-2 border-black rounded-3xl p-6 shadow-sm">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">Số dư chờ giải ngân</span>
+                  <span className="text-xs font-black uppercase tracking-widest text-gray-400">Số dư chờ giải ngân</span>
                   <h4 className="text-2xl font-black tracking-tighter text-amber-600 mt-2">{(stats.pendingBalance || 0).toLocaleString()}₫</h4>
 
                 </div>
@@ -4084,16 +4967,16 @@ const VendorDashboard = () => {
                   title="Click để điền nhanh số tiền cần rút"
                 >
                   <div>
-                    <span className="text-[10px] font-black uppercase tracking-widest text-gray-500 group-hover:text-primary transition-colors">Số dư khả dụng</span>
+                    <span className="text-xs font-black uppercase tracking-widest text-gray-500 group-hover:text-primary transition-colors">Số dư khả dụng</span>
                     <h4 className="text-2xl font-black tracking-tighter text-primary mt-1">{(stats.availableBalance || 0).toLocaleString()}₫</h4>
 
                   </div>
-                  <span className="text-[9px] font-bold text-gray-400 italic">Click điền nhanh</span>
+                  <span className="text-xs font-bold text-gray-400 italic">Click điền nhanh</span>
                 </div>
 
                 {/* Card 4: Đã rút */}
                 <div className="bg-white border-2 border-black rounded-3xl p-6 shadow-sm">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">Đã rút</span>
+                  <span className="text-xs font-black uppercase tracking-widest text-gray-400">Đã rút</span>
                   <h4 className="text-2xl font-black tracking-tighter text-red-600 mt-2">{(stats.withdrawnAmount || 0).toLocaleString()}₫</h4>
                 </div>
               </div>
@@ -4106,11 +4989,11 @@ const VendorDashboard = () => {
                   </h3>
                   <form onSubmit={handleWithdrawSubmit} className="space-y-4">
                     <div className="flex items-center justify-between pb-3 border-b border-black/5 mb-4">
-                      <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">Thông tin tài khoản</span>
+                      <span className="text-xs font-black uppercase tracking-widest text-gray-400">Thông tin tài khoản</span>
                       <button
                         type="button"
                         onClick={() => setShowSavedBanksModal(true)}
-                        className="flex items-center gap-1.5 px-3 py-2 bg-white border-2 border-black rounded-xl hover:bg-gray-50 text-[10px] font-black uppercase tracking-wider active:translate-y-[1px] shadow-sm select-none"
+                        className="flex items-center gap-1.5 px-3 py-2 bg-white border-2 border-black rounded-xl hover:bg-gray-50 text-xs font-black uppercase tracking-wider active:translate-y-[1px] shadow-sm select-none"
                         title="Xem sổ tài khoản thụ hưởng"
                       >
                         <BookOpen size={14} className="text-black" style={{ strokeWidth: 3 }} />
@@ -4119,7 +5002,7 @@ const VendorDashboard = () => {
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                      <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                         Số tiền rút (VND)
                       </label>
                       <input
@@ -4137,7 +5020,7 @@ const VendorDashboard = () => {
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                      <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                         Ngân hàng thụ hưởng
                       </label>
                       <input
@@ -4156,7 +5039,7 @@ const VendorDashboard = () => {
                     </div>
                     <div className="space-y-2">
 
-                      <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">Số tài khoản ngân hàng</label>
+                      <label className="text-xs font-black uppercase tracking-widest text-gray-400">Số tài khoản ngân hàng</label>
                       <div className="flex items-stretch gap-2">
                         <input
                           type="text"
@@ -4170,7 +5053,7 @@ const VendorDashboard = () => {
                           type="button"
                           onClick={handleSaveDefaultBank}
                           disabled={isSavingBank}
-                          className="px-4 bg-white border-2 border-black rounded-xl hover:bg-gray-100 transition-all font-black text-[10px] uppercase tracking-widest active:translate-y-[1px] shadow-sm select-none shrink-0 flex items-center justify-center gap-1.5"
+                          className="px-4 bg-white border-2 border-black rounded-xl hover:bg-gray-100 transition-all font-black text-xs uppercase tracking-widest active:translate-y-[1px] shadow-sm select-none shrink-0 flex items-center justify-center gap-1.5"
                           title="Lưu tài khoản này làm mặc định nhận tiền của Shop"
                         >
                           {isSavingBank ? (
@@ -4186,14 +5069,14 @@ const VendorDashboard = () => {
                           )}
                         </button>
                       </div>
-                      <p className="text-[9px] font-bold text-gray-400 leading-normal flex items-center gap-1">
+                      <p className="text-xs font-bold text-gray-400 leading-normal flex items-center gap-1">
                         <span>💡</span>
                         <span>Nhấn nút này để lưu thông tin tài khoản cho các lần rút tiền sau.</span>
                       </p>
 
                     </div>
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                      <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                         Tên chủ tài khoản (Không dấu)
                       </label>
                       <input
@@ -4217,8 +5100,8 @@ const VendorDashboard = () => {
                   </form>
 
                   {/* Rules note */}
-                  <div className="bg-gray-50 border-2 border-dashed border-black rounded-xl p-4 text-[11px] font-bold text-gray-600 space-y-2 mt-4">
-                    <p className="text-black font-black uppercase text-[10px] tracking-wider">💡 Quy định rút tiền:</p>
+                  <div className="bg-gray-50 border-2 border-dashed border-black rounded-xl p-4 text-xs font-bold text-gray-600 space-y-2 mt-4">
+                    <p className="text-black font-black uppercase text-xs tracking-wider">💡 Quy định rút tiền:</p>
                     <ul className="list-disc pl-4 space-y-1">
                       <li>Chỉ được rút từ <span className="text-black font-black">Số dư khả dụng</span>.</li>
                       <li>Số tiền rút tối thiểu là <span className="text-black font-black">100.000 VNĐ</span>.</li>
@@ -4236,7 +5119,7 @@ const VendorDashboard = () => {
                   <div className="overflow-x-auto">
                     <table className="w-full text-left">
                       <thead>
-                        <tr className="border-b-2 border-black/5 text-[10px] font-black uppercase tracking-widest text-gray-400 bg-gray-50/30 whitespace-nowrap">
+                        <tr className="border-b-2 border-black/5 text-xs font-black uppercase tracking-widest text-gray-400 bg-gray-50/30 whitespace-nowrap">
                           <th className="px-6 py-4 whitespace-nowrap">Mã yêu cầu</th>
                           <th className="px-6 py-4 whitespace-nowrap">Thời gian</th>
                           <th className="px-6 py-4 whitespace-nowrap">Số tiền</th>
@@ -4249,7 +5132,7 @@ const VendorDashboard = () => {
                         {withdrawals.length === 0 ? (
                           <tr>
 
-                            <td colSpan={6} className="px-6 py-8 text-center text-gray-400 uppercase tracking-widest text-[10px]">Chưa có giao dịch rút tiền nào</td>
+                            <td colSpan={6} className="px-6 py-8 text-center text-gray-400 uppercase tracking-widest text-xs">Chưa có giao dịch rút tiền nào</td>
                           </tr>
                         ) : (
                           withdrawals.map((w, idx) => {
@@ -4273,18 +5156,18 @@ const VendorDashboard = () => {
                             return (
                               <tr key={w.id || idx} className="hover:bg-gray-50">
                                 <td className="px-6 py-4 font-black whitespace-nowrap">#WY-{w.id}</td>
-                                <td className="px-6 py-4 text-[10px] text-gray-500 whitespace-nowrap">{w.created_at ? new Date(w.created_at).toLocaleString("vi-VN") : "Gần đây"}</td>
+                                <td className="px-6 py-4 text-xs text-gray-500 whitespace-nowrap">{w.created_at ? new Date(w.created_at).toLocaleString("vi-VN") : "Gần đây"}</td>
                                 <td className="px-6 py-4 font-black text-red-600 whitespace-nowrap">-{parseFloat(w.amount).toLocaleString()}₫</td>
                                 <td className="px-6 py-4 whitespace-nowrap">
-                                  <p className="uppercase font-black text-[11px] whitespace-nowrap">{w.bank_account_name || w.account_name || 'N/A'}</p>
-                                  <p className="text-[10px] text-gray-400 font-bold whitespace-nowrap">{w.bank_name} | {w.bank_account || w.account_number}</p>
+                                  <p className="uppercase font-black text-xs whitespace-nowrap">{w.bank_account_name || w.account_name || 'N/A'}</p>
+                                  <p className="text-xs text-gray-400 font-bold whitespace-nowrap">{w.bank_name} | {w.bank_account || w.account_number}</p>
                                 </td>
                                 <td className="px-6 py-4 whitespace-nowrap">
-                                  <span className={`text-[8px] font-black uppercase px-2.5 py-1 rounded border whitespace-nowrap ${statusColor}`}>
+                                  <span className={`text-xs font-black uppercase px-2.5 py-1 rounded border whitespace-nowrap ${statusColor}`}>
                                     {statusLabel}
                                   </span>
                                 </td>
-                                <td className="px-6 py-4 text-[10px] text-gray-500 max-w-[200px] truncate" title={w.reject_reason || ""}>
+                                <td className="px-6 py-4 text-xs text-gray-500 max-w-[200px] truncate" title={w.reject_reason || ""}>
                                   {isRejected ? (
                                     <span className="text-red-500 font-bold">Lý do: {w.reject_reason || "Không có lý do cụ thể"}</span>
                                   ) : isPending && parseFloat(w.amount) >= 50000000 ? (
@@ -4336,18 +5219,18 @@ const VendorDashboard = () => {
                           >
                             <div className="flex justify-between items-center">
                               <span className="text-xs font-black uppercase text-black">{acc.bank_name}</span>
-                              <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded border ${acc.type === 'SAVED' ? 'bg-green-50 text-green-600 border-green-200' : 'bg-blue-50 text-blue-600 border-blue-200'}`}>
+                              <span className={`text-xs font-black uppercase px-2 py-0.5 rounded border ${acc.type === 'SAVED' ? 'bg-green-50 text-green-600 border-green-200' : 'bg-blue-50 text-blue-600 border-blue-200'}`}>
                                 {acc.type === 'SAVED' ? 'Mặc định' : 'Lịch sử'}
                               </span>
                             </div>
                             <p className="text-sm font-black tracking-wider text-black">{acc.bank_account}</p>
-                            <p className="text-[10px] text-gray-400 font-bold uppercase">{acc.bank_account_name}</p>
+                            <p className="text-xs text-gray-400 font-bold uppercase">{acc.bank_account_name}</p>
                           </div>
                         ))
                       )}
                     </div>
 
-                    <p className="text-[10px] font-bold text-gray-400 text-center mt-6">Click vào tài khoản để điền nhanh thông tin vào biểu mẫu rút tiền</p>
+                    <p className="text-xs font-bold text-gray-400 text-center mt-6">Click vào tài khoản để điền nhanh thông tin vào biểu mẫu rút tiền</p>
                   </div>
                 </div>
               )}
@@ -4367,6 +5250,8 @@ const VendorDashboard = () => {
                     <input
                       type="text"
                       placeholder="Tìm kiếm khách hàng..."
+                      value={chatSearchTerm}
+                      onChange={(e) => setChatSearchTerm(e.target.value)}
                       className="w-full bg-white border-2 border-black rounded-xl px-10 py-2.5 text-xs font-bold focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
                     />
                     <Search
@@ -4376,12 +5261,25 @@ const VendorDashboard = () => {
                   </div>
                 </div>
                 <div className="flex-grow overflow-y-auto p-3 space-y-2 scrollbar-thin">
-                  {chatCustomers.length === 0 ? (
-                    <div className="text-center py-12 text-xs font-bold text-gray-400 uppercase tracking-widest leading-relaxed p-4">
-                      Chưa có cuộc hội thoại nào từ khách hàng
-                    </div>
-                  ) : (
-                    chatCustomers.map((cust, idx) => (
+                  {(() => {
+                    const q = chatSearchTerm.trim().toLowerCase();
+                    const filteredChats = chatCustomers
+                      .map((cust, idx) => ({ cust, idx }))
+                      .filter(({ cust }) =>
+                        !q ||
+                        String(cust.name || "").toLowerCase().includes(q) ||
+                        String(cust.lastMessage || "").toLowerCase().includes(q)
+                      );
+                    if (filteredChats.length === 0) {
+                      return (
+                        <div className="text-center py-12 text-xs font-bold text-gray-400 uppercase tracking-widest leading-relaxed p-4">
+                          {chatCustomers.length === 0
+                            ? "Chưa có cuộc hội thoại nào từ khách hàng"
+                            : "Không tìm thấy khách hàng phù hợp"}
+                        </div>
+                      );
+                    }
+                    return filteredChats.map(({ cust, idx }) => (
                       <button
                         key={cust.id || idx}
                         onClick={() => setActiveChatIndex(idx)}
@@ -4404,18 +5302,15 @@ const VendorDashboard = () => {
                         <div className="flex-grow min-w-0">
                           <div className="flex justify-between items-center mb-1">
                             <div className="flex items-center gap-1.5 truncate">
-                              <span className="text-[10px] font-black uppercase truncate group-hover:text-primary transition-colors">
+                              <span className="text-xs font-black uppercase truncate group-hover:text-primary transition-colors">
                                 {cust.name}
                               </span>
-                              {cust.role?.toUpperCase() === 'MANAGER' && (
-                                <span className="bg-blue-500 text-white text-[7px] font-black uppercase px-1 py-0.5 rounded shadow-sm shrink-0">Quản lý</span>
-                              )}
                               {cust.role?.toUpperCase() === 'ADMIN' && (
-                                <span className="bg-red-500 text-white text-[7px] font-black uppercase px-1 py-0.5 rounded shadow-sm shrink-0">Admin</span>
+                                <span className="bg-red-500 text-white text-xs font-black uppercase px-1 py-0.5 rounded shadow-sm shrink-0">Admin</span>
                               )}
                             </div>
                             <div className="flex flex-col items-end gap-1 shrink-0 pl-2">
-                              <span className="text-[8px] font-bold text-gray-400">
+                              <span className="text-xs font-bold text-gray-400">
                                 {cust.lastMessage
                                   ? new Date(
                                     cust.lastMessage.sent_at,
@@ -4430,22 +5325,22 @@ const VendorDashboard = () => {
 
                           <div className="flex justify-between items-center gap-2">
                             <p
-                              className={`text-[10px] truncate font-medium ${idx === activeChatIndex ? "text-gray-400" : "text-gray-500"}`}
+                              className={`text-xs truncate font-medium ${idx === activeChatIndex ? "text-gray-400" : "text-gray-500"}`}
                             >
                               {cust.lastMessage
                                 ? cust.lastMessage.body
                                 : "Chưa có tin nhắn"}
                             </p>
                             {cust.unreadCount > 0 && (
-                              <span className="bg-red-600 text-white border border-black rounded-full px-1.5 py-0.5 text-[7px] font-black shrink-0 shadow-sm animate-pulse">
+                              <span className="bg-red-600 text-white border border-black rounded-full px-1.5 py-0.5 text-xs font-black shrink-0 shadow-sm animate-pulse">
                                 {cust.unreadCount}
                               </span>
                             )}
                           </div>
                         </div>
                       </button>
-                    ))
-                  )}
+                    ));
+                  })()}
                 </div>
               </div>
 
@@ -4457,7 +5352,7 @@ const VendorDashboard = () => {
                     <h4 className="text-sm font-black uppercase tracking-widest mb-1">
                       Cửa sổ tin nhắn trống
                     </h4>
-                    <p className="text-[10px] font-bold text-gray-400 uppercase max-w-xs leading-relaxed">
+                    <p className="text-xs font-bold text-gray-400 uppercase max-w-xs leading-relaxed">
                       Khi có khách hàng bắt đầu trò chuyện hoặc đặt hàng, hội
                       thoại sẽ xuất hiện tại đây.
                     </p>
@@ -4484,13 +5379,13 @@ const VendorDashboard = () => {
                               {chatCustomers[activeChatIndex]?.name}
                             </h4>
                             {chatCustomers[activeChatIndex]?.role?.toUpperCase() === 'MANAGER' && (
-                              <span className="bg-blue-500 text-white text-[8px] font-black uppercase px-1.5 py-0.5 rounded shadow-sm shrink-0">Quản lý</span>
+                              <span className="bg-blue-500 text-white text-xs font-black uppercase px-1.5 py-0.5 rounded shadow-sm shrink-0">Quản lý</span>
                             )}
                             {chatCustomers[activeChatIndex]?.role?.toUpperCase() === 'ADMIN' && (
-                              <span className="bg-red-500 text-white text-[8px] font-black uppercase px-1.5 py-0.5 rounded shadow-sm shrink-0">Admin</span>
+                              <span className="bg-red-500 text-white text-xs font-black uppercase px-1.5 py-0.5 rounded shadow-sm shrink-0">Admin</span>
                             )}
                           </div>
-                          <p className="text-[10px] font-bold text-green-500 flex items-center gap-1 uppercase tracking-widest">
+                          <p className="text-xs font-bold text-green-500 flex items-center gap-1 uppercase tracking-widest">
                             <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>{" "}
                             Đang hoạt động
                           </p>
@@ -4502,10 +5397,10 @@ const VendorDashboard = () => {
                     <div className="flex-grow overflow-y-auto p-8 space-y-6 bg-[#F9F9F7] bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] scrollbar-thin">
                       {chatMessages.length === 0 ? (
                         <div className="text-center py-12 flex flex-col items-center justify-center">
-                          <span className="bg-white border-2 border-black px-4 py-2 rounded-2xl text-[9px] font-black uppercase tracking-widest text-gray-400 shadow-sm">
+                          <span className="bg-white border-2 border-black px-4 py-2 rounded-2xl text-xs font-black uppercase tracking-widest text-gray-400 shadow-sm">
                             Mở đầu cuộc trò chuyện
                           </span>
-                          <p className="text-[9px] font-bold text-gray-400 mt-3.5 uppercase tracking-wide">
+                          <p className="text-xs font-bold text-gray-400 mt-3.5 uppercase tracking-wide">
                             Hãy gửi tin nhắn đầu tiên để kết nối với khách hàng!
                           </p>
                         </div>
@@ -4519,7 +5414,7 @@ const VendorDashboard = () => {
                           if (isMe) {
                             return (
                               <div key={msg.id || idx} className="flex flex-row-reverse gap-4 max-w-[80%] ml-auto animate-in fade-in duration-200">
-                                <div className="w-8 h-8 rounded-full bg-primary border-2 border-black text-white flex items-center justify-center text-[8px] font-black shrink-0 shadow-sm">{senderInitials}</div>
+                                <div className="w-8 h-8 rounded-full bg-primary border-2 border-black text-white flex items-center justify-center text-xs font-black shrink-0 shadow-sm">{senderInitials}</div>
                                 <div className="space-y-2 text-right">
                                   <div className="bg-black text-white border-2 border-black p-4 rounded-2xl rounded-tr-none shadow-subtle text-left">
                                     {msg.attachment_url && (
@@ -4537,7 +5432,7 @@ const VendorDashboard = () => {
                                             href={msg.attachment_url}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="flex items-center gap-2 p-2.5 rounded-xl border border-white/20 bg-white/10 text-white hover:bg-white/20 text-[10px] font-bold transition-all"
+                                            className="flex items-center gap-2 p-2.5 rounded-xl border border-white/20 bg-white/10 text-white hover:bg-white/20 text-xs font-bold transition-all"
                                           >
                                             <FileText size={16} className="text-white/80" />
                                             <span className="truncate max-w-[120px]" title={msg.attachment_name || "File"}>
@@ -4552,7 +5447,7 @@ const VendorDashboard = () => {
                                       <p className="text-xs font-medium leading-relaxed break-words">{msg.body}</p>
                                     )}
                                   </div>
-                                  <span className="text-[8px] font-bold text-gray-400 uppercase tracking-widest mr-1">{timeStr}</span>
+                                  <span className="text-xs font-bold text-gray-400 uppercase tracking-widest mr-1">{timeStr}</span>
 
                                 </div>
                               </div>
@@ -4560,7 +5455,7 @@ const VendorDashboard = () => {
                           } else {
                             return (
                               <div key={msg.id || idx} className="flex gap-4 max-w-[80%] animate-in fade-in duration-200">
-                                <div className="w-8 h-8 rounded-full bg-black text-white border-2 border-black flex items-center justify-center text-[8px] font-black shrink-0 uppercase overflow-hidden shadow-sm">
+                                <div className="w-8 h-8 rounded-full bg-black text-white border-2 border-black flex items-center justify-center text-xs font-black shrink-0 uppercase overflow-hidden shadow-sm">
                                   {chatCustomers[activeChatIndex]?.avatar ? (
                                     <img src={chatCustomers[activeChatIndex].avatar} alt="avatar" className="w-full h-full object-cover" />
                                   ) : (
@@ -4584,7 +5479,7 @@ const VendorDashboard = () => {
                                             href={msg.attachment_url}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="flex items-center gap-2 p-2.5 rounded-xl border-2 border-black bg-gray-50 text-black hover:bg-gray-150 text-[10px] font-bold transition-all"
+                                            className="flex items-center gap-2 p-2.5 rounded-xl border-2 border-black bg-gray-50 text-black hover:bg-gray-150 text-xs font-bold transition-all"
                                           >
                                             <FileText size={16} className="text-primary" />
                                             <span className="truncate max-w-[120px]" title={msg.attachment_name || "File"}>
@@ -4599,7 +5494,7 @@ const VendorDashboard = () => {
                                       <p className="text-xs font-medium leading-relaxed break-words">{msg.body}</p>
                                     )}
                                   </div>
-                                  <span className="text-[8px] font-bold text-gray-400 uppercase tracking-widest ml-1">{timeStr}</span>
+                                  <span className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">{timeStr}</span>
                                 </div>
                               </div>
                             );
@@ -4615,7 +5510,7 @@ const VendorDashboard = () => {
                       {(isUploading || attachedFile) && (
                         <div className="mb-4 p-3 bg-[#F9F9F7] border-2 border-black rounded-xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-2 duration-200">
                           {isUploading ? (
-                            <div className="flex items-center gap-2 text-gray-400 text-[10px] font-bold py-1">
+                            <div className="flex items-center gap-2 text-gray-400 text-xs font-bold py-1">
                               <Loader2 className="animate-spin text-black" size={14} />
                               <span>Đang tải tệp lên...</span>
                             </div>
@@ -4629,10 +5524,10 @@ const VendorDashboard = () => {
                                 )}
                               </div>
                               <div className="flex-grow min-w-0">
-                                <p className="text-[10px] font-black uppercase text-black truncate">
+                                <p className="text-xs font-black uppercase text-black truncate">
                                   {attachedFile.name}
                                 </p>
-                                <span className="text-[8px] text-gray-400 font-bold uppercase tracking-wider">
+                                <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">
                                   {attachedFile.type.startsWith("image/") ? "Hình ảnh" : "Tài liệu"}
                                 </span>
                               </div>
@@ -4708,7 +5603,7 @@ const VendorDashboard = () => {
               <div className="bg-white border-2 border-black rounded-[2.5rem] p-10 shadow-sm max-w-3xl">
                 <form onSubmit={handleSettingsSubmit} className="space-y-6">
                   <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">
+                    <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">
                       Tên gian hàng
                     </label>
                     <input
@@ -4727,7 +5622,7 @@ const VendorDashboard = () => {
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">
+                      <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">
                         Số điện thoại kinh doanh
                       </label>
                       <input
@@ -4744,7 +5639,7 @@ const VendorDashboard = () => {
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">
+                      <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">
                         Ngành hàng chính
                       </label>
                       <input
@@ -4764,15 +5659,15 @@ const VendorDashboard = () => {
 
                   <div className="space-y-4 p-4 rounded-2xl border-2 border-black bg-gray-50/70">
                     <div className="flex items-center justify-between gap-2">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-gray-600 ml-1">
+                      <label className="text-xs font-black uppercase tracking-widest text-gray-600 ml-1">
                         Địa chỉ lấy hàng (Bắt buộc khi bàn giao UTE Express)
                       </label>
                       {settingsForm.pickupProvince && settingsForm.pickupWard && settingsForm.pickupStreet ? (
-                        <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
+                        <span className="text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
                           Đã đủ thông tin định tuyến
                         </span>
                       ) : (
-                        <span className="text-[11px] font-bold text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-full">
+                        <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-full">
                           Chọn Tỉnh/Thành, Phường/Xã & Số nhà
                         </span>
                       )}
@@ -4851,7 +5746,7 @@ const VendorDashboard = () => {
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">
+                    <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">
                       Mô tả shop
                     </label>
                     <textarea
@@ -4870,21 +5765,21 @@ const VendorDashboard = () => {
                   {/* Shop Avatar */}
                   <div className="space-y-2">
                     <div className="flex justify-between items-center mb-1">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">
+                      <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">
                         Ảnh đại diện cửa hàng (Avatar)
                       </label>
                       <div className="flex gap-2">
                         <button
                           type="button"
                           onClick={() => setShopAvatarType("url")}
-                          className={`px-3 py-1 text-[9px] font-black uppercase tracking-widest border-2 border-black rounded-lg transition-all ${shopAvatarType === "url" ? "bg-black text-white shadow-sm" : "bg-white text-black hover:bg-gray-50 active:translate-y-[1px]"}`}
+                          className={`px-3 py-1 text-xs font-black uppercase tracking-widest border-2 border-black rounded-lg transition-all ${shopAvatarType === "url" ? "bg-black text-white shadow-sm" : "bg-white text-black hover:bg-gray-50 active:translate-y-[1px]"}`}
                         >
                           Sử dụng URL
                         </button>
                         <button
                           type="button"
                           onClick={() => setShopAvatarType("file")}
-                          className={`px-3 py-1 text-[9px] font-black uppercase tracking-widest border-2 border-black rounded-lg transition-all ${shopAvatarType === "file" ? "bg-black text-white shadow-sm" : "bg-white text-black hover:bg-gray-50 active:translate-y-[1px]"}`}
+                          className={`px-3 py-1 text-xs font-black uppercase tracking-widest border-2 border-black rounded-lg transition-all ${shopAvatarType === "file" ? "bg-black text-white shadow-sm" : "bg-white text-black hover:bg-gray-50 active:translate-y-[1px]"}`}
                         >
                           Tải ảnh từ máy
                         </button>
@@ -4936,21 +5831,21 @@ const VendorDashboard = () => {
                   {/* Shop Cover */}
                   <div className="space-y-2">
                     <div className="flex justify-between items-center mb-1">
-                      <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">
+                      <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">
                         Ảnh bìa cửa hàng (Cover)
                       </label>
                       <div className="flex gap-2">
                         <button
                           type="button"
                           onClick={() => setShopCoverType("url")}
-                          className={`px-3 py-1 text-[9px] font-black uppercase tracking-widest border-2 border-black rounded-lg transition-all ${shopCoverType === "url" ? "bg-black text-white shadow-sm" : "bg-white text-black hover:bg-gray-50 active:translate-y-[1px]"}`}
+                          className={`px-3 py-1 text-xs font-black uppercase tracking-widest border-2 border-black rounded-lg transition-all ${shopCoverType === "url" ? "bg-black text-white shadow-sm" : "bg-white text-black hover:bg-gray-50 active:translate-y-[1px]"}`}
                         >
                           Sử dụng URL
                         </button>
                         <button
                           type="button"
                           onClick={() => setShopCoverType("file")}
-                          className={`px-3 py-1 text-[9px] font-black uppercase tracking-widest border-2 border-black rounded-lg transition-all ${shopCoverType === "file" ? "bg-black text-white shadow-sm" : "bg-white text-black hover:bg-gray-50 active:translate-y-[1px]"}`}
+                          className={`px-3 py-1 text-xs font-black uppercase tracking-widest border-2 border-black rounded-lg transition-all ${shopCoverType === "file" ? "bg-black text-white shadow-sm" : "bg-white text-black hover:bg-gray-50 active:translate-y-[1px]"}`}
                         >
                           Tải ảnh từ máy
                         </button>
@@ -5101,7 +5996,7 @@ const VendorDashboard = () => {
             <form onSubmit={handleVoucherSubmit} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                  <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                     Mã Coupon (Ví dụ: SALE20)
                   </label>
                   <input
@@ -5154,7 +6049,7 @@ const VendorDashboard = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                  <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                     Giá trị giảm
                   </label>
                   <input
@@ -5171,7 +6066,7 @@ const VendorDashboard = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                  <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                     Đơn hàng tối thiểu (₫)
                   </label>
                   <input
@@ -5187,7 +6082,7 @@ const VendorDashboard = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                  <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                     Giảm tối đa (₫)
                   </label>
                   <input
@@ -5206,7 +6101,7 @@ const VendorDashboard = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                  <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                     Tổng lượt dùng tối đa
                   </label>
                   <input
@@ -5222,7 +6117,7 @@ const VendorDashboard = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                  <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                     Giới hạn/Người dùng
                   </label>
                   <input
@@ -5241,7 +6136,7 @@ const VendorDashboard = () => {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                   Mô tả mã giảm giá
                 </label>
                 <input
@@ -5338,7 +6233,7 @@ const VendorDashboard = () => {
               </div>
 
               <div>
-                <label className="text-[10px] font-black uppercase text-gray-400 mb-2 block">
+                <label className="text-xs font-black uppercase text-gray-400 mb-2 block">
                   Gợi ý lý do:
                 </label>
                 <div className="flex flex-wrap gap-2">
@@ -5374,6 +6269,201 @@ const VendorDashboard = () => {
         </div>
       )}
 
+      {/* --- MODAL XÁC NHẬN NHANH BÀN GIAO ĐVVC --- */}
+      {handoverModal.isOpen && handoverModal.order && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+          onClick={() => setHandoverModal((prev) => ({ ...prev, isOpen: false }))}
+        >
+          <div
+            className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4 text-xs"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-[#1E293B]">
+                  Bàn giao ĐVVC · #{handoverModal.order.shop_order_code}
+                </h3>
+                <p className="text-slate-500 mt-0.5">
+                  Đơn vị vận chuyển:{" "}
+                  <strong className="text-[#F97316]">UTE Express</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHandoverModal((prev) => ({ ...prev, isOpen: false }))}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {handoverModal.error && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-medium">
+                {handoverModal.error}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500 block mb-1">Khối lượng (g)</label>
+                <input
+                  type="number"
+                  min={100}
+                  value={handoverModal.weight}
+                  onChange={(e) =>
+                    setHandoverModal((p) => ({ ...p, weight: Number(e.target.value) || 500, previewData: null }))
+                  }
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold text-[#1E293B]"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500 block mb-1">Dài (cm)</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={handoverModal.length}
+                  onChange={(e) =>
+                    setHandoverModal((p) => ({ ...p, length: Number(e.target.value) || 20, previewData: null }))
+                  }
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold text-[#1E293B]"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500 block mb-1">Rộng (cm)</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={handoverModal.width}
+                  onChange={(e) =>
+                    setHandoverModal((p) => ({ ...p, width: Number(e.target.value) || 15, previewData: null }))
+                  }
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold text-[#1E293B]"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-500 block mb-1">Cao (cm)</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={handoverModal.height}
+                  onChange={(e) =>
+                    setHandoverModal((p) => ({ ...p, height: Number(e.target.value) || 10, previewData: null }))
+                  }
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold text-[#1E293B]"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <span className="font-semibold text-slate-600">Tiền thu hộ (COD):</span>
+              <span className="font-bold text-sm text-[#1E293B]">
+                {handoverModal.codAmount.toLocaleString("vi-VN")}₫
+              </span>
+            </div>
+
+            {handoverModal.previewData && (
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1">
+                <div className="font-bold text-emerald-800">Kết quả xem trước vận đơn GHN (Hợp lệ)</div>
+                <div className="flex flex-wrap gap-4 text-emerald-900">
+                  <span>
+                    Phí dự kiến: <strong>{Number(handoverModal.previewData.totalFee || 0).toLocaleString("vi-VN")}₫</strong>
+                  </span>
+                  <span>
+                    Giao dự kiến:{" "}
+                    <strong>
+                      {handoverModal.previewData.expectedDeliveryTime
+                        ? new Date(handoverModal.previewData.expectedDeliveryTime).toLocaleDateString("vi-VN")
+                        : "Theo tuyến GHN"}
+                    </strong>
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={handoverModal.previewLoading || handoverModal.submitting}
+                onClick={async () => {
+                  setHandoverModal((p) => ({ ...p, previewLoading: true, error: null }));
+                  try {
+                    const res = await shipmentService.previewGhnOrder(handoverModal.order.id, {
+                      weight: handoverModal.weight,
+                      length: handoverModal.length,
+                      width: handoverModal.width,
+                      height: handoverModal.height,
+                    });
+                    setHandoverModal((p) => ({ ...p, previewLoading: false, previewData: res.data }));
+                  } catch (err: any) {
+                    setHandoverModal((p) => ({
+                      ...p,
+                      previewLoading: false,
+                      error: err?.response?.data?.message || "Không thể xem trước vận đơn UTE Express.",
+                    }));
+                  }
+                }}
+                className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-[#1E293B] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {handoverModal.previewLoading ? <Loader2 size={13} className="animate-spin" /> : <Eye size={13} />}
+                <span>Xem trước phí &amp; thời gian</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={handoverModal.submitting}
+                onClick={async () => {
+                  const target = handoverModal.order;
+                  setHandoverModal((p) => ({ ...p, submitting: true, error: null }));
+                  try {
+                    await shipmentService.createGhnOrder(target.id, {
+                      weight: handoverModal.weight,
+                      length: handoverModal.length,
+                      width: handoverModal.width,
+                      height: handoverModal.height,
+                    });
+                    setHandoverModal((p) => ({ ...p, isOpen: false, submitting: false }));
+                    await fetchShopOrders();
+                    selectOrderStatusTab("SHIPPING");
+                    alert("Đã tạo vận đơn & bàn giao cho UTE Express!");
+                  } catch (err: any) {
+                    setHandoverModal((p) => ({
+                      ...p,
+                      submitting: false,
+                      error: err?.response?.data?.message || "Lỗi khi tạo vận đơn & bàn giao.",
+                    }));
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-[#F97316] hover:bg-orange-600 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {handoverModal.submitting ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+                <span>Tạo vận đơn & Bàn giao</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* --- MODAL QUẢN LÝ VẬN CHUYỂN & GHN EXPRESS --- */}
+      <ShipmentDetailModal
+        isOpen={trackingModal.isOpen}
+        loading={trackingModal.loading}
+        error={trackingModal.error}
+        order={trackingModal.order}
+        shipmentData={trackingModal.shipmentData}
+        role="vendor"
+        onClose={() =>
+          setTrackingModal({ isOpen: false, loading: false, order: null, shipmentData: null, error: null })
+        }
+        onRefresh={async () => {
+          await fetchShopOrders();
+          if (trackingModal.order) {
+            await handleOpenTrackingModal(trackingModal.order);
+          }
+        }}
+        onPrintFallback={handlePrintWaybill}
+      />
+
       {/* --- CHỌN ẢNH CHÍNH (PRIMARY IMAGE) CONFIRMATION MODAL --- */}
       {showPrimaryConfirm && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[9999] p-4">
@@ -5398,7 +6488,7 @@ const VendorDashboard = () => {
                   setShowPrimaryConfirm(false);
                   setPendingImageUrl("");
                 }}
-                className="flex-grow py-3 border-2 border-black rounded-xl text-[10px] font-black uppercase tracking-widest bg-black text-white hover:bg-primary hover:text-black transition-all active:translate-y-[1px] shadow-subtle"
+                className="flex-grow py-3 border-2 border-black rounded-xl text-xs font-black uppercase tracking-widest bg-black text-white hover:bg-primary hover:text-black transition-all active:translate-y-[1px] shadow-subtle"
               >
                 CÓ, ĐẶT LÀM ẢNH CHÍNH
               </button>
@@ -5408,7 +6498,7 @@ const VendorDashboard = () => {
                   setShowPrimaryConfirm(false);
                   setPendingImageUrl("");
                 }}
-                className="flex-grow py-3 border-2 border-black rounded-xl text-[10px] font-black uppercase tracking-widest bg-white text-black hover:bg-gray-50 transition-all active:translate-y-[1px]"
+                className="flex-grow py-3 border-2 border-black rounded-xl text-xs font-black uppercase tracking-widest bg-white text-black hover:bg-gray-50 transition-all active:translate-y-[1px]"
               >
                 KHÔNG, GIỮ ẢNH CŨ
               </button>

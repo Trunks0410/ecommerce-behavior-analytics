@@ -465,6 +465,17 @@ const getActivityLogs = async (req, res) => {
 };
 
 
+const getShippingPartnersStats = async (req, res) => {
+  try {
+    const data = await adminService.getShippingPartnersStats();
+    return res.status(200).json({ message: "Success", data });
+  } catch (error) {
+    console.error("Error getting shipping partners stats:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+};
+
+
 export default {
   createUser,
   getUsersByRole,
@@ -494,4 +505,5 @@ export default {
   getWithdrawalLogs,
   getOrderByCode,
   getActivityLogs,
+  getShippingPartnersStats,
 };

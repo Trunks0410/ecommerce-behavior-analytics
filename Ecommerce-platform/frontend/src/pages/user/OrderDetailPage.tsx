@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   Package, MapPin, CreditCard,
   CheckCircle, Calendar, Hash, Loader2, DollarSign,
-  Star, X, Store, Camera, Video
+  Star, X, Store, Camera, Video, Truck, Copy, Check, Wallet, Clock
 } from 'lucide-react';
 import { axiosClient } from '@/shared/api/axiosClient';
 import PaymentCountdownButton from '@/shared/components/ui/PaymentCountdownButton';
@@ -28,6 +28,7 @@ const OrderDetailPage = () => {
   const locale = language === 'vi' ? 'vi-VN' : 'en-US';
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [copiedTracking, setCopiedTracking] = useState(false);
 
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [returnModalOpen, setReturnModalOpen] = useState(false);
@@ -308,7 +309,7 @@ const OrderDetailPage = () => {
               <div className={`w-10 h-10 rounded-full flex items-center justify-center border-[3px] text-sm transition-all duration-300 ${isActive ? `${stepColor} text-white shadow-[0_0_15px_${shadowColor}] scale-110` : 'bg-white border-gray-300 text-gray-400 font-bold dark:bg-slate-800 dark:border-slate-600'}`}>
                 {isCompleted ? <CheckCircle size={20} /> : idx + 1}
               </div>
-              <p className={`text-[11px] mt-4 font-black uppercase tracking-wider text-center transition-all ${isActive ? `${textColor} translate-y-1` : 'text-gray-400'}`}>
+              <p className={`text-xs mt-4 font-black uppercase tracking-wider text-center transition-all ${isActive ? `${textColor} translate-y-1` : 'text-gray-400'}`}>
                 {s.label}
               </p>
             </div>
@@ -405,7 +406,7 @@ const OrderDetailPage = () => {
               <div className={`w-10 h-10 rounded-full flex items-center justify-center border-[3px] text-sm transition-all duration-300 ${isActive ? 'bg-primary border-primary text-white shadow-[0_0_15px_rgba(var(--color-primary),0.3)] scale-110' : 'bg-white border-gray-300 text-gray-400 font-bold dark:bg-slate-800 dark:border-slate-600'}`}>
                 {isCompleted ? <CheckCircle size={20} /> : idx + 1}
               </div>
-              <p className={`text-[11px] mt-4 font-black uppercase tracking-wider text-center transition-all ${isActive ? 'text-black translate-y-1' : 'text-gray-400'}`}>
+              <p className={`text-xs mt-4 font-black uppercase tracking-wider text-center transition-all ${isActive ? 'text-black translate-y-1' : 'text-gray-400'}`}>
                 {s.label}
               </p>
             </div>
@@ -416,77 +417,182 @@ const OrderDetailPage = () => {
   };
 
   const renderShipmentHistory = () => {
-    if (!shipment || !shipment.histories || shipment.histories.length === 0) return null;
+    // Hợp nhất thương hiệu hiển thị: luôn hiển thị UTE Express cho cả đơn cũ & mới
+    const carrierLabel = "UTE Express";
+    const codAmount =
+      shipment?.cod_info?.cod_amount ??
+      shipment?.cod_amount ??
+      (order?.parentOrder?.payment_method === "COD" ? Number(order?.final_amount || 0) : 0);
+    const codStatus = shipment?.cod_status || (order as any)?.cod_status || "NOT_COD";
+    const deliveryAttempts = Number(shipment?.delivery_attempts ?? (order as any)?.delivery_attempts ?? 0);
+    const failureReason = shipment?.failure_reason || null;
+    const currentShipState = shipment?.status || order?.status;
 
-    let displayHistories = shipment.histories;
+    const rawTimeline = shipment?.timeline || shipment?.histories || [];
+    let displayHistories = rawTimeline;
     if (order && order.returnRequests && order.returnRequests.length > 0) {
-      displayHistories = shipment.histories.filter(h => h.status !== 'IN_TRANSIT' && h.status !== 'RETURNED');
+      displayHistories = rawTimeline.filter((h: any) => h.status !== 'IN_TRANSIT' && h.status !== 'RETURNED');
     }
 
-    // Nếu là luồng giao hàng thất bại quay đầu, chỉ hiển thị tới trạng thái FAILED
-    const failedIndex = displayHistories.findIndex(h => ['FAILED', 'DELIVERY_FAILED'].includes(h.status));
-    if (failedIndex !== -1) {
-      displayHistories = displayHistories.slice(failedIndex);
-    }
+    const handleCopyTracking = () => {
+      if (!shipment?.tracking_number) return;
+      navigator.clipboard.writeText(shipment.tracking_number);
+      setCopiedTracking(true);
+      setTimeout(() => setCopiedTracking(false), 2000);
+    };
+
+    const getCodStatusText = () => {
+      if (codAmount <= 0 || codStatus === "NOT_COD") return "Đã thanh toán / Không thu hộ COD";
+      if (shipment?.cod_info?.cod_reconciliation_label) {
+        return `${shipment.cod_info.cod_reconciliation_label} (${codAmount.toLocaleString(locale)}₫)`;
+      }
+      if (codStatus === "HELD_BY_SHIPPER" || codStatus === "CONFIRMED" || codStatus === "SUBMITTED") {
+        return `Đã thu hộ ${codAmount.toLocaleString(locale)}₫`;
+      }
+      return `Thu hộ khi giao: ${codAmount.toLocaleString(locale)}₫`;
+    };
 
     return (
-      <div className="mt-8 border-t-2 border-gray-100 pt-8">
-        <h3 className="text-xl font-black uppercase mb-6 flex items-center gap-2">
-          <MapPin className="text-primary" size={24} /> {t("order_detail_shipment_journey")}
+      <div className="mt-8 border-t-2 border-gray-100 dark:border-slate-800 pt-8 space-y-6">
+        <h3 className="text-xl font-black uppercase flex items-center gap-2 text-slate-900 dark:text-slate-100">
+          <Truck className="text-primary" size={24} /> Thông tin vận chuyển
         </h3>
-        
-        {shipment.shipper && (
-          <div className="mb-6 flex items-center gap-4 rounded-xl border-2 border-gray-200 bg-gray-50 p-4 dark:border-slate-700 dark:bg-slate-800">
-            {shipment.shipper.avatar_url ? (
-              <img src={shipment.shipper.avatar_url} alt="Shipper" className="w-12 h-12 rounded-full border-2 border-primary object-cover" />
-            ) : (
-              <div className="w-12 h-12 rounded-full bg-primary text-white flex items-center justify-center font-bold text-lg">
-                {shipment.shipper.full_name[0]}
-              </div>
-            )}
-            <div>
-              <p className="text-sm font-black text-gray-500 uppercase tracking-widest mb-1">{t("order_detail_driver")}</p>
-              <p className="font-bold text-slate-900 dark:text-slate-100">{shipment.shipper.full_name}</p>
-              <p className="text-sm font-medium text-gray-600 dark:text-slate-300">{shipment.shipper.phone}</p>
-            </div>
-            {shipment.tracking_number && (
-              <div className="ml-auto text-right">
-                <p className="text-sm font-black text-gray-500 uppercase tracking-widest mb-1">{t("order_detail_tracking")}</p>
-                <p className="font-bold text-primary">{shipment.tracking_number}</p>
-              </div>
-            )}
-          </div>
-        )}
 
-        <div className="relative pl-6">
-          <div className="absolute left-[11px] top-4 bottom-4 w-[2px] bg-gray-200"></div>
-          <div className="space-y-6">
-            {displayHistories.map((h, idx) => (
-              <div key={h.id} className="relative flex gap-4">
-                <div className={`absolute -left-6 top-1 w-6 h-6 rounded-full border-4 border-white ${idx === 0 ? 'bg-primary shadow-[0_0_10px_rgba(var(--color-primary),0.5)]' : 'bg-gray-300'}`}></div>
-                <div className="flex-1">
-                  <p className={`font-bold ${idx === 0 ? 'text-black dark:text-slate-100' : 'text-gray-500 dark:text-slate-400'}`}>
-                    {getShipmentStatusLabel(h.status, language)}
-                  </p>
-                  {h.location && (
-                    <p className="mt-1 flex items-center gap-1 text-sm font-medium text-gray-600 dark:text-slate-300">
-                      <MapPin size={14} /> {h.location}
-                    </p>
-                  )}
-                  {h.note && (
-                    <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">{h.note}</p>
-                  )}
-                  {h.proof_image_url && (
-                    <img src={h.proof_image_url} alt={t("order_detail_cover_proof")} className="mt-3 h-auto max-w-[200px] rounded-lg border border-gray-200 object-cover dark:border-slate-700" />
-                  )}
-                  <p className="text-xs font-bold text-gray-400 mt-2">
-                    {new Date(h.created_at).toLocaleString(locale)}
-                  </p>
+        {/* Thẻ Thông tin vận chuyển UTE Express */}
+        <div className="rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/70 p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center font-black text-xs shrink-0 bg-[#F97316] text-white">
+                UTE
+              </div>
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Đơn vị vận chuyển
+                </div>
+                <div className="text-sm font-black text-slate-900 dark:text-slate-100">
+                  {carrierLabel}
                 </div>
               </div>
-            ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {shipment?.tracking_number ? (
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                  <span className="text-xs text-slate-500 font-semibold">Mã vận đơn:</span>
+                  <span className="font-mono text-xs font-black text-primary">
+                    {shipment.tracking_number}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleCopyTracking}
+                    className="p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-primary transition-colors cursor-pointer"
+                    title="Sao chép mã vận đơn"
+                  >
+                    {copiedTracking ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+                  </button>
+                </div>
+              ) : (
+                <span className="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold">
+                  Chưa có mã vận đơn (Chờ bàn giao)
+                </span>
+              )}
+            </div>
           </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-200 dark:border-slate-700 text-xs">
+            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+              <Truck size={15} className="text-[#F97316] shrink-0" />
+              <span className="text-slate-500">Trạng thái vận chuyển:</span>
+              <span className="font-bold text-slate-900 dark:text-slate-100">
+                {shipment?.state_meta?.label || getShipmentStatusLabel(currentShipState, language)}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+              <Wallet size={15} className="text-primary shrink-0" />
+              <span className="text-slate-500">Trạng thái COD:</span>
+              <span className="font-bold text-slate-900 dark:text-slate-100">{getCodStatusText()}</span>
+            </div>
+            {shipment?.estimated_delivery_date && (
+              <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                <Calendar size={15} className="text-emerald-600 shrink-0" />
+                <span className="text-slate-500">Dự kiến giao:</span>
+                <span className="font-bold text-slate-900 dark:text-slate-100">
+                  {new Date(shipment.estimated_delivery_date).toLocaleDateString(locale)}
+                </span>
+              </div>
+            )}
+            {deliveryAttempts > 0 && (
+              <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                <Clock size={15} className="text-slate-500 shrink-0" />
+                <span className="text-slate-500">Số lần giao hàng:</span>
+                <span className="font-bold text-slate-900 dark:text-slate-100">{deliveryAttempts} lần</span>
+              </div>
+            )}
+          </div>
+
+          {/* Thông báo giao hàng thất bại / chuyển hoàn nếu có */}
+          {(currentShipState === "DELIVERY_FAILED" || currentShipState === "FAILED" || failureReason) && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
+              <div className="font-bold">Giao hàng chưa thành công</div>
+              {failureReason && <div>Lý do: {failureReason}</div>}
+            </div>
+          )}
+
+          {["RETURNING", "RETURNED", "RETURN_PENDING"].includes(currentShipState || "") && (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-semibold">
+              {currentShipState === "RETURNED"
+                ? "Kiện hàng đã được hoàn trả về nhà bán hàng."
+                : "Kiện hàng đang trong quá trình chuyển hoàn về nhà bán hàng."}
+            </div>
+          )}
         </div>
+
+        {/* Timeline hành trình theo chiều dọc (mới nhất lên trên) */}
+        {displayHistories.length === 0 ? (
+          <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-xs text-slate-500 text-center">
+            Đơn hàng đang được xử lý, hành trình vận chuyển sẽ hiển thị ngay khi đơn vị vận chuyển tiếp nhận.
+          </div>
+        ) : (
+          <div className="relative pl-6">
+            <div className="absolute left-[11px] top-4 bottom-4 w-[2px] bg-gray-200 dark:bg-slate-700"></div>
+            <div className="space-y-6">
+              {displayHistories.map((h: any, idx: number) => (
+                <div key={h.id || idx} className="relative flex gap-4">
+                  <div
+                    className={`absolute -left-6 top-1 w-6 h-6 rounded-full border-4 border-white dark:border-slate-900 ${
+                      idx === 0 ? 'bg-primary shadow-[0_0_10px_rgba(var(--color-primary),0.5)]' : 'bg-gray-300 dark:bg-slate-600'
+                    }`}
+                  ></div>
+                  <div className="flex-1">
+                    <p className={`font-bold ${idx === 0 ? 'text-black dark:text-slate-100' : 'text-gray-500 dark:text-slate-400'}`}>
+                      {h.title || getShipmentStatusLabel(h.status, language)}
+                    </p>
+                    {h.location && (
+                      <p className="mt-1 flex items-center gap-1 text-sm font-medium text-gray-600 dark:text-slate-300">
+                        <MapPin size={14} /> {h.location}
+                      </p>
+                    )}
+                    {h.note && h.note !== h.title && (
+                      <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">{h.note}</p>
+                    )}
+                    {h.proof_image_url && (
+                      <img
+                        src={h.proof_image_url}
+                        alt={t("order_detail_cover_proof")}
+                        className="mt-3 h-auto max-w-[200px] rounded-lg border border-gray-200 object-cover dark:border-slate-700"
+                      />
+                    )}
+                    {h.created_at && (
+                      <p className="text-xs font-bold text-gray-400 mt-2">
+                        {new Date(h.created_at).toLocaleString(locale)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     );
   };
@@ -539,7 +645,7 @@ const OrderDetailPage = () => {
                 <div className="flex items-center gap-2 border-r-2 border-gray-200 pr-4 sm:pr-5">
                   <Store size={20} className="text-primary" />
                   <div className="flex flex-col">
-                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest flex items-center gap-1.5 mb-0.5">
+                    <span className="text-xs font-black text-gray-400 uppercase tracking-widest flex items-center gap-1.5 mb-0.5">
                       Shop
                     </span>
                     <span className="font-black text-xs sm:text-sm uppercase text-black dark:text-slate-100">
@@ -548,7 +654,7 @@ const OrderDetailPage = () => {
                   </div>
                 </div>
                 <div className="flex flex-col hidden md:flex">
-                  <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest flex items-center gap-1.5 mb-0.5">
+                  <span className="text-xs font-black text-gray-400 uppercase tracking-widest flex items-center gap-1.5 mb-0.5">
                     <Hash size={12} /> {t("order_detail_code")}
                   </span>
                   <span className="font-mono text-xs sm:text-sm font-black text-black dark:text-slate-100">
@@ -557,7 +663,7 @@ const OrderDetailPage = () => {
                 </div>
                 <div className="w-[2px] h-7 bg-gray-200 hidden md:block"></div>
                 <div className="flex flex-col">
-                  <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest flex items-center gap-1.5 mb-0.5">
+                  <span className="text-xs font-black text-gray-400 uppercase tracking-widest flex items-center gap-1.5 mb-0.5">
                     <Calendar size={12} /> {t("order_detail_date")}
                   </span>
                   <span className="text-xs sm:text-sm font-bold text-black dark:text-slate-100">
@@ -597,12 +703,12 @@ const OrderDetailPage = () => {
                               : t("order_detail_return_complete")}
                     </span>
                     {order.returnRequests[0].status === "REJECTED" && (
-                      <span className="text-[11px] font-bold text-red-600 max-w-[260px] text-right leading-tight block">
+                      <span className="text-xs font-bold text-red-600 max-w-[260px] text-right leading-tight block">
                         {t("order_detail_return_reject")} {order.returnRequests[0].resolve_note || t("order_detail_unknown_reason")}
                       </span>
                     )}
                     {order.returnRequests[0].status === "RESOLVED_BY_ADMIN" && (
-                      <span className="text-[11px] font-bold text-gray-500 max-w-[260px] text-right leading-tight block">
+                      <span className="text-xs font-bold text-gray-500 max-w-[260px] text-right leading-tight block">
                         {t("order_detail_return_admin_conclusion")} {order.returnRequests[0].resolve_note || t("order_detail_dispute_closed")}
                       </span>
                     )}
@@ -677,7 +783,7 @@ const OrderDetailPage = () => {
                 </p>
                 {order.parentOrder?.note && (
                   <div className="mt-4 pt-4 border-t border-dashed border-gray-200">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">
+                    <p className="text-xs font-black uppercase tracking-widest text-gray-400 mb-1">
                       {t("order_detail_note")}
                     </p>
                     <p className="text-sm font-medium italic text-gray-600 dark:text-slate-300">
@@ -710,7 +816,7 @@ const OrderDetailPage = () => {
                     {t("order_detail_payment_status")}
                   </span>
                   <span
-                    className={`px-3 py-1 rounded-md text-[10px] font-black uppercase tracking-widest ${
+                    className={`px-3 py-1 rounded-md text-xs font-black uppercase tracking-widest ${
                       (order.parentOrder?.payment_status || order.payment_status) === "PAID" ||
                       ((order.parentOrder?.payment_method || order.payment_method) === "COD" &&
                         ["DELIVERED", "COMPLETED"].includes(order.status))
@@ -830,7 +936,7 @@ const OrderDetailPage = () => {
             <div className="flex items-center gap-3 w-full sm:w-auto border-b border-white/20 sm:border-none pb-6 sm:pb-0 justify-center sm:justify-start">
               <DollarSign size={32} className="text-primary" />
               <div className="text-left">
-                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">
+                <p className="text-xs font-black text-gray-400 uppercase tracking-widest mb-1">
                   {t("order_detail_thanks")}
                 </p>
                 <p className="text-sm font-bold">{t("order_detail_hope_enjoy")}</p>
@@ -1071,7 +1177,7 @@ const OrderDetailPage = () => {
                   <label className="text-xs font-black uppercase tracking-widest text-gray-500">
                     Hình ảnh / Video thực tế (Tối đa 5)
                   </label>
-                  <span className="text-[11px] font-semibold text-gray-400">
+                  <span className="text-xs font-semibold text-gray-400">
                     {existingMediaUrls.length + reviewMediaFiles.length}/5
                   </span>
                 </div>
@@ -1089,7 +1195,7 @@ const OrderDetailPage = () => {
                         <button
                           type="button"
                           onClick={() => setExistingMediaUrls((prev) => prev.filter((_, i) => i !== idx))}
-                          className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center text-[10px]"
+                          className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center text-xs"
                         >
                           <X size={12} />
                         </button>
@@ -1110,7 +1216,7 @@ const OrderDetailPage = () => {
                         <button
                           type="button"
                           onClick={() => setReviewMediaFiles((prev) => prev.filter((_, i) => i !== idx))}
-                          className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center text-[10px]"
+                          className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center text-xs"
                         >
                           <X size={12} />
                         </button>

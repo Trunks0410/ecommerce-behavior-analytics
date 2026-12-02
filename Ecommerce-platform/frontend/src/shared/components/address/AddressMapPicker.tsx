@@ -193,7 +193,7 @@ export const AddressMapPicker: React.FC<AddressMapPickerProps> = ({
 
       <div ref={mapContainerRef} className="w-full h-56 z-0" />
 
-      <div className="px-3.5 py-2 bg-gray-50/80 dark:bg-slate-800/50 border-t border-gray-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-slate-400">
+      <div className="px-3.5 py-2 bg-gray-50/80 dark:bg-slate-800/50 border-t border-gray-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500 dark:text-slate-400">
         <span>{geoStatus || "Kéo thả ghim đỏ hoặc chạm vào bản đồ để ghim chính xác."}</span>
         <span className="font-mono font-semibold text-gray-700 dark:text-slate-300">
           {coords.lat.toFixed(5)}, {coords.lng.toFixed(5)}

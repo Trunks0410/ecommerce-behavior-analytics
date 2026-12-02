@@ -5,6 +5,12 @@
 @theme {
   --font-sans: 'Inter', 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-serif: 'Lora', 'Be Vietnam Pro', Georgia, serif;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.35;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
   --color-primary: #ee4d2d; /* Shopee Vibrant Orange */
   --color-primary-hover: #d03e1e;
   --color-primary-dark: #c23517;
@@ -37,6 +43,7 @@
 body {
   background-color: var(--color-bg-main);
   color: var(--color-text-main);
+  font-size: 15px;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   transition: background-color 0.25s ease, color 0.25s ease;
@@ -86,7 +93,7 @@ h1, h2, h3, h4, h5, h6 {
   }
 
   .shopee-badge {
-    @apply px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-xs bg-[#fef0ed] text-[#ee4d2d] border border-[#ee4d2d]/30;
+    @apply px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wider rounded-xs bg-[#fef0ed] text-[#ee4d2d] border border-[#ee4d2d]/30;
   }
 
   /* Shopee Box (Container / Panel) System */
@@ -194,23 +201,46 @@ h1, h2, h3, h4, h5, h6 {
   opacity: 1 !important;
 }
 
-/* Custom Scrollbar */
+/* Custom Scrollbar (tinh gọn, bo tròn, nền trong suốt cho cả ngang & dọc) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(15, 23, 42, 0.2) transparent;
+}
+
+.dark * {
+  scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+}
+
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
+
 ::-webkit-scrollbar-track {
-  background: var(--color-bg-main);
+  background: transparent;
+  margin: 4px;
 }
+
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.2);
+  border-radius: 9999px;
+  transition: background-color 0.2s ease;
 }
-.dark ::-webkit-scrollbar-thumb {
-  background: #475569;
-}
+
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: rgba(15, 23, 42, 0.38);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.48);
 }
 
 /* ==========================================================================

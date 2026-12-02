@@ -242,7 +242,7 @@ export const isManager = async (req, res, next) => {
     req.currentUser = user;
 
     // Cho phép Root Admin hoặc bất kỳ ai có ít nhất 1 quyền quản trị (khác rỗng)
-    if (isRootAdmin || actions.size > 0 || user.role?.role_name === "manager") {
+    if (isRootAdmin || actions.size > 0) {
       return next();
     }
 

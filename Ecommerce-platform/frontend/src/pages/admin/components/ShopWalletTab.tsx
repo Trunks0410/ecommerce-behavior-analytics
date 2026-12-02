@@ -91,102 +91,107 @@ export const ShopWalletTab = ({ showToast, showConfirm }: ShopWalletTabProps) =>
          </div>
 
          {/* Summary Cards */}
-         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             {[
-               { label: "Tổng số shop", value: totalShops, icon: <Store className="text-purple-500" /> },
-               { label: "Tổng đơn hoàn tất", value: totalOrders, icon: <CheckCircle2 className="text-blue-500" /> },
+               { label: "Tổng số shop", value: totalShops, icon: <Store className="text-[#F97316]" /> },
+               { label: "Tổng đơn hoàn tất", value: totalOrders, icon: <CheckCircle2 className="text-emerald-600" /> },
                { label: "Doanh thu tạm giữ", value: `${fmt(totalPending)}₫`, icon: <Clock className="text-amber-500" /> },
-               { label: "Số dư khả dụng", value: `${fmt(totalAvailable)}₫`, icon: <Wallet className="text-green-500" /> },
+               { label: "Số dư khả dụng", value: `${fmt(totalAvailable)}₫`, icon: <Wallet className="text-emerald-600" /> },
             ].map((s, i) => (
-               <div key={i} className="bg-white border-2 border-black rounded-3xl p-6 shadow-sm flex items-center gap-4 group hover:shadow-brutal transition-all cursor-default">
-                  <div className="w-12 h-12 bg-gray-50 border-2 border-black/5 rounded-2xl flex items-center justify-center group-hover:bg-black group-hover:text-white transition-all shrink-0">{s.icon}</div>
-                  <div>
-                     <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest leading-none mb-1.5">{s.label}</p>
-                     <p className="text-xl font-black tracking-tighter leading-none">{s.value}</p>
+               <div key={i} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs flex items-center gap-4">
+                  <div className="w-11 h-11 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-center shrink-0">{s.icon}</div>
+                  <div className="min-w-0">
+                     <p className="text-xs font-bold text-slate-500 uppercase tracking-wider leading-tight mb-1">{s.label}</p>
+                     <p className="text-xl font-bold text-[#1E293B] tracking-tight leading-none">{s.value}</p>
                   </div>
                </div>
             ))}
          </div>
 
-         {/* Wallets Table */}
-         <div className="bg-white border-2 border-black rounded-[2.5rem] overflow-hidden shadow-sm">
+         {/* Wallets Table - No horizontal scroll */}
+         <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
             {loading ? (
                <div className="flex items-center justify-center py-20">
-                  <Loader2 size={32} className="animate-spin text-gray-400" />
+                  <Loader2 size={32} className="animate-spin text-[#F97316]" />
                </div>
             ) : filteredWallets.length === 0 ? (
                <div className="text-center py-20">
-                  <Store size={48} className="mx-auto text-gray-300 mb-4" />
-                  <p className="text-gray-400 font-black text-xs uppercase tracking-widest">Không tìm thấy gian hàng nào</p>
+                  <Store size={48} className="mx-auto text-slate-300 mb-4" />
+                  <p className="text-slate-400 font-bold text-xs uppercase tracking-wider">Không tìm thấy gian hàng nào</p>
                </div>
             ) : (
-               <div className="overflow-x-auto">
-                  <table className="w-full text-left">
+               <div className="w-full">
+                  <table className="w-full text-left border-collapse">
                      <thead>
-                        <tr className="border-b-2 border-black/5 bg-gray-50/50 text-[10px] font-black uppercase tracking-widest text-gray-400">
-                           <th className="px-6 py-5">Gian hàng</th>
-                           <th className="px-6 py-5 text-center">Đơn hàng</th>
-                           <th className="px-6 py-5 text-right">Tổng thu hộ</th>
-                           <th className="px-6 py-5 text-right">Trừ phí ship (30k/đơn)</th>
-                           <th className="px-6 py-5 text-right">Tạm giữ (Đóng băng)</th>
-                           <th className="px-6 py-5 text-right">Khả dụng (Ví shop)</th>
-                           <th className="px-6 py-5 text-center">Trạng thái giải ngân</th>
-                           <th className="px-6 py-5 text-center">Thao tác</th>
+                        <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                           <th className="px-4 py-3.5">Gian hàng</th>
+                           <th className="px-3 py-3.5 text-center whitespace-nowrap">Hôm nay</th>
+                           <th className="px-3 py-3.5 text-right whitespace-nowrap">Tổng thu hộ</th>
+                           <th className="px-3 py-3.5 text-right whitespace-nowrap">Phí ship</th>
+                           <th className="px-3 py-3.5 text-right whitespace-nowrap">Tạm giữ</th>
+                           <th className="px-3 py-3.5 text-right whitespace-nowrap">Khả dụng</th>
+                           <th className="px-3 py-3.5 text-center whitespace-nowrap">Trạng thái</th>
+                           <th className="px-4 py-3.5 text-center whitespace-nowrap">Thao tác</th>
                         </tr>
                      </thead>
-                     <tbody className="divide-y-2 divide-black/5">
+                     <tbody className="divide-y divide-slate-100">
                         {filteredWallets.map((wallet) => {
                            const isPending = wallet.pending_balance > 0;
                            const hasOrders = wallet.order_count > 0;
-                           
+
                            return (
-                              <tr key={wallet.shop_id} className="hover:bg-red-50/30 transition-colors">
-                                 <td className="px-6 py-5">
-                                    <div className="flex items-center gap-3">
-                                       <div className="w-9 h-9 rounded-xl bg-gray-100 border-2 border-black/10 flex items-center justify-center overflow-hidden shrink-0">
-                                          {wallet.shop_logo ? <img src={wallet.shop_logo} alt="" className="w-full h-full object-cover" /> : <Store size={16} className="text-gray-400" />}
+                              <tr key={wallet.shop_id} className="hover:bg-orange-50/30 transition-colors">
+                                 <td className="px-4 py-3.5">
+                                    <div className="flex items-center gap-2.5">
+                                       <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
+                                          {wallet.shop_logo ? <img src={wallet.shop_logo} alt="" className="w-full h-full object-cover" /> : <Store size={14} className="text-slate-400" />}
                                        </div>
-                                       <div>
-                                          <p className="text-sm font-black text-black">{wallet.shop_name}</p>
-                                          <p className="text-[9px] text-gray-400 font-bold font-mono">ID: #{wallet.shop_id}</p>
+                                       <div className="min-w-0">
+                                          <p className="text-xs font-bold text-[#1E293B] truncate">{wallet.shop_name}</p>
+                                          <p className="text-[11px] text-slate-400 font-medium">ID #{wallet.shop_id} · {wallet.order_count} đơn</p>
                                        </div>
                                     </div>
                                  </td>
-                                 <td className="px-6 py-5 text-center font-bold text-gray-700">
-                                    {wallet.order_count}
+                                 <td className="px-3 py-3.5 text-center whitespace-nowrap">
+                                    <div className="text-xs font-bold text-[#1E293B]">{wallet.today_order_count || 0} đơn</div>
+                                    <div className="text-[11px] text-slate-500">{fmt(wallet.today_revenue || 0)}₫</div>
                                  </td>
-                                 <td className="px-6 py-5 text-right font-black text-black">
+                                 <td className="px-3 py-3.5 text-right font-semibold text-xs text-[#1E293B] whitespace-nowrap">
                                     {fmt(wallet.total_revenue)}₫
                                  </td>
-                                 <td className="px-6 py-5 text-right font-bold text-red-500">
+                                 <td className="px-3 py-3.5 text-right font-semibold text-xs text-rose-600 whitespace-nowrap">
                                     -{fmt(wallet.total_shipping_fee)}₫
                                  </td>
-                                 <td className="px-6 py-5 text-right font-black text-amber-600">
+                                 <td className="px-3 py-3.5 text-right font-semibold text-xs text-amber-600 whitespace-nowrap">
                                     {fmt(wallet.pending_balance)}₫
                                  </td>
-                                 <td className="px-6 py-5 text-right font-black text-green-600">
+                                 <td className="px-3 py-3.5 text-right font-bold text-xs text-emerald-600 whitespace-nowrap">
                                     {fmt(wallet.available_balance)}₫
                                  </td>
-                                 <td className="px-6 py-5 text-center">
+                                 <td className="px-3 py-3.5 text-center whitespace-nowrap">
                                     {isPending ? (
-                                       <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2.5 py-1 rounded-full border-2 border-black bg-amber-100 text-amber-800">
-                                          <Clock size={10} /> Chờ giải ngân
+                                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full border border-amber-200 bg-amber-50 text-amber-700 whitespace-nowrap">
+                                          <Clock size={11} /> Chờ giải ngân
                                        </span>
                                     ) : hasOrders ? (
-                                       <span className="inline-flex items-center gap-1 text-[9px] font-black uppercase px-2.5 py-1 rounded-full border-2 border-black bg-green-100 text-green-800">
-                                          <CheckCircle2 size={10} /> Đã giải ngân
+                                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 whitespace-nowrap">
+                                          <CheckCircle2 size={11} /> Đã giải ngân
                                        </span>
                                     ) : (
-                                       <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase px-2.5 py-1 rounded-full border-2 border-black bg-gray-100 text-gray-400">
-                                          Không giao dịch
+                                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full border border-slate-200 bg-slate-100 text-slate-500 whitespace-nowrap">
+                                          Chưa phát sinh
                                        </span>
                                     )}
                                  </td>
-                                 <td className="px-6 py-5 text-center">
+                                 <td className="px-4 py-3.5 text-center whitespace-nowrap">
                                     <button
                                        disabled={!isPending}
                                        onClick={() => handleDisburse(wallet.shop_id, wallet.shop_name, wallet.pending_balance)}
-                                       className={`px-3 py-2 border-2 border-black rounded-xl font-black text-[9px] uppercase tracking-widest bg-primary text-black hover:bg-black hover:text-white transition-all shadow-subtle active:translate-y-[1px] disabled:opacity-30 disabled:pointer-events-none`}
+                                       className={`px-3 py-1.5 rounded-lg font-semibold text-xs transition-all whitespace-nowrap cursor-pointer ${
+                                          isPending
+                                             ? "bg-[#F97316] text-white hover:bg-orange-600 shadow-2xs"
+                                             : "bg-slate-100 text-slate-400 cursor-not-allowed"
+                                       }`}
                                     >
                                        Giải ngân
                                     </button>

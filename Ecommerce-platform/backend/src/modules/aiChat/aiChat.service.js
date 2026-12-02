@@ -1,3 +1,4 @@
+import { Op } from "sequelize";
 import db from "../../database/models/index.js";
 import axios from "axios";
 

@@ -1,7 +1,10 @@
+import { Op } from "sequelize";
 import db from "../../database/models/index.js";
 import cartService from "../cart/cart.service.js";
 import notificationService from "../notification/notification.service.js";
-import { createUteExpressShipment } from "../shipment/shipment.service.js";
+import translateService from "../translate/translate.service.js";
+import { createGhnShipment } from "../shipment/ghn.service.js";
+import { UTE_STATES, UPDATE_SOURCES, COD_RECONCILIATION_STATUS } from "../shipment/uteStateMachine.js";
 
 const generateOrderCode = (prefix = "ORD") => {
   const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
@@ -29,6 +32,57 @@ const getDescendantCategories = async (categoryId) => {
   }
 
   return descendants;
+};
+
+const validateAndComputeCoupon = async ({ userId, coupon, code, subtotal, items, label }) => {
+  if (!coupon || coupon.deleted_at) {
+    throw new Error(`${label} ${code} không tồn tại hoặc không hợp lệ`);
+  }
+
+  const now = new Date();
+  if (coupon.start_date && new Date(coupon.start_date) > now) {
+    throw new Error(`${label} ${code} chưa đến thời gian sử dụng`);
+  }
+  if (coupon.end_date && new Date(coupon.end_date) < now) {
+    throw new Error(`${label} ${code} đã hết hạn sử dụng`);
+  }
+  if (coupon.usage_limit !== null && coupon.usage_limit !== undefined && coupon.used_count >= coupon.usage_limit) {
+    throw new Error(`${label} ${code} đã hết lượt sử dụng`);
+  }
+
+  const userCoupon = await db.UserCoupon.findOne({
+    where: { user_id: userId, coupon_id: coupon.id },
+  });
+  if (userCoupon?.is_used) {
+    throw new Error(`Bạn đã sử dụng ${label.toLowerCase()} ${code} rồi`);
+  }
+  if (!userCoupon) {
+    throw new Error(`Bạn chưa lưu ${label.toLowerCase()} ${code}. Vui lòng lưu mã trước khi sử dụng.`);
+  }
+
+  let validSubtotal = subtotal;
+  if (coupon.category_id) {
+    validSubtotal = 0;
+    const validCategoryIds = await getDescendantCategories(coupon.category_id);
+    for (const item of items) {
+      if (validCategoryIds.includes(item.category_id)) {
+        validSubtotal += item.total_price;
+      }
+    }
+    if (validSubtotal === 0) {
+      throw new Error(`${label} ${code} không áp dụng cho danh mục sản phẩm bạn đang mua`);
+    }
+  }
+
+  if (validSubtotal < Number(coupon.min_order_amount || 0)) {
+    throw new Error(`Đơn hàng chưa đạt mức tối thiểu ${Number(coupon.min_order_amount).toLocaleString("vi-VN")}₫ để áp dụng ${label.toLowerCase()} ${code}`);
+  }
+
+  const rawDiscount =
+    coupon.discount_type === "PERCENT"
+      ? (validSubtotal * Number(coupon.discount_value)) / 100
+      : Number(coupon.discount_value);
+  return coupon.max_discount ? Math.min(rawDiscount, Number(coupon.max_discount)) : rawDiscount;
 };
 
 const calculateCheckout = async (userId, { items, platformCouponCode, shopCoupons, usePoints }) => {
@@ -110,47 +164,21 @@ const calculateCheckout = async (userId, { items, platformCouponCode, shopCoupon
 
   // 2. Apply Shop Coupons
   if (shopCoupons && Object.keys(shopCoupons).length > 0) {
-    for (const [shopId, code] of Object.entries(shopCoupons)) {
+    for (const [shopId, rawCode] of Object.entries(shopCoupons)) {
+      const code = typeof rawCode === "string" ? rawCode.trim() : "";
+      if (!code) continue;
       if (shopsData[shopId]) {
         const coupon = await db.Coupon.findOne({ where: { code, shop_id: shopId } });
-        if (coupon) {
-          if (coupon.usage_limit && coupon.used_count >= coupon.usage_limit) {
-            throw new Error(`Mã giảm giá ${code} đã hết lượt sử dụng`);
-          }
-          
-          // Kiểm tra xem user đã lưu mã này chưa (trừ khi dùng guest/không bắt buộc)
-          const isSaved = await db.UserCoupon.findOne({
-            where: { user_id: userId, coupon_id: coupon.id, is_used: false }
-          });
-          if (!isSaved) {
-            throw new Error(`Bạn chưa lưu mã giảm giá ${code}. Vui lòng lưu mã trước khi sử dụng.`);
-          }
-
-          let validShopSubtotal = shopsData[shopId].subtotal;
-
-          // Nếu có giới hạn danh mục
-          if (coupon.category_id) {
-            validShopSubtotal = 0;
-            const validCategoryIds = await getDescendantCategories(coupon.category_id);
-            for (const item of shopsData[shopId].items) {
-              if (validCategoryIds.includes(item.category_id)) {
-                validShopSubtotal += item.total_price;
-              }
-            }
-          }
-
-          if (validShopSubtotal >= coupon.min_order_amount) {
-            const discount = coupon.discount_type === 'PERCENT'
-              ? (validShopSubtotal * Number(coupon.discount_value) / 100)
-              : Number(coupon.discount_value);
-            shopsData[shopId].shop_discount = coupon.max_discount ? Math.min(discount, Number(coupon.max_discount)) : discount;
-            shopsData[shopId].shop_coupon_id = coupon.id;
-          } else if (coupon.category_id && validShopSubtotal === 0) {
-            throw new Error(`Mã giảm giá ${code} không áp dụng cho danh mục sản phẩm bạn đang mua từ shop này`);
-          } else {
-            throw new Error(`Đơn hàng từ shop chưa đạt mức tối thiểu ${coupon.min_order_amount}₫ để áp dụng mã giảm giá ${code}`);
-          }
-        }
+        const discount = await validateAndComputeCoupon({
+          userId,
+          coupon,
+          code,
+          subtotal: shopsData[shopId].subtotal,
+          items: shopsData[shopId].items,
+          label: "Mã giảm giá",
+        });
+        shopsData[shopId].shop_discount = discount;
+        shopsData[shopId].shop_coupon_id = coupon.id;
       }
     }
   }
@@ -170,46 +198,18 @@ const calculateCheckout = async (userId, { items, platformCouponCode, shopCoupon
   // 4. Apply Platform Coupon
   let platformDiscount = 0;
   let platformCouponObj = null;
-  if (platformCouponCode) {
-    platformCouponObj = await db.Coupon.findOne({ where: { code: platformCouponCode, shop_id: null } });
-    if (platformCouponObj) {
-      if (platformCouponObj.usage_limit && platformCouponObj.used_count >= platformCouponObj.usage_limit) {
-        throw new Error(`Mã giảm giá sàn ${platformCouponCode} đã hết lượt sử dụng`);
-      }
-
-      const isSaved = await db.UserCoupon.findOne({
-        where: { user_id: userId, coupon_id: platformCouponObj.id, is_used: false }
-      });
-      if (!isSaved) {
-        throw new Error(`Bạn chưa lưu mã giảm giá sàn ${platformCouponCode}. Vui lòng lưu mã trước khi sử dụng.`);
-      }
-
-      let validSubtotal = parentSubtotal;
-
-      // Nếu có giới hạn danh mục
-      if (platformCouponObj.category_id) {
-        validSubtotal = 0;
-        const validCategoryIds = await getDescendantCategories(platformCouponObj.category_id);
-        for (const shop of Object.values(shopsData)) {
-          for (const item of shop.items) {
-            if (validCategoryIds.includes(item.category_id)) {
-              validSubtotal += item.total_price;
-            }
-          }
-        }
-      }
-
-      if (validSubtotal >= platformCouponObj.min_order_amount) {
-        const discount = platformCouponObj.discount_type === 'PERCENT'
-          ? (validSubtotal * Number(platformCouponObj.discount_value) / 100)
-          : Number(platformCouponObj.discount_value);
-        platformDiscount = platformCouponObj.max_discount ? Math.min(discount, Number(platformCouponObj.max_discount)) : discount;
-      } else if (platformCouponObj.category_id && validSubtotal === 0) {
-        throw new Error("Mã giảm giá sàn không áp dụng cho danh mục sản phẩm bạn đang mua");
-      } else {
-        throw new Error(`Đơn hàng chưa đạt mức tối thiểu ${platformCouponObj.min_order_amount}₫ để áp dụng mã giảm giá này`);
-      }
-    }
+  if (platformCouponCode && String(platformCouponCode).trim()) {
+    const cleanPlatformCode = String(platformCouponCode).trim();
+    platformCouponObj = await db.Coupon.findOne({ where: { code: cleanPlatformCode, shop_id: null } });
+    const allItems = Object.values(shopsData).flatMap((s) => s.items);
+    platformDiscount = await validateAndComputeCoupon({
+      userId,
+      coupon: platformCouponObj,
+      code: cleanPlatformCode,
+      subtotal: parentSubtotal,
+      items: allItems,
+      label: "Mã giảm giá sàn",
+    });
   }
 
   // 5. Apply Points
@@ -273,7 +273,18 @@ const calculateCheckout = async (userId, { items, platformCouponCode, shopCoupon
 };
 
 const createOrder = async (userId, data) => {
-  const { paymentMethod = "COD", addressId, platformCouponCode, shopCoupons, items, usePoints, note } = data;
+  const {
+    paymentMethod = "COD",
+    addressId,
+    platformCouponCode,
+    shopCoupons,
+    items,
+    usePoints,
+    note,
+    shippingProvider = "UTE_EXPRESS",
+  } = data;
+  // Hợp nhất còn 1 đơn vị vận chuyển duy nhất: UTE Express (lõi GHN Sandbox)
+  const resolvedShippingProvider = "UTE_EXPRESS";
 
   const calcResult = await calculateCheckout(userId, { items, platformCouponCode, shopCoupons, usePoints });
   
@@ -375,6 +386,7 @@ const createOrder = async (userId, data) => {
         parent_order_id: parentOrder.id,
         shop_id: shop.shop_id,
         shop_order_code: generateOrderCode("SHOP"),
+        shipping_provider: resolvedShippingProvider,
         subtotal: shop.subtotal,
         shipping_fee: shop.shipping_fee,
         discount_amount: totalShopAndGlobalDiscount,
@@ -388,6 +400,7 @@ const createOrder = async (userId, data) => {
           "parent_order_id",
           "shop_id",
           "shop_order_code",
+          "shipping_provider",
           "subtotal",
           "shipping_fee",
           "discount_amount",
@@ -476,24 +489,39 @@ const createOrder = async (userId, data) => {
     });
 
     if (appliedCouponIds.length > 0) {
-      await db.Coupon.increment("used_count", {
-        by: 1,
-        where: { id: { [db.Sequelize.Op.in]: appliedCouponIds } },
-        transaction
-      });
-
-      // Đánh dấu mã đã sử dụng trong UserCoupon
-      await db.UserCoupon.update(
-        { is_used: true, used_at: new Date() },
-        { 
-          where: { 
-            user_id: userId, 
-            coupon_id: { [db.Sequelize.Op.in]: appliedCouponIds },
-            is_used: false
-          },
-          transaction
+      for (const couponId of appliedCouponIds) {
+        const [affectedCoupon] = await db.Coupon.update(
+          { used_count: db.Sequelize.literal("used_count + 1") },
+          {
+            where: {
+              id: couponId,
+              [Op.or]: [
+                { usage_limit: null },
+                { used_count: { [Op.lt]: db.Sequelize.col("usage_limit") } },
+              ],
+            },
+            transaction,
+          }
+        );
+        if (affectedCoupon === 0) {
+          throw new Error("Mã giảm giá vừa hết lượt sử dụng. Vui lòng kiểm tra lại.");
         }
-      );
+
+        const [affectedUserCoupon] = await db.UserCoupon.update(
+          { is_used: true, used_at: new Date() },
+          {
+            where: {
+              user_id: userId,
+              coupon_id: couponId,
+              is_used: false,
+            },
+            transaction,
+          }
+        );
+        if (affectedUserCoupon === 0) {
+          throw new Error("Mã giảm giá này đã được sử dụng hoặc chưa được lưu.");
+        }
+      }
     }
 
     await transaction.commit();
@@ -605,11 +633,41 @@ const createOrder = async (userId, data) => {
     }
   }
 
+  // Dịch tên sản phẩm & màu sắc trong order_items sang tiếng Việt để đồng bộ hiển thị
+  const plainOrders = rows.map((r) => (typeof r.toJSON === "function" ? r.toJSON() : r));
+  try {
+    const textsToTranslate = [];
+    const textTargets = [];
+    plainOrders.forEach((ord) => {
+      (ord.items || []).forEach((item) => {
+        if (item.product_name && typeof item.product_name === "string") {
+          textsToTranslate.push(item.product_name);
+          textTargets.push({ item, field: "product_name" });
+        }
+        if (item.color && typeof item.color === "string" && item.color !== "Mặc định") {
+          textsToTranslate.push(item.color);
+          textTargets.push({ item, field: "color" });
+        }
+      });
+    });
+
+    if (textsToTranslate.length > 0) {
+      const translated = await translateService.translateTexts(textsToTranslate, "vi");
+      textTargets.forEach((target, idx) => {
+        if (translated[idx]) {
+          target.item[target.field] = translated[idx];
+        }
+      });
+    }
+  } catch (translateErr) {
+    console.warn("Order items translation warning:", translateErr.message);
+  }
+
   return {
     total: count,
     totalPages: Math.ceil(count / limit),
     currentPage: parseInt(page),
-    orders: rows,
+    orders: plainOrders,
   };
 };
 
@@ -803,13 +861,16 @@ const updateOrderStatus = async (shopOrderId, userId, newStatus, role, note = nu
     throw new Error("Shipper phải sử dụng tính năng cập nhật Vận đơn");
   }
 
+  if (newStatus === "DELIVERED" && ["vendor", "user"].includes(role)) {
+    throw new Error("Trạng thái giao hàng thành công chỉ được cập nhật tự động từ đơn vị vận chuyển UTE Express.");
+  }
+
   const oldStatus = shopOrder.status;
   const updateData = { status: newStatus };
 
   if (newStatus === "SHIPPING" && oldStatus !== "SHIPPING") {
-    if (options.shippingProvider !== "UTE_EXPRESS") {
-      throw new Error("Vui lòng chọn UTE Express trước khi bàn giao đơn hàng.");
-    }
+    const provider = "UTE_EXPRESS";
+    updateData.shipping_provider = provider;
 
     const shop = await db.Shop.findByPk(shopOrder.shop_id);
     const pickupAddress = shop
@@ -819,7 +880,7 @@ const updateOrderStatus = async (shopOrderId, userId, newStatus, role, note = nu
         })
       : null;
     if (!pickupAddress) {
-      throw new Error("Cửa hàng cần có địa chỉ lấy hàng trước khi bàn giao cho UTE Express.");
+      throw new Error("Cửa hàng cần có địa chỉ lấy hàng trước khi bàn giao đơn vị vận chuyển.");
     }
 
     const recipientAddress = shopOrder.parentOrder?.address_id
@@ -827,29 +888,90 @@ const updateOrderStatus = async (shopOrderId, userId, newStatus, role, note = nu
       : null;
     const shippingAddress = shopOrder.parentOrder?.shipping_address || "";
     const addressParts = shippingAddress.split(",").map((part) => part.trim());
-    const recipientName = recipientAddress?.receiver_name || addressParts[0];
-    const recipientPhone = recipientAddress?.phone || addressParts[1];
+    const recipientName = recipientAddress?.receiver_name || addressParts[0] || "Khách hàng";
+    const recipientPhone = recipientAddress?.phone || addressParts[1] || "0900000000";
     const recipientAddressText = recipientAddress
       ? [recipientAddress.street, recipientAddress.ward, recipientAddress.district, recipientAddress.province]
           .filter(Boolean)
           .join(", ")
       : addressParts.slice(2).filter(Boolean).join(", ");
 
-    await createUteExpressShipment({
+    const shipmentPayload = {
       orderReference: shopOrder.shop_order_code,
       pickupName: pickupAddress.receiver_name || shop.shop_name,
       pickupPhone: pickupAddress.phone || "0900000000",
       pickupAddress: [pickupAddress.street, pickupAddress.ward, pickupAddress.district, pickupAddress.province]
         .filter(Boolean)
         .join(", "),
+      pickupProvince: pickupAddress.province || "TP. Hồ Chí Minh",
+      pickupDistrict: pickupAddress.district || "Quận 1",
+      pickupWard: pickupAddress.ward || "Phường Bến Nghé",
       pickupArea: pickupAddress.district || pickupAddress.ward || pickupAddress.province || "TP. Hồ Chí Minh",
       recipientName,
       recipientPhone,
       recipientAddress: recipientAddressText,
+      recipientProvince: recipientAddress?.province || "",
+      recipientDistrict: recipientAddress?.district || "",
+      recipientWard: recipientAddress?.ward || "",
       deliveryNote: note || shopOrder.parentOrder?.note,
+      note: note || shopOrder.parentOrder?.note,
       paymentMethod: shopOrder.parentOrder?.payment_method === "COD" ? "COD" : "PREPAID",
       codAmount: shopOrder.parentOrder?.payment_method === "COD" ? Number(shopOrder.final_amount) : 0,
       shippingFee: Number(shopOrder.shipping_fee),
+      items: (shopOrder.items || []).map((it) => ({
+        name: it.product_name,
+        sku: it.sku,
+        quantity: it.quantity,
+        price: it.unit_price,
+      })),
+    };
+
+    const ghnRes = await createGhnShipment(shipmentPayload);
+    const isCodOrder = shopOrder.parentOrder?.payment_method === "COD";
+    const codAmount = isCodOrder ? Number(shopOrder.final_amount || 0) : 0;
+    const now = new Date();
+    const [localShipment, created] = await db.Shipment.findOrCreate({
+      where: { shop_order_id: shopOrder.id },
+      defaults: {
+        shop_order_id: shopOrder.id,
+        tracking_number: ghnRes.trackingNumber,
+        status: UTE_STATES.AWAITING_PICKUP,
+        carrier_code: "GHN",
+        ghn_status: "ready_to_pick",
+        status_source: UPDATE_SOURCES.INTERNAL,
+        last_event_at: now,
+        last_synced_at: now,
+        shipping_fee: ghnRes.shippingFee || Number(shopOrder.shipping_fee || 0),
+        estimated_delivery_date: ghnRes.expectedDeliveryTime || null,
+        cod_amount: codAmount,
+        cod_reconciliation_status: isCodOrder
+          ? COD_RECONCILIATION_STATUS.PENDING
+          : COD_RECONCILIATION_STATUS.NOT_COD,
+      },
+    });
+    if (!created) {
+      await localShipment.update({
+        tracking_number: ghnRes.trackingNumber,
+        status: UTE_STATES.AWAITING_PICKUP,
+        carrier_code: "GHN",
+        ghn_status: "ready_to_pick",
+        status_source: UPDATE_SOURCES.INTERNAL,
+        last_event_at: now,
+        last_synced_at: now,
+        last_sync_error: null,
+        shipping_fee: ghnRes.shippingFee || localShipment.shipping_fee,
+        estimated_delivery_date: ghnRes.expectedDeliveryTime || localShipment.estimated_delivery_date,
+        cod_amount: codAmount,
+      });
+    }
+    await db.ShipmentHistory.create({
+      shipment_id: localShipment.id,
+      status: UTE_STATES.AWAITING_PICKUP,
+      ghn_status: "ready_to_pick",
+      source: UPDATE_SOURCES.INTERNAL,
+      note: `Đã tạo vận đơn UTE Express thành công (${ghnRes.trackingNumber}).`,
+      description: "Đã tạo vận đơn UTE Express, chờ bưu tá đến lấy hàng.",
+      event_time: now,
     });
     updateData.shipper_id = null;
   }
@@ -940,8 +1062,8 @@ const updateOrderStatus = async (shopOrderId, userId, newStatus, role, note = nu
       await db.User.increment('loyalty_points', { by: shopOrder.points_used, where: { id: shopOrder.parentOrder.user_id } });
     }
     
-    // CASH REFUND FOR CANCELLED (Convert to loyalty points)
-    if (newStatus === "CANCELLED" && shopOrder.parentOrder && shopOrder.parentOrder.payment_method !== "COD") {
+    // CASH REFUND FOR CANCELLED OR RETURNED PREPAID ORDER (Convert to loyalty points)
+    if ((newStatus === "CANCELLED" || newStatus === "RETURNED") && shopOrder.parentOrder && shopOrder.parentOrder.payment_method !== "COD") {
       if (shopOrder.parentOrder.payment_status !== "REFUNDED") {
         const redeemRateSetting = await db.SystemSetting.findOne({ where: { setting_key: 'LOYALTY_POINT_REDEEM_RATE' } });
         const redeemRate = redeemRateSetting ? Number(redeemRateSetting.setting_value) : 100;
@@ -965,7 +1087,7 @@ const updateOrderStatus = async (shopOrderId, userId, newStatus, role, note = nu
 
     if (newStatus === "RETURNED") {
       try {
-        returnService = (await import("./returnService.js")).default;
+        returnService = (await import("../return/return.service.js")).default;
         returnRequest = await db.ReturnRequest.findOne({
           where: { shop_order_id: shopOrderId, status: ["APPROVED_BY_SHOP", "RESOLVED_BY_ADMIN"] },
           include: [
@@ -1266,11 +1388,41 @@ const getShipperOrders = async (userId, { page = 1, limit = 10, status }) => {
     distinct: true,
   });
 
+  // Dịch tên sản phẩm & màu sắc trong order_items sang tiếng Việt để đồng bộ hiển thị
+  const plainOrders = rows.map((r) => (typeof r.toJSON === "function" ? r.toJSON() : r));
+  try {
+    const textsToTranslate = [];
+    const textTargets = [];
+    plainOrders.forEach((ord) => {
+      (ord.items || []).forEach((item) => {
+        if (item.product_name && typeof item.product_name === "string") {
+          textsToTranslate.push(item.product_name);
+          textTargets.push({ item, field: "product_name" });
+        }
+        if (item.color && typeof item.color === "string" && item.color !== "Mặc định") {
+          textsToTranslate.push(item.color);
+          textTargets.push({ item, field: "color" });
+        }
+      });
+    });
+
+    if (textsToTranslate.length > 0) {
+      const translated = await translateService.translateTexts(textsToTranslate, "vi");
+      textTargets.forEach((target, idx) => {
+        if (translated[idx]) {
+          target.item[target.field] = translated[idx];
+        }
+      });
+    }
+  } catch (translateErr) {
+    console.warn("Order items translation warning:", translateErr.message);
+  }
+
   return {
     total: count,
     totalPages: Math.ceil(count / limit),
     currentPage: parseInt(page),
-    orders: rows,
+    orders: plainOrders,
   };
 };
 

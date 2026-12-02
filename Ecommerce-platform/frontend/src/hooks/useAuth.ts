@@ -11,7 +11,7 @@ const useAuth = () => {
     useAppSelector((state) => state.auth);
   const queryClient = useQueryClient();
 
-  const handleLogout = async () => {
+  const handleLogout = async (redirectTo: string = "/auth/login") => {
     try {
       await authService.logout();
     } catch {
@@ -19,7 +19,7 @@ const useAuth = () => {
     } finally {
       dispatch(logout());
       queryClient.clear();
-      navigate("/auth/login");
+      navigate(redirectTo);
     }
   };
 

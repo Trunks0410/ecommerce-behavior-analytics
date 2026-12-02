@@ -128,7 +128,7 @@ const Register = () => {
               <h3 className="font-serif italic text-lg font-bold">
                 Better Everyday Shopping
               </h3>
-              <p className="text-[10px] font-bold tracking-widest uppercase mt-0.5">
+              <p className="text-xs font-bold tracking-widest uppercase mt-0.5">
                 MEEMART MARKETPLACE
               </p>
             </div>
@@ -141,7 +141,7 @@ const Register = () => {
               <p className="font-serif italic text-base lg:text-lg mb-3 leading-relaxed">
                 "Mua sắm đúng nơi, đúng nhu cầu, đúng giá — mỗi lần đặt hàng đều dễ dàng hơn."
               </p>
-              <p className="text-[10px] font-bold tracking-widest uppercase">
+              <p className="text-xs font-bold tracking-widest uppercase">
                 — MEEMART MARKETPLACE
               </p>
             </div>
@@ -245,7 +245,7 @@ const Register = () => {
             <div className="mt-4">
               <div className="relative flex items-center justify-center">
                 <div className="absolute border-t border-gray-300 w-full"></div>
-                <span className="bg-white px-4 text-[11px] font-bold text-gray-500 uppercase tracking-widest relative">
+                <span className="bg-white px-4 text-xs font-bold text-gray-500 uppercase tracking-widest relative">
                   HOẶC ĐĂNG KÝ NHANH BẰNG
                 </span>
               </div>

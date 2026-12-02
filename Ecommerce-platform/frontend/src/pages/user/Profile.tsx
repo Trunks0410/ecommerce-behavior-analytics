@@ -456,7 +456,7 @@ const Profile = () => {
                   <span>{t("purchase_orders")}</span>
                 </Link>
                 <button
-                  onClick={handleLogout}
+                  onClick={() => handleLogout()}
                   className="bg-red-50 dark:bg-red-950/40 hover:bg-red-100 text-red-600 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
                   title={t("logout")}
                 >
@@ -586,13 +586,13 @@ const Profile = () => {
             {/* Card Điểm Thưởng & Ví Xu */}
             <div className="bg-gradient-to-br from-amber-500 to-orange-500 text-white rounded-xl p-5 shadow-xs relative overflow-hidden">
               <div className="relative z-10">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-100">
+                <span className="text-xs font-bold uppercase tracking-wider text-amber-100">
                   {t("profile_reward_points")}
                 </span>
                 <div className="text-3xl font-extrabold mt-1">
                   {(profile as any)?.loyalty_points || 0} <span className="text-sm font-semibold">{t("profile_coin_unit")}</span>
                 </div>
-                <p className="text-[11px] text-white/90 mt-1">
+                <p className="text-xs text-white/90 mt-1">
                   {t("profile_reward_desc")}
                 </p>
                 <div className="mt-3">
@@ -833,7 +833,7 @@ const Profile = () => {
                           className="input-modern"
                         />
                         {addressErrors.recipient_name && (
-                          <p className="text-[11px] text-red-500 mt-0.5">
+                          <p className="text-xs text-red-500 mt-0.5">
                             {String(addressErrors.recipient_name.message)}
                           </p>
                         )}
@@ -845,7 +845,7 @@ const Profile = () => {
                           className="input-modern"
                         />
                         {addressErrors.phone_number && (
-                          <p className="text-[11px] text-red-500 mt-0.5">
+                          <p className="text-xs text-red-500 mt-0.5">
                             {String(addressErrors.phone_number.message)}
                           </p>
                         )}
@@ -940,7 +940,7 @@ const Profile = () => {
                               {addr.phone_number}
                             </span>
                             {addr.is_default && (
-                              <span className="bg-[#fef0ed] text-[#ee4d2d] border border-[#ee4d2d]/30 text-[10px] font-bold px-1.5 py-0.5 rounded-xs">
+                              <span className="bg-[#fef0ed] text-[#ee4d2d] border border-[#ee4d2d]/30 text-xs font-bold px-1.5 py-0.5 rounded-xs">
                                 {t("default_badge")}
                               </span>
                             )}
@@ -1094,11 +1094,11 @@ const Profile = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="p-3 rounded-lg border border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/50">
                       <span className="text-xs font-bold text-orange-600">Voucher 20.000₫</span>
-                      <p className="text-[11px] text-gray-500 mt-0.5">{t("profile_points_redeem_200")}</p>
+                      <p className="text-xs text-gray-500 mt-0.5">{t("profile_points_redeem_200")}</p>
                     </div>
                     <div className="p-3 rounded-lg border border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/50">
                       <span className="text-xs font-bold text-orange-600">Voucher 50.000₫</span>
-                      <p className="text-[11px] text-gray-500 mt-0.5">{t("profile_points_redeem_500")}</p>
+                      <p className="text-xs text-gray-500 mt-0.5">{t("profile_points_redeem_500")}</p>
                     </div>
                   </div>
                 </div>

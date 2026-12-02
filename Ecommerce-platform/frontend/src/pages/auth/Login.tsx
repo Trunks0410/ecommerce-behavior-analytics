@@ -4,7 +4,8 @@ import { useDispatch } from "react-redux";
 import { Button } from "@/shared/components/ui/Button";
 import { Input } from "@/shared/components/ui/Input";
 import { Card } from "@/shared/components/ui/Card";
-import { loginThunk, googleLoginThunk } from "@/app/stores/slices/authSlice";
+import { loginThunk, googleLoginThunk, logout } from "@/app/stores/slices/authSlice";
+import { authService } from "@/services/authService";
 import type { AppDispatch } from "@/app/stores/store";
 import useAuth from "@/hooks/useAuth";
 import { useGoogleLogin } from "@react-oauth/google";
@@ -26,18 +27,23 @@ const Login = () => {
     password: "",
   });
   const [googleError, setGoogleError] = useState<string | null>(null);
+  const [roleError, setRoleError] = useState<string | null>(null);
 
-  // Nếu đã đăng nhập từ trước → chuyển trang theo vai trò
+  const getRoleName = (user: any) =>
+    typeof user?.role === "string"
+      ? user.role.toLowerCase()
+      : user?.role?.role_name?.toLowerCase();
+
+  // Nếu đã đăng nhập từ trước (trừ admin) → chuyển trang theo vai trò
   useEffect(() => {
     const isAuth = store.getState().auth.isAuthenticated;
     if (isAuth) {
       const user = store.getState().auth.user;
-      const roleName = typeof user?.role === "string"
-        ? user.role.toLowerCase()
-        : user?.role?.role_name?.toLowerCase();
+      const roleName = getRoleName(user);
 
       if (roleName === "admin") {
-        navigate("/admin", { replace: true });
+        // Không chuyển hướng admin từ cổng đăng nhập khách hàng/vendor
+        return;
       } else if (roleName === "vendor") {
         navigate("/vendor", { replace: true });
       } else if (roleName === "shipper") {
@@ -50,6 +56,7 @@ const Login = () => {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { id, value, type, checked } = e.target;
+    setRoleError(null);
     setFormData((prev) => ({
       ...prev,
       [id]: type === "checkbox" ? checked : value,
@@ -62,11 +69,8 @@ const Login = () => {
     if (customRedirect) return sanitizeRedirectUrl(customRedirect, "/");
 
     const user = payload.user;
-    const roleName = typeof user?.role === "string" 
-      ? user.role.toLowerCase() 
-      : user?.role?.role_name?.toLowerCase();
+    const roleName = getRoleName(user);
 
-    if (roleName === "admin") return "/admin";
     if (roleName === "vendor") return "/vendor";
     if (roleName === "shipper") {
       window.location.href = import.meta.env.VITE_SHIPPER_PORTAL_URL || "http://localhost:5174";
@@ -78,6 +82,7 @@ const Login = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setRoleError(null);
     if (!formData.email_or_phone || !formData.password) return;
 
     const result = await dispatch(
@@ -87,8 +92,16 @@ const Login = () => {
       }),
     );
 
-    // Sau khi login thành công, navigate theo redirectUrl từ backend
+    // Sau khi login thành công, kiểm tra vai trò và navigate
     if (loginThunk.fulfilled.match(result)) {
+      const roleName = getRoleName(result.payload.user);
+      if (roleName === "admin") {
+        await authService.logout().catch(() => {});
+        dispatch(logout());
+        setRoleError("Tài khoản Quản trị viên không thể đăng nhập tại cổng Khách hàng / Người bán.");
+        return;
+      }
+
       const token = result.payload.accessToken;
       await cartService.syncGuestCart(token);
       queryClient.invalidateQueries({ queryKey: ["cart"] });
@@ -101,10 +114,19 @@ const Login = () => {
   const handleGoogleLogin = useGoogleLogin({
     onSuccess: async (tokenResponse) => {
       setGoogleError(null);
+      setRoleError(null);
       const result = await dispatch(
         googleLoginThunk(tokenResponse.access_token),
       );
       if (googleLoginThunk.fulfilled.match(result)) {
+        const roleName = getRoleName(result.payload.user);
+        if (roleName === "admin") {
+          await authService.logout().catch(() => {});
+          dispatch(logout());
+          setRoleError("Tài khoản Quản trị viên không thể đăng nhập tại cổng Khách hàng / Người bán.");
+          return;
+        }
+
         const token = result.payload.accessToken;
         await cartService.syncGuestCart(token);
         queryClient.invalidateQueries({ queryKey: ["cart"] });
@@ -167,9 +189,9 @@ const Login = () => {
             </div>
 
             {/* Error Message */}
-            {(error || googleError) && (
+            {(error || googleError || roleError) && (
               <div className="mb-4 p-2.5 bg-red-50 border-2 border-red-400 text-red-700 text-xs sm:text-sm font-medium">
-                {googleError || error}
+                {roleError || googleError || error}
               </div>
             )}
 
@@ -224,7 +246,7 @@ const Login = () => {
             <div className="mt-5">
               <div className="relative flex items-center justify-center">
                 <div className="absolute border-t border-gray-300 w-full"></div>
-                <span className="bg-white px-4 text-[11px] font-bold text-gray-500 uppercase tracking-widest relative">
+                <span className="bg-white px-4 text-xs font-bold text-gray-500 uppercase tracking-widest relative">
                   HOẶC ĐĂNG NHẬP BẰNG
                 </span>
               </div>

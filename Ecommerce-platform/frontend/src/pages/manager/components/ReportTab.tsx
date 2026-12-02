@@ -180,11 +180,11 @@ export const ReportTab = () => {
             {/* Widget 1: Available balance waiting for withdrawal */}
             <div className="bg-white border-2 border-black rounded-3xl p-6 shadow-brutal flex items-center justify-between">
                <div className="space-y-1">
-                  <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Số tiền khả dụng đang chờ shop rút</span>
+                  <span className="text-xs font-black text-gray-400 uppercase tracking-widest">Số tiền khả dụng đang chờ shop rút</span>
                   <h2 className="text-3xl font-black text-black leading-none">
                      {reportData ? `${fmt(reportData.totalAvailableWaitingForWithdraw)}₫` : '...'}
                   </h2>
-                  <p className="text-[10px] text-gray-400 font-bold uppercase mt-1">Là tổng số dư có thể rút của toàn bộ các shop hoạt động bình thường</p>
+                  <p className="text-xs text-gray-400 font-bold uppercase mt-1">Là tổng số dư có thể rút của toàn bộ các shop hoạt động bình thường</p>
                </div>
                <div className="w-14 h-14 bg-red-100 text-red-600 border-2 border-black rounded-2xl flex items-center justify-center shadow-subtle shrink-0">
                   <Wallet size={28} />
@@ -194,11 +194,11 @@ export const ReportTab = () => {
             {/* Widget 2: Platform Total Shops */}
             <div className="bg-white border-2 border-black rounded-3xl p-6 shadow-brutal flex items-center justify-between">
                <div className="space-y-1">
-                  <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Tổng số gian hàng báo cáo</span>
+                  <span className="text-xs font-black text-gray-400 uppercase tracking-widest">Tổng số gian hàng báo cáo</span>
                   <h2 className="text-3xl font-black text-black leading-none">
                      {reportData ? `${reportData.shopReports?.length || 0} Shop` : '...'}
                   </h2>
-                  <p className="text-[10px] text-gray-400 font-bold uppercase mt-1">Các cửa hàng được phê duyệt hoạt động hoặc tạm dừng trên nền tảng</p>
+                  <p className="text-xs text-gray-400 font-bold uppercase mt-1">Các cửa hàng được phê duyệt hoạt động hoặc tạm dừng trên nền tảng</p>
                </div>
                <div className="w-14 h-14 bg-blue-100 text-blue-600 border-2 border-black rounded-2xl flex items-center justify-center shadow-subtle shrink-0">
                   <Store size={28} />
@@ -218,7 +218,7 @@ export const ReportTab = () => {
                   <button
                      key={tab.id}
                      onClick={() => setSubTab(tab.id as any)}
-                     className={`px-5 py-3 border-2 border-black rounded-xl font-black text-[10px] uppercase tracking-wider flex items-center gap-2 transition-all ${subTab === tab.id ? 'bg-black text-white shadow-subtle translate-y-[2px]' : 'bg-white hover:bg-gray-50 text-black'}`}
+                     className={`px-5 py-3 border-2 border-black rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all ${subTab === tab.id ? 'bg-black text-white shadow-subtle translate-y-[2px]' : 'bg-white hover:bg-gray-50 text-black'}`}
                   >
                      {tab.icon}
                      {tab.label}
@@ -229,7 +229,7 @@ export const ReportTab = () => {
             {/* Tab-Specific Month/Year Filters */}
             <div className="flex items-center gap-3 bg-white border-2 border-black rounded-2xl px-4 py-2 shadow-subtle select-none">
                <div className="flex items-center gap-1.5">
-                  <span className="text-[9px] font-black uppercase text-gray-400">Tháng</span>
+                  <span className="text-xs font-black uppercase text-gray-400">Tháng</span>
                   <select
                      value={
                         subTab === 'shops' ? shopMonth :
@@ -251,7 +251,7 @@ export const ReportTab = () => {
                   </select>
                </div>
                <div className="flex items-center gap-1.5">
-                  <span className="text-[9px] font-black uppercase text-gray-400">Năm</span>
+                  <span className="text-xs font-black uppercase text-gray-400">Năm</span>
                   <select
                      value={
                         subTab === 'shops' ? shopYear :
@@ -288,7 +288,7 @@ export const ReportTab = () => {
                      <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                            <thead>
-                              <tr className="border-b-2 border-black bg-gray-50 text-[10px] font-black uppercase tracking-widest text-black">
+                              <tr className="border-b-2 border-black bg-gray-50 text-xs font-black uppercase tracking-widest text-black">
                                  <th className="p-4 md:p-6">Tên Cửa Hàng</th>
                                  <th className="p-4 md:p-6 w-28 text-center">Số Đơn Hàng</th>
                                  <th className="p-4 md:p-6 text-right">Doanh Thu Gộp</th>
@@ -305,7 +305,7 @@ export const ReportTab = () => {
                                     <td className="p-4 md:p-6">
                                        <div>
                                           <p className="font-black text-black uppercase">{shop.shop_name}</p>
-                                          <p className="text-[10px] text-gray-400 mt-0.5 font-bold">Vendor: {shop.vendor_name} ({shop.vendor_email})</p>
+                                          <p className="text-xs text-gray-400 mt-0.5 font-bold">Vendor: {shop.vendor_name} ({shop.vendor_email})</p>
                                        </div>
                                     </td>
                                     <td className="p-4 md:p-6 text-center">{shop.order_count}</td>
@@ -326,7 +326,7 @@ export const ReportTab = () => {
                      <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                            <thead>
-                              <tr className="border-b-2 border-black bg-gray-50 text-[10px] font-black uppercase tracking-widest text-black">
+                              <tr className="border-b-2 border-black bg-gray-50 text-xs font-black uppercase tracking-widest text-black">
                                  <th className="p-4 md:p-6">Sản phẩm</th>
                                  <th className="p-4 md:p-6 w-52">Cửa hàng</th>
                                  <th className="p-4 md:p-6 w-44">Danh mục</th>
@@ -340,7 +340,7 @@ export const ReportTab = () => {
                                  <tr key={prod.product_id} className="hover:bg-gray-50/50 transition-colors">
                                     <td className="p-4 md:p-6">
                                        <div className="flex items-center gap-2">
-                                          <span className="w-5 h-5 bg-black text-white text-[9px] font-black rounded-md flex items-center justify-center shrink-0">
+                                          <span className="w-5 h-5 bg-black text-white text-xs font-black rounded-md flex items-center justify-center shrink-0">
                                              {idx + 1}
                                           </span>
                                           <p className="font-black text-black leading-relaxed line-clamp-1">{prod.product_name}</p>
@@ -362,7 +362,7 @@ export const ReportTab = () => {
                      <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                            <thead>
-                              <tr className="border-b-2 border-black bg-gray-50 text-[10px] font-black uppercase tracking-widest text-black">
+                              <tr className="border-b-2 border-black bg-gray-50 text-xs font-black uppercase tracking-widest text-black">
                                  <th className="p-4 md:p-6">Sản phẩm</th>
                                  <th className="p-4 md:p-6 w-52">Cửa hàng</th>
                                  <th className="p-4 md:p-6 w-44">Danh mục</th>
@@ -395,7 +395,7 @@ export const ReportTab = () => {
                      <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                            <thead>
-                              <tr className="border-b-2 border-black bg-gray-50 text-[10px] font-black uppercase tracking-widest text-black">
+                              <tr className="border-b-2 border-black bg-gray-50 text-xs font-black uppercase tracking-widest text-black">
                                  <th className="p-4 md:p-6">Tên Danh Mục</th>
                                  <th className="p-4 md:p-6 w-32 text-center">Số Lượng Đã Bán</th>
                                  <th className="p-4 md:p-6 text-right w-44">Doanh Thu Mang Lại</th>

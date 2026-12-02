@@ -17,7 +17,9 @@ import {
   Notification,
 } from "@/services/notificationService";
 import { useLanguage } from "@/shared/context/LanguageContext";
-import { useAppSelector } from "@/app/stores/hooks";
+import { useAppDispatch, useAppSelector } from "@/app/stores/hooks";
+import { initAuthThunk } from "@/app/stores/slices/authSlice";
+import { useQueryClient } from "@tanstack/react-query";
 import { resolveNotificationTarget, formatNotificationText } from "@/shared/utils/notificationUtils";
 
 interface NotificationDropdownProps {
@@ -35,8 +37,11 @@ export const NotificationDropdown = ({
   const navigate = useNavigate();
   const location = useLocation();
   const { language, t } = useLanguage();
+  const dispatch = useAppDispatch();
+  const queryClient = useQueryClient();
   const accessToken = useAppSelector((state) => state.auth.accessToken);
-  const userRole = useAppSelector((state) => state.auth.user?.role);
+  const rawRole = useAppSelector((state) => state.auth.user?.role);
+  const userRole = typeof rawRole === "string" ? rawRole : rawRole?.role_name;
   const locale = language === "vi" ? "vi-VN" : "en-US";
 
   const getTargetUrl = (notif: Notification) =>
@@ -77,6 +82,10 @@ export const NotificationDropdown = ({
           return [incoming, ...prev];
         });
         playNotificationSound();
+        // Đồng bộ ngay dữ liệu màn hình & điểm thưởng mà không cần F5
+        queryClient.invalidateQueries();
+        dispatch(initAuthThunk());
+        window.dispatchEvent(new CustomEvent("meemart:realtime-sync", { detail: incoming }));
       }
     );
 
@@ -195,7 +204,7 @@ export const NotificationDropdown = ({
           <div className="relative">
             <Bell size={13} />
             {unreadCount > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] px-0.5 bg-[#ee4d2d] text-white text-[9px] font-bold rounded-full flex items-center justify-center leading-none">
+              <span className="absolute -top-1.5 -right-1.5 min-w-[14px] h-[14px] px-0.5 bg-[#ee4d2d] text-white text-xs font-bold rounded-full flex items-center justify-center leading-none">
                 {unreadCount > 99 ? "99+" : unreadCount}
               </span>
             )}
@@ -210,7 +219,7 @@ export const NotificationDropdown = ({
         >
           <Bell size={18} />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#ee4d2d] text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow-xs">
+            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#ee4d2d] text-white text-xs font-bold rounded-full flex items-center justify-center shadow-xs">
               {unreadCount > 99 ? "99+" : unreadCount}
             </span>
           )}
@@ -236,7 +245,7 @@ export const NotificationDropdown = ({
                 <button
                   type="button"
                   onClick={handleMarkAllAsRead}
-                  className="text-[11px] font-medium text-[#ee4d2d] hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-medium text-[#ee4d2d] hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <Check size={12} />
                   <span>{t("notification_mark_all_read")}</span>
@@ -306,7 +315,7 @@ export const NotificationDropdown = ({
                         {formatNotificationText(notif.content)}
                       </p>
                       <div className="mt-1.5 flex items-center justify-between gap-2">
-                        <p className="text-[11px] text-gray-400 dark:text-slate-500">
+                        <p className="text-xs text-gray-400 dark:text-slate-500">
                           {new Date(notif.created_at).toLocaleString(locale, {
                             hour: "2-digit",
                             minute: "2-digit",
@@ -316,12 +325,12 @@ export const NotificationDropdown = ({
                           })}
                         </p>
                         {getTargetUrl(notif) ? (
-                          <span className="text-[11px] font-medium text-[#ee4d2d] inline-flex items-center gap-0.5 shrink-0">
+                          <span className="text-xs font-medium text-[#ee4d2d] inline-flex items-center gap-0.5 shrink-0">
                             <span>Xem chi tiết</span>
                             <ChevronRight size={11} />
                           </span>
                         ) : (
-                          <span className="text-[11px] text-gray-400 dark:text-slate-500 shrink-0">
+                          <span className="text-xs text-gray-400 dark:text-slate-500 shrink-0">
                             Đọc thông báo
                           </span>
                         )}
@@ -362,7 +371,7 @@ export const NotificationDropdown = ({
             <div className="flex gap-3.5 items-start mb-4">
               {getNotificationIcon(selectedNotif.type)}
               <div className="pr-6">
-                <span className="text-[10px] font-semibold text-[#ee4d2d] uppercase tracking-wider bg-[#fef0ed] dark:bg-[#ee4d2d]/20 px-2 py-0.5 rounded-xs">
+                <span className="text-xs font-semibold text-[#ee4d2d] uppercase tracking-wider bg-[#fef0ed] dark:bg-[#ee4d2d]/20 px-2 py-0.5 rounded-xs">
                   {selectedNotif.type}
                 </span>
                 <h3 className="text-base font-bold text-gray-900 dark:text-slate-100 mt-2 leading-snug">
@@ -377,7 +386,7 @@ export const NotificationDropdown = ({
               </p>
             </div>
 
-            <div className="border-t border-gray-100 dark:border-slate-700/80 pt-3 flex justify-between items-center text-[11px] text-gray-400">
+            <div className="border-t border-gray-100 dark:border-slate-700/80 pt-3 flex justify-between items-center text-xs text-gray-400">
               <span>{t("notification_time")}</span>
               <span className="font-medium text-gray-700 dark:text-slate-300">
                 {new Date(selectedNotif.created_at).toLocaleString(locale)}

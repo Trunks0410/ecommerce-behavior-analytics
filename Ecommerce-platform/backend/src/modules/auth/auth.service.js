@@ -453,7 +453,7 @@ const googleLogin = (accessTokenFromGoogle) => {
       });
 
       let redirectUrl = "/";
-      if (user.role_id === 1 || user.role?.role_name === "admin" || user.role?.role_name === "manager") {
+      if (user.role_id === 1 || user.role?.role_name === "admin") {
         redirectUrl = "/admin";
       } else if (user.role?.role_name === "vendor") {
         redirectUrl = "/vendor";

@@ -207,47 +207,47 @@ export const FinanceTab = () => {
       <div className={`space-y-10 transition-opacity duration-200 ${loading ? "opacity-50 pointer-events-none" : ""}`}>
          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6">
             <div>
-               <div className="flex items-center gap-3">
-                  <h1 className="text-3xl font-serif font-black tracking-tighter uppercase">Báo cáo tài chính tổng</h1>
-                  <span className="bg-red-100 text-red-700 border-2 border-black rounded-xl px-3 py-1 text-xs font-black uppercase tracking-wider select-none shrink-0">
+               <div className="flex flex-wrap items-center gap-3">
+                  <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-[#1E293B] uppercase whitespace-nowrap">Báo cáo tài chính tổng</h1>
+                  <span className="bg-orange-50 text-[#F97316] border border-orange-200 rounded-xl px-3 py-1 text-xs font-bold uppercase tracking-wider select-none shrink-0 whitespace-nowrap">
                      Tháng hiện tại: {new Date().getMonth() + 1}/{new Date().getFullYear()}
                   </span>
                </div>
-               <p className="text-gray-400 font-medium text-sm mt-1 italic">Theo dõi doanh thu, công nợ và dòng tiền COD/Thẻ</p>
+               <p className="text-slate-500 font-medium text-sm mt-1">Theo dõi doanh thu, công nợ và dòng tiền COD/Thẻ</p>
             </div>
-            <div className="flex flex-wrap items-center gap-4 w-full lg:w-auto">
+            <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
                <div className="flex-1 min-w-[140px]">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block mb-1">Từ ngày</label>
-                  <input type="date" value={dateFrom} onChange={e => handleDateFromChange(e.target.value)} className="w-full border-2 border-black rounded-xl px-4 py-2 font-bold text-sm text-black" />
+                  <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-1">Từ ngày</label>
+                  <input type="date" value={dateFrom} onChange={e => handleDateFromChange(e.target.value)} className="w-full border border-slate-200 rounded-xl px-3.5 py-2 font-semibold text-sm text-[#1E293B] bg-white focus:outline-none focus:border-[#F97316]" />
                </div>
                <div className="flex-1 min-w-[140px]">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 block mb-1">Đến ngày</label>
-                  <input type="date" value={dateTo} onChange={e => handleDateToChange(e.target.value)} className="w-full border-2 border-black rounded-xl px-4 py-2 font-bold text-sm text-black" />
+                  <label className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-1">Đến ngày</label>
+                  <input type="date" value={dateTo} onChange={e => handleDateToChange(e.target.value)} className="w-full border border-slate-200 rounded-xl px-3.5 py-2 font-semibold text-sm text-[#1E293B] bg-white focus:outline-none focus:border-[#F97316]" />
                </div>
-               <button type="button" onClick={handleReset} className="mt-5 p-3 border-2 border-black rounded-xl hover:bg-gray-50 transition-all active:translate-y-1 shrink-0" title="Reset bộ lọc">
+               <button type="button" onClick={handleReset} className="mt-5 p-2.5 border border-slate-200 rounded-xl bg-white hover:bg-slate-50 text-[#1E293B] transition-all shrink-0 cursor-pointer" title="Reset bộ lọc">
                   <RefreshCw size={18} />
                </button>
-               <button type="button" onClick={handleExportExcel} className="mt-5 px-5 py-2.5 border-2 border-black bg-[#A3E635] text-black font-black text-xs uppercase tracking-widest rounded-xl hover:bg-black hover:text-white transition-all shadow-subtle active:translate-y-1 flex items-center justify-center gap-2 w-full sm:w-auto shrink-0">
+               <button type="button" onClick={handleExportExcel} className="mt-5 px-5 py-2.5 bg-[#F97316] text-white font-bold text-xs uppercase tracking-wider rounded-xl hover:bg-orange-600 transition-all flex items-center justify-center gap-2 w-full sm:w-auto shrink-0 cursor-pointer whitespace-nowrap">
                   <FileDown size={16} /> Xuất Excel
                </button>
             </div>
          </div>
 
-         {/* Tổng quan cards */}
-         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
+         {/* Tổng quan cards - Aligned horizontally */}
+         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
             {[
-               { label: "Tiền thu hàng hoá (GMV)", value: `${fmt(report.summary.total_revenue)}₫`, icon: <TrendingUp className="text-green-500" /> },
-               { label: "Tiền ship thu hộ", value: `${fmt(report.summary.total_shipping_fee)}₫`, icon: <Truck className="text-amber-500" /> },
-               { label: "Chi phí Marketing (Trợ giá)", value: `${fmt(report.summary.platform_voucher_cost)}₫`, icon: <Gift className="text-pink-500" /> },
-               { label: "Tiền trả cho Shop (Payout)", value: `${fmt(report.summary.total_shop_payout)}₫`, icon: <ArrowUpRight className="text-blue-500" /> },
-               { label: "Lợi nhuận thực (Hoa hồng - Trợ giá)", value: `${fmt(report.summary.platform_profit - report.summary.platform_voucher_cost)}₫`, icon: <DollarSign className="text-red-500" /> },
+               { label: "Tiền thu hàng hoá (GMV)", value: `${fmt(report.summary.total_revenue)}₫`, icon: <TrendingUp className="text-emerald-600" size={20} /> },
+               { label: "Tiền ship thu hộ", value: `${fmt(report.summary.total_shipping_fee)}₫`, icon: <Truck className="text-amber-500" size={20} /> },
+               { label: "Chi phí Marketing", value: `${fmt(report.summary.platform_voucher_cost)}₫`, icon: <Gift className="text-[#F97316]" size={20} /> },
+               { label: "Tiền trả cho Shop", value: `${fmt(report.summary.total_shop_payout)}₫`, icon: <ArrowUpRight className="text-[#1E293B]" size={20} /> },
+               { label: "Lợi nhuận thực", value: `${fmt(report.summary.platform_profit - report.summary.platform_voucher_cost)}₫`, icon: <DollarSign className="text-emerald-600" size={20} /> },
             ].map((s, i) => (
-               <div key={i} className="bg-white border-2 border-black rounded-3xl p-6 shadow-sm flex flex-col gap-4 group hover:shadow-brutal transition-all cursor-default">
-                  <div className="flex items-center gap-4">
-                     <div className="w-12 h-12 bg-gray-50 border-2 border-black/5 rounded-2xl flex items-center justify-center shrink-0 group-hover:bg-black group-hover:text-white transition-all">{s.icon}</div>
-                     <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest leading-tight">{s.label}</p>
+               <div key={i} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs flex flex-col justify-between min-h-[132px] hover:border-[#F97316]/50 transition-all cursor-default">
+                  <div className="flex items-center gap-3 min-h-[40px]">
+                     <div className="w-10 h-10 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-center shrink-0">{s.icon}</div>
+                     <p className="text-xs font-bold text-slate-500 uppercase tracking-wider leading-snug">{s.label}</p>
                   </div>
-                  <p className="text-2xl font-black tracking-tighter">{s.value}</p>
+                  <p className="text-2xl font-bold text-[#1E293B] tracking-tight pt-3">{s.value}</p>
                </div>
             ))}
          </div>
@@ -263,7 +263,7 @@ export const FinanceTab = () => {
                   </div>
                   <div>
                      <h3 className="text-lg font-black uppercase tracking-tighter">Thanh toán COD</h3>
-                     <p className="text-[10px] font-bold text-gray-400">Khấu trừ {report.cod.deduction_rate}% (Chiết khấu + Thuế)</p>
+                     <p className="text-xs font-bold text-gray-400">Khấu trừ {report.cod.deduction_rate}% (Chiết khấu + Thuế)</p>
                   </div>
                </div>
                <div className="space-y-4">
@@ -283,7 +283,7 @@ export const FinanceTab = () => {
                      <span className="text-xs font-black text-green-700 uppercase">Shop nhận về</span>
                      <span className="text-xl font-black text-green-700">{fmt(report.cod.shop_payout)}₫</span>
                   </div>
-                  <p className="text-[10px] font-bold text-gray-400 text-center">{report.cod.order_count} đơn hàng COD</p>
+                  <p className="text-xs font-bold text-gray-400 text-center">{report.cod.order_count} đơn hàng COD</p>
                </div>
             </div>
 
@@ -295,7 +295,7 @@ export const FinanceTab = () => {
                   </div>
                   <div>
                      <h3 className="text-lg font-black uppercase tracking-tighter">Thanh toán Thẻ trực tuyến</h3>
-                     <p className="text-[10px] font-bold text-gray-400">Khấu trừ {report.online.deduction_rate}% (Chiết khấu + Phí cổng + Thuế)</p>
+                     <p className="text-xs font-bold text-gray-400">Khấu trừ {report.online.deduction_rate}% (Chiết khấu + Phí cổng + Thuế)</p>
                   </div>
                </div>
                <div className="space-y-4">
@@ -319,7 +319,7 @@ export const FinanceTab = () => {
                      <span className="text-xs font-black text-green-700 uppercase">Shop nhận về</span>
                      <span className="text-xl font-black text-green-700">{fmt(report.online.shop_payout)}₫</span>
                   </div>
-                  <p className="text-[10px] font-bold text-gray-400 text-center">{report.online.order_count} đơn hàng Thẻ</p>
+                  <p className="text-xs font-bold text-gray-400 text-center">{report.online.order_count} đơn hàng Thẻ</p>
                </div>
             </div>
          </div>
@@ -332,7 +332,7 @@ export const FinanceTab = () => {
             <div className="overflow-x-auto">
                <table className="w-full text-left">
                   <thead>
-                     <tr className="border-b-2 border-black/10 text-[10px] font-black uppercase tracking-widest text-gray-400">
+                     <tr className="border-b-2 border-black/10 text-xs font-black uppercase tracking-widest text-gray-400">
                         <th className="px-6 py-4">Khoản mục</th>
                         <th className="px-6 py-4 text-right">COD</th>
                         <th className="px-6 py-4 text-right">Thẻ trực tuyến</th>
@@ -393,7 +393,7 @@ export const FinanceTab = () => {
                            type="button"
                            key={g.value}
                            onClick={() => handleChartGroupChange(g.value as any)}
-                           className={`px-3 py-1 rounded-lg font-black text-[9px] uppercase tracking-wider transition-all ${
+                           className={`px-3 py-1 rounded-lg font-black text-xs uppercase tracking-wider transition-all ${
                               groupBy === g.value
                                  ? "bg-black text-white"
                                  : "text-gray-400 hover:text-black"
@@ -433,7 +433,7 @@ export const FinanceTab = () => {
                            </span>
                            <div className="flex-grow">
                               <p className="text-sm font-black">{shop.shop_name}</p>
-                              <p className="text-[10px] text-gray-400 font-bold">{shop.order_count} đơn</p>
+                              <p className="text-xs text-gray-400 font-bold">{shop.order_count} đơn</p>
                            </div>
                            <span className="text-sm font-black text-green-600">{fmt(shop.total_revenue)}₫</span>
                         </div>
@@ -472,7 +472,7 @@ export const FinanceTab = () => {
                   return (
                      <div key={os.status} className={`border-2 rounded-2xl p-5 text-center ${cfg.bg}`}>
                         <p className={`text-2xl font-black ${cfg.text}`}>{os.count}</p>
-                        <p className="text-[10px] font-black uppercase tracking-widest text-gray-500 mt-1">{cfg.label}</p>
+                        <p className="text-xs font-black uppercase tracking-widest text-gray-500 mt-1">{cfg.label}</p>
                      </div>
                   );
                })}
@@ -487,7 +487,7 @@ export const FinanceTab = () => {
                </h3>
                <div className="flex items-center gap-2 select-none shrink-0">
                   <div className="flex items-center gap-1">
-                     <span className="text-[10px] font-black uppercase text-gray-400">Tháng</span>
+                     <span className="text-xs font-black uppercase text-gray-400">Tháng</span>
                      <select
                         value={shopMonth}
                         onChange={(e) => setShopMonth(parseInt(e.target.value))}
@@ -499,7 +499,7 @@ export const FinanceTab = () => {
                      </select>
                   </div>
                   <div className="flex items-center gap-1">
-                     <span className="text-[10px] font-black uppercase text-gray-400">Năm</span>
+                     <span className="text-xs font-black uppercase text-gray-400">Năm</span>
                      <select
                         value={shopYear}
                         onChange={(e) => setShopYear(parseInt(e.target.value))}
@@ -515,7 +515,7 @@ export const FinanceTab = () => {
             <div className="overflow-x-auto">
                <table className="w-full text-left">
                   <thead>
-                     <tr className="border-b-2 border-black/10 text-[10px] font-black uppercase tracking-widest text-gray-400">
+                     <tr className="border-b-2 border-black/10 text-xs font-black uppercase tracking-widest text-gray-400">
                         <th className="px-6 py-4">Tên Shop</th>
                         <th className="px-6 py-4 text-center">Số đơn giao thành công</th>
                         <th className="px-6 py-4 text-right">Doanh thu gốc</th>
@@ -538,7 +538,7 @@ export const FinanceTab = () => {
                         ))
                      ) : (
                         <tr>
-                           <td colSpan={6} className="px-6 py-8 text-center text-gray-400 uppercase tracking-widest text-[10px]">Chưa có dữ liệu giao dịch cho các shop</td>
+                           <td colSpan={6} className="px-6 py-8 text-center text-gray-400 uppercase tracking-widest text-xs">Chưa có dữ liệu giao dịch cho các shop</td>
                         </tr>
                      )}
                   </tbody>

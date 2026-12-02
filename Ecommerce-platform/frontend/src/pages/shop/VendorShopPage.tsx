@@ -242,7 +242,7 @@ const VendorShopPage: React.FC = () => {
                   className="w-full h-full object-cover"
                 />
               </div>
-              <span className="absolute -bottom-1 -right-1 bg-[#ee4d2d] text-white px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase shadow-xs">
+              <span className="absolute -bottom-1 -right-1 bg-[#ee4d2d] text-white px-2 py-0.5 rounded-full text-xs font-extrabold uppercase shadow-xs">
                 Official
               </span>
             </div>
@@ -252,7 +252,7 @@ const VendorShopPage: React.FC = () => {
                 <h1 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-slate-100">
                   {shop.shop_name || shop.name}
                 </h1>
-                <span className="bg-[#fef0ed] dark:bg-[#ee4d2d]/20 text-[#ee4d2d] text-[10px] font-bold px-2 py-0.5 rounded">
+                <span className="bg-[#fef0ed] dark:bg-[#ee4d2d]/20 text-[#ee4d2d] text-xs font-bold px-2 py-0.5 rounded">
                   {t("preferred_label")}
                 </span>
               </div>
@@ -319,31 +319,31 @@ const VendorShopPage: React.FC = () => {
           {/* Right: Stats Columns */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 sm:gap-6 w-full md:w-auto pt-4 md:pt-0 border-t md:border-t-0 md:border-l border-gray-100 dark:border-slate-700 md:pl-6 text-center sm:text-left">
             <div>
-              <span className="text-[11px] text-gray-400 block">{t("rating")}</span>
+              <span className="text-xs text-gray-400 block">{t("rating")}</span>
               <span className="text-sm font-bold text-[#ee4d2d]">
                 {shop.rating ? `${Number(shop.rating).toFixed(1)}/5` : "4.9/5"}
               </span>
             </div>
             <div>
-              <span className="text-[11px] text-gray-400 block">{t("followers_count")}</span>
+              <span className="text-xs text-gray-400 block">{t("followers_count")}</span>
               <span className="text-sm font-bold text-gray-900 dark:text-slate-100">
                 {followersCount.toLocaleString("vi-VN")}
               </span>
             </div>
             <div>
-              <span className="text-[11px] text-gray-400 block">{t("products_count")}</span>
+              <span className="text-xs text-gray-400 block">{t("products_count")}</span>
               <span className="text-sm font-bold text-gray-900 dark:text-slate-100">
                 {allProducts.length}
               </span>
             </div>
             <div>
-              <span className="text-[11px] text-gray-400 block">{t("response_rate")}</span>
+              <span className="text-xs text-gray-400 block">{t("response_rate")}</span>
               <span className="text-sm font-bold text-gray-900 dark:text-slate-100">
                 {shop.response_rate ? `${shop.response_rate}%` : "98%"}
               </span>
             </div>
             <div>
-              <span className="text-[11px] text-gray-400 block">{t("joined")}</span>
+              <span className="text-xs text-gray-400 block">{t("joined")}</span>
               <span className="text-sm font-bold text-gray-900 dark:text-slate-100">
                 {getJoinDuration(shop.created_at)}
               </span>
@@ -370,7 +370,7 @@ const VendorShopPage: React.FC = () => {
                     <span className="text-xs font-extrabold text-[#ee4d2d] block">
                       {v.discount_type === "PERCENTAGE" ? `Giảm ${v.discount_value}%` : `Giảm ${formatPrice(v.discount_value)}`}
                     </span>
-                    <span className="text-[10px] text-gray-500 dark:text-slate-400 block">
+                    <span className="text-xs text-gray-500 dark:text-slate-400 block">
                       Đơn tối thiểu {formatPrice(v.min_order_value || 0)}
                     </span>
                   </div>
@@ -386,7 +386,7 @@ const VendorShopPage: React.FC = () => {
                         onSuccess: () => toast.success("Đã lưu mã giảm giá thành công!"),
                       });
                     }}
-                    className={`px-3 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${
+                    className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
                       v.isSaved
                         ? "bg-gray-200 dark:bg-slate-700 text-gray-400 cursor-not-allowed"
                         : "bg-[#ee4d2d] hover:bg-[#d03e1e] text-white shadow-xs"
@@ -526,7 +526,7 @@ const VendorShopPage: React.FC = () => {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
                 <div className="relative z-10 p-6 sm:p-8 text-white space-y-2.5">
-                  <span className="bg-[#ee4d2d] text-white px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider inline-block">
+                  <span className="bg-[#ee4d2d] text-white px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider inline-block">
                     {t("new_arrivals_label")}
                   </span>
                   <h2 className="text-2xl sm:text-3xl font-extrabold text-white leading-tight">
@@ -559,11 +559,11 @@ const VendorShopPage: React.FC = () => {
                     </div>
                     <div className="space-y-1.5 min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="bg-[#fef0ed] dark:bg-[#ee4d2d]/20 text-[#ee4d2d] text-[11px] font-extrabold px-2 py-0.5 rounded">
+                        <span className="bg-[#fef0ed] dark:bg-[#ee4d2d]/20 text-[#ee4d2d] text-xs font-extrabold px-2 py-0.5 rounded">
                           TOP {i + 1}
                         </span>
                         {p.sold_count > 0 && (
-                          <span className="text-[11px] text-gray-400 dark:text-slate-400">
+                          <span className="text-xs text-gray-400 dark:text-slate-400">
                             Đã bán {p.sold_count}
                           </span>
                         )}

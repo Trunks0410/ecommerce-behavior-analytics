@@ -84,7 +84,7 @@ export const BlogDetailPage = () => {
         {/* Back navigation */}
         <Link
           to="/blogs"
-          className="inline-flex items-center gap-2 rounded-xl border-2 border-black bg-white px-4 py-2 text-[10px] font-black uppercase tracking-wider text-black shadow-subtle transition-all hover:bg-gray-50 active:translate-y-[2px] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+          className="inline-flex items-center gap-2 rounded-xl border-2 border-black bg-white px-4 py-2 text-xs font-black uppercase tracking-wider text-black shadow-subtle transition-all hover:bg-gray-50 active:translate-y-[2px] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
         >
           <ArrowLeft size={12} /> {t("blog_back_to_blog")}
         </Link>
@@ -93,13 +93,13 @@ export const BlogDetailPage = () => {
         <article className="space-y-6 rounded-[2.5rem] border-2 border-black bg-white p-8 shadow-brutal dark:border-slate-700 dark:bg-slate-900 md:p-12">
           {/* Metadata */}
           <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 pb-4 dark:border-slate-700">
-            <span className="bg-purple-100 text-purple-700 text-[9px] font-black uppercase px-2.5 py-1 rounded">
+            <span className="bg-purple-100 text-purple-700 text-xs font-black uppercase px-2.5 py-1 rounded">
               {blog.category}
             </span>
-            <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-gray-400 dark:text-slate-400">
+            <span className="flex items-center gap-1 text-xs font-bold uppercase text-gray-400 dark:text-slate-400">
               <Calendar size={12} /> {fmtDate(blog.created_at)}
             </span>
-            <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-gray-400 dark:text-slate-400">
+            <span className="flex items-center gap-1 text-xs font-bold uppercase text-gray-400 dark:text-slate-400">
               <Eye size={12} /> {blog.views_count} {t("blog_views")}
             </span>
           </div>
@@ -171,7 +171,7 @@ export const BlogDetailPage = () => {
                         />
                       )}
                       {block.caption && (
-                        <p className="text-[10px] font-bold italic text-gray-500 dark:text-slate-400 md:text-xs">
+                        <p className="text-xs font-bold italic text-gray-500 dark:text-slate-400 md:text-xs">
                           {block.caption}
                         </p>
                       )}

@@ -194,7 +194,7 @@ export const VendorTab: React.FC<VendorTabProps> = ({ addNotification }) => {
           <button
             key={tab.id}
             onClick={() => setSubTab(tab.id as any)}
-            className={`px-5 py-3 border-2 border-black rounded-xl font-black text-[10px] uppercase tracking-wider flex items-center gap-2 transition-all ${
+            className={`px-5 py-3 border-2 border-black rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-all ${
               subTab === tab.id
                 ? "bg-black text-white shadow-subtle translate-y-[2px]"
                 : "bg-white hover:bg-gray-50 text-black"
@@ -213,7 +213,7 @@ export const VendorTab: React.FC<VendorTabProps> = ({ addNotification }) => {
         <div className="bg-white border-2 border-black rounded-[2.5rem] overflow-hidden shadow-sm">
           <table className="w-full text-left">
             <thead>
-              <tr className="border-b-2 border-black/5 text-[10px] font-black uppercase tracking-widest text-gray-400 bg-gray-50/50">
+              <tr className="border-b-2 border-black/5 text-xs font-black uppercase tracking-widest text-gray-400 bg-gray-50/50">
                 <th className="px-8 py-6">Tên gian hàng (Shop Name)</th>
                 <th className="px-8 py-6">Người đại diện (Email/Phone)</th>
                 {subTab !== "pending" && <th className="px-8 py-6">Độ uy tín</th>}
@@ -251,7 +251,7 @@ export const VendorTab: React.FC<VendorTabProps> = ({ addNotification }) => {
                     </td>
                     <td className="px-8 py-6 text-xs font-bold text-gray-600">
                       <p>{vendor.vendor?.profile?.full_name || "N/A"}</p>
-                      <p className="text-[10px] text-gray-400 font-bold mt-0.5">
+                      <p className="text-xs text-gray-400 font-bold mt-0.5">
                         {vendor.vendor?.email} | {vendor.vendor?.phone}
                       </p>
                     </td>
@@ -262,7 +262,7 @@ export const VendorTab: React.FC<VendorTabProps> = ({ addNotification }) => {
                     )}
                     <td className="px-8 py-6">
                       <span
-                        className={`text-[9px] font-black uppercase px-3 py-1.5 rounded-full border ${
+                        className={`text-xs font-black uppercase px-3 py-1.5 rounded-full border ${
                           vendor.status === "BANNED"
                             ? "bg-red-50 text-red-500 border-red-100"
                             : vendor.status === "PENDING"
@@ -290,14 +290,14 @@ export const VendorTab: React.FC<VendorTabProps> = ({ addNotification }) => {
                               })
                             }
                             disabled={rejectShopMutation.isPending}
-                            className="px-3 py-2 border-2 border-black rounded-lg font-black text-[10px] uppercase tracking-wider transition-all flex items-center gap-1 text-red-600 bg-white hover:bg-red-50 active:translate-y-0.5"
+                            className="px-3 py-2 border-2 border-black rounded-lg font-black text-xs uppercase tracking-wider transition-all flex items-center gap-1 text-red-600 bg-white hover:bg-red-50 active:translate-y-0.5"
                           >
                             <X size={12} /> Từ chối
                           </button>
                           <button
                             onClick={() => handleApproveShop(vendor.id, vendor.shop_name)}
                             disabled={approveShopMutation.isPending}
-                            className="px-3 py-2 border-2 border-black bg-primary text-black rounded-lg font-black text-[10px] uppercase tracking-wider transition-all flex items-center gap-1 shadow-subtle hover:shadow-none hover:translate-y-0.5"
+                            className="px-3 py-2 border-2 border-black bg-primary text-black rounded-lg font-black text-xs uppercase tracking-wider transition-all flex items-center gap-1 shadow-subtle hover:shadow-none hover:translate-y-0.5"
                           >
                             <Check size={12} /> Phê duyệt
                           </button>
@@ -308,7 +308,7 @@ export const VendorTab: React.FC<VendorTabProps> = ({ addNotification }) => {
                         <button
                           onClick={() => openLockVendorModal(vendor.id, vendor.shop_name)}
                           disabled={updateVendorMutation.isPending}
-                          className="px-4 py-2 border-2 border-black rounded-lg font-black text-[10px] uppercase tracking-wider transition-all flex items-center gap-1.5 ml-auto shadow-subtle active:translate-y-0.5 disabled:opacity-50 text-red-600 bg-white hover:bg-red-600 hover:text-white"
+                          className="px-4 py-2 border-2 border-black rounded-lg font-black text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 ml-auto shadow-subtle active:translate-y-0.5 disabled:opacity-50 text-red-600 bg-white hover:bg-red-600 hover:text-white"
                         >
                           <Lock size={14} /> Khóa Shop
                         </button>
@@ -318,7 +318,7 @@ export const VendorTab: React.FC<VendorTabProps> = ({ addNotification }) => {
                         <button
                           onClick={() => handleUnlockVendor(vendor.id, vendor.shop_name)}
                           disabled={updateVendorMutation.isPending}
-                          className="px-4 py-2 border-2 border-black rounded-lg font-black text-[10px] uppercase tracking-wider transition-all flex items-center gap-1.5 ml-auto shadow-subtle active:translate-y-0.5 disabled:opacity-50 text-green-600 bg-white hover:bg-green-600 hover:text-white"
+                          className="px-4 py-2 border-2 border-black rounded-lg font-black text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 ml-auto shadow-subtle active:translate-y-0.5 disabled:opacity-50 text-green-600 bg-white hover:bg-green-600 hover:text-white"
                         >
                           <Unlock size={14} /> Mở khóa
                         </button>
@@ -352,7 +352,7 @@ export const VendorTab: React.FC<VendorTabProps> = ({ addNotification }) => {
             </div>
 
             <div className="flex flex-col gap-2">
-              <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+              <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                 Lý do khóa Shop (Bắt buộc để lưu vết Audit Log)
               </label>
               <textarea
@@ -376,14 +376,14 @@ export const VendorTab: React.FC<VendorTabProps> = ({ addNotification }) => {
                     reason: "",
                   })
                 }
-                className="px-5 py-3 border-2 border-black rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-gray-100 transition-colors"
+                className="px-5 py-3 border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest hover:bg-gray-100 transition-colors"
               >
                 Hủy bỏ
               </button>
               <button
                 onClick={handleConfirmLockVendor}
                 disabled={updateVendorMutation.isPending}
-                className="px-5 py-3 bg-red-600 text-white border-2 border-black rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-black transition-colors shadow-subtle active:translate-y-0.5"
+                className="px-5 py-3 bg-red-600 text-white border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest hover:bg-black transition-colors shadow-subtle active:translate-y-0.5"
               >
                 {updateVendorMutation.isPending ? "Đang xử lý..." : "Xác nhận khóa"}
               </button>
@@ -412,7 +412,7 @@ export const VendorTab: React.FC<VendorTabProps> = ({ addNotification }) => {
             </div>
 
             <div className="flex flex-col gap-2">
-              <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+              <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                 Lý do từ chối (Bắt buộc gửi đến đối tác)
               </label>
               <textarea
@@ -436,14 +436,14 @@ export const VendorTab: React.FC<VendorTabProps> = ({ addNotification }) => {
                     reason: "",
                   })
                 }
-                className="px-5 py-3 border-2 border-black rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-gray-100 transition-colors"
+                className="px-5 py-3 border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest hover:bg-gray-100 transition-colors"
               >
                 Hủy bỏ
               </button>
               <button
                 onClick={handleConfirmRejectShop}
                 disabled={rejectShopMutation.isPending}
-                className="px-5 py-3 bg-red-600 text-white border-2 border-black rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-black transition-colors shadow-subtle active:translate-y-0.5"
+                className="px-5 py-3 bg-red-600 text-white border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest hover:bg-black transition-colors shadow-subtle active:translate-y-0.5"
               >
                 {rejectShopMutation.isPending ? "Đang xử lý..." : "Xác nhận từ chối"}
               </button>

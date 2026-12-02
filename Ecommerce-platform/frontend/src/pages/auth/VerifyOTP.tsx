@@ -147,7 +147,7 @@ const VerifyOTP = () => {
                 </button>
 
                 <div className="text-center mt-6">
-                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                  <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">
                     Mã OTP có hiệu lực trong 15 phút.
                   </p>
                   <button

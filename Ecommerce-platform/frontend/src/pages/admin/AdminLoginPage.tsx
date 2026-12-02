@@ -162,8 +162,8 @@ export const AdminLoginPage: React.FC = () => {
         <div className="w-full max-w-md">
           {/* Brand header */}
           <div className="text-center mb-8 space-y-2">
-            <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-slate-900 text-white shadow-sm mb-1">
-              <Shield size={22} />
+            <div className="inline-flex items-center justify-center rounded-2xl bg-white px-3 py-1.5 border border-slate-200 shadow-xs mb-1">
+              <img src="/logo-meemart.png" alt="MeeMart" className="h-10 w-auto object-contain" />
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
               Đăng nhập Quản trị viên

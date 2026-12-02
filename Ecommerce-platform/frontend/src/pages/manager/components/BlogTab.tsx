@@ -278,7 +278,7 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="text-[10px] font-black uppercase tracking-wider block mb-2">
+                    <label className="text-xs font-black uppercase tracking-wider block mb-2">
                       Tiêu đề bài viết
                     </label>
                     <input
@@ -290,7 +290,7 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] font-black uppercase tracking-wider block mb-2">
+                    <label className="text-xs font-black uppercase tracking-wider block mb-2">
                       Danh mục (Manager tự nhập)
                     </label>
                     <input
@@ -304,7 +304,7 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-black uppercase tracking-wider block mb-2">
+                  <label className="text-xs font-black uppercase tracking-wider block mb-2">
                     Tóm tắt ngắn (Summary)
                   </label>
                   <textarea
@@ -318,11 +318,11 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
 
                 {/* Upload Thumbnail field */}
                 <div>
-                  <label className="text-[10px] font-black uppercase tracking-wider block mb-2">
+                  <label className="text-xs font-black uppercase tracking-wider block mb-2">
                     Ảnh đại diện bài viết (Thumbnail)
                   </label>
                   <div className="flex gap-4 items-center">
-                    <label className="flex items-center gap-2 px-4 py-2 border-2 border-black rounded-xl font-black text-[10px] uppercase bg-gray-50 hover:bg-gray-100 cursor-pointer transition-colors">
+                    <label className="flex items-center gap-2 px-4 py-2 border-2 border-black rounded-xl font-black text-xs uppercase bg-gray-50 hover:bg-gray-100 cursor-pointer transition-colors">
                       <Upload size={14} />
                       {isUploadingThumbnail ? "Đang tải ảnh lên..." : "Tải ảnh từ máy"}
                       <input
@@ -339,7 +339,7 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
                           type="text"
                           value={thumbnailUrl}
                           readOnly
-                          className="flex-1 bg-gray-100 border border-gray-200 rounded-lg p-1.5 text-[10px] font-bold truncate"
+                          className="flex-1 bg-gray-100 border border-gray-200 rounded-lg p-1.5 text-xs font-bold truncate"
                         />
                         <img
                           src={thumbnailUrl}
@@ -361,25 +361,25 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
                   <div className="flex flex-wrap gap-2">
                     <button
                       onClick={() => addBlock("HEADING_1")}
-                      className="px-2.5 py-1.5 border border-black rounded-lg text-[9px] font-black uppercase bg-sky-50 hover:bg-sky-100 flex items-center gap-1"
+                      className="px-2.5 py-1.5 border border-black rounded-lg text-xs font-black uppercase bg-sky-50 hover:bg-sky-100 flex items-center gap-1"
                     >
                       <Heading1 size={12} /> +Tiêu đề chính
                     </button>
                     <button
                       onClick={() => addBlock("HEADING_2")}
-                      className="px-2.5 py-1.5 border border-black rounded-lg text-[9px] font-black uppercase bg-violet-50 hover:bg-violet-100 flex items-center gap-1"
+                      className="px-2.5 py-1.5 border border-black rounded-lg text-xs font-black uppercase bg-violet-50 hover:bg-violet-100 flex items-center gap-1"
                     >
                       <Heading2 size={12} /> +Tiêu đề phụ
                     </button>
                     <button
                       onClick={() => addBlock("PARAGRAPH")}
-                      className="px-2.5 py-1.5 border border-black rounded-lg text-[9px] font-black uppercase bg-emerald-50 hover:bg-emerald-100 flex items-center gap-1"
+                      className="px-2.5 py-1.5 border border-black rounded-lg text-xs font-black uppercase bg-emerald-50 hover:bg-emerald-100 flex items-center gap-1"
                     >
                       <Type size={12} /> +Đoạn văn
                     </button>
                     <button
                       onClick={() => addBlock("IMAGE")}
-                      className="px-2.5 py-1.5 border border-black rounded-lg text-[9px] font-black uppercase bg-amber-50 hover:bg-amber-100 flex items-center gap-1"
+                      className="px-2.5 py-1.5 border border-black rounded-lg text-xs font-black uppercase bg-amber-50 hover:bg-amber-100 flex items-center gap-1"
                     >
                       <ImageIcon size={12} /> +Hình ảnh
                     </button>
@@ -392,14 +392,14 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
                       key={block.id}
                       className="border-2 border-black rounded-xl p-4 bg-gray-50 flex gap-4 items-start relative group"
                     >
-                      <span className="absolute -left-2 top-3 w-5 h-5 bg-black text-white text-[9px] font-black rounded-md flex items-center justify-center">
+                      <span className="absolute -left-2 top-3 w-5 h-5 bg-black text-white text-xs font-black rounded-md flex items-center justify-center">
                         {idx + 1}
                       </span>
 
                       <div className="flex-1 space-y-2 mt-1">
                         {/* Type indicator */}
                         <div className="flex justify-between items-center mb-1">
-                          <span className="text-[8px] font-black uppercase bg-black/10 px-2 py-0.5 rounded text-gray-700">
+                          <span className="text-xs font-black uppercase bg-black/10 px-2 py-0.5 rounded text-gray-700">
                             Khối: {block.type}
                           </span>
                           <div className="flex items-center gap-1">
@@ -430,7 +430,7 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
                         {block.type === "IMAGE" ? (
                           <div className="space-y-3">
                             <div className="flex gap-2 items-center">
-                              <label className="flex items-center gap-1 px-3 py-1.5 border border-black rounded-lg text-[9px] font-black uppercase bg-white hover:bg-gray-50 cursor-pointer">
+                              <label className="flex items-center gap-1 px-3 py-1.5 border border-black rounded-lg text-xs font-black uppercase bg-white hover:bg-gray-50 cursor-pointer">
                                 <Upload size={12} />
                                 {uploadingBlockId === block.id ? "Đang tải..." : "Tải ảnh"}
                                 <input
@@ -502,7 +502,7 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
 
             {/* Right Column: Beautiful Live Preview */}
             <div className="bg-[#FAF9F5] border-2 border-black rounded-[2rem] p-10 shadow-sm max-h-[80vh] overflow-y-auto relative">
-              <span className="absolute right-6 top-6 bg-black text-white text-[8px] font-black uppercase px-2.5 py-1 rounded-full border border-black shadow-subtle tracking-wider flex items-center gap-1 select-none">
+              <span className="absolute right-6 top-6 bg-black text-white text-xs font-black uppercase px-2.5 py-1 rounded-full border border-black shadow-subtle tracking-wider flex items-center gap-1 select-none">
                 <Eye size={10} /> Live Preview
               </span>
 
@@ -510,11 +510,11 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
                 {/* Category & Stats */}
                 <div className="flex gap-2 items-center">
                   {category && (
-                    <span className="bg-purple-100 text-purple-700 text-[9px] font-black uppercase px-2.5 py-1 rounded">
+                    <span className="bg-purple-100 text-purple-700 text-xs font-black uppercase px-2.5 py-1 rounded">
                       {category}
                     </span>
                   )}
-                  <span className="text-[9px] font-bold text-gray-400 uppercase">
+                  <span className="text-xs font-bold text-gray-400 uppercase">
                     • 27/06/2026 • Lượt xem: 0
                   </span>
                 </div>
@@ -580,7 +580,7 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
                               </div>
                             )}
                             {block.caption && (
-                              <p className="text-[10px] text-gray-500 font-bold italic">
+                              <p className="text-xs text-gray-500 font-bold italic">
                                 {block.caption}
                               </p>
                             )}
@@ -628,7 +628,7 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
             ) : (
               <table className="w-full text-left">
                 <thead>
-                  <tr className="border-b-2 border-black/5 text-[10px] font-black uppercase tracking-widest text-gray-400 bg-gray-50/50">
+                  <tr className="border-b-2 border-black/5 text-xs font-black uppercase tracking-widest text-gray-400 bg-gray-50/50">
                     <th className="px-8 py-6">Tiêu đề bài viết</th>
                     <th className="px-8 py-6">Danh mục</th>
                     <th className="px-8 py-6 text-center">Lượt xem</th>
@@ -666,7 +666,7 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
                               <p className="text-sm font-black uppercase line-clamp-1">
                                 {blog.title}
                               </p>
-                              <p className="text-[10px] text-gray-400 font-bold mt-0.5">
+                              <p className="text-xs text-gray-400 font-bold mt-0.5">
                                 Tạo ngày: {new Date(blog.created_at).toLocaleDateString("vi-VN")}{" "}
                                 | Tác giả: {blog.author?.profile?.full_name || blog.author?.email}
                               </p>
@@ -674,7 +674,7 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
                           </div>
                         </td>
                         <td className="px-8 py-6">
-                          <span className="bg-purple-50 text-purple-600 border border-purple-100 text-[9px] font-black uppercase px-2.5 py-1.5 rounded">
+                          <span className="bg-purple-50 text-purple-600 border border-purple-100 text-xs font-black uppercase px-2.5 py-1.5 rounded">
                             {blog.category}
                           </span>
                         </td>
@@ -683,10 +683,11 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
                         </td>
                         <td className="px-8 py-6">
                           <span
-                            className={`text-[9px] font-black uppercase px-3 py-1.5 rounded-full border ${blog.status === "PUBLISHED"
-                              ? "bg-green-50 text-green-600 border-green-100"
-                              : "bg-yellow-50 text-yellow-600 border-yellow-100"
-                              }`}
+                            className={`text-xs font-black uppercase px-3 py-1.5 rounded-full border ${
+                              blog.status === "PUBLISHED"
+                                ? "bg-green-50 text-green-600 border-green-100"
+                                : "bg-yellow-50 text-yellow-600 border-yellow-100"
+                            }`}
                           >
                             {blog.status === "PUBLISHED" ? "Đã xuất bản" : "Bản nháp"}
                           </span>
@@ -695,13 +696,13 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
                           <div className="flex gap-2 justify-end">
                             <button
                               onClick={() => startEdit(blog)}
-                              className="px-3 py-2 border-2 border-black rounded-lg font-black text-[10px] uppercase bg-white hover:bg-gray-50 active:translate-y-0.5"
+                              className="px-3 py-2 border-2 border-black rounded-lg font-black text-xs uppercase bg-white hover:bg-gray-50 active:translate-y-0.5"
                             >
                               Sửa bài
                             </button>
                             <button
                               onClick={() => handleDeleteBlog(blog.id, blog.title)}
-                              className="px-3 py-2 border-2 border-black rounded-lg font-black text-[10px] uppercase text-red-600 bg-white hover:bg-red-50 active:translate-y-0.5"
+                              className="px-3 py-2 border-2 border-black rounded-lg font-black text-xs uppercase text-red-600 bg-white hover:bg-red-50 active:translate-y-0.5"
                             >
                               Xóa
                             </button>

@@ -377,7 +377,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
                         }
                       />
                       <span className="font-medium truncate">{p.name}</span>
-                      <span className="text-[10px] text-slate-400 ml-auto">{p.code}</span>
+                      <span className="text-xs text-slate-400 ml-auto">{p.code}</span>
                     </label>
                   );
                 })}
@@ -386,7 +386,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
 
             <button
               type="submit"
-              className="w-full min-h-[42px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer"
+              className="w-full min-h-[42px] rounded-xl bg-[#F97316] hover:bg-orange-600 text-white text-xs font-semibold transition-colors cursor-pointer"
             >
               Tạo Role
             </button>
@@ -394,7 +394,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
 
           {/* Danh sách Roles */}
           <div className="lg:col-span-2 space-y-4">
-            {roles.map((role) => {
+            {roles.filter((role) => role.role_name !== "shipper").map((role) => {
               const attachedIds = new Set((role.policies || []).map((p) => p.id));
               const availablePolicies = policies.filter((p) => !attachedIds.has(p.id));
               const isAdminRole = role.role_name === "admin";
@@ -409,7 +409,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-bold text-slate-900">{role.role_name}</span>
                         {role.is_system && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-semibold">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold">
                             <Lock size={10} /> System
                           </span>
                         )}
@@ -562,7 +562,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
                   if (matched.length === 0) return null;
                   return (
                     <div key={cat.name} className="space-y-1">
-                      <div className="text-[10px] font-bold uppercase text-slate-500">
+                      <div className="text-xs font-bold uppercase text-slate-500">
                         {cat.name}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
@@ -573,9 +573,9 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
                               type="button"
                               key={act}
                               onClick={() => togglePolicyAction(act)}
-                              className={`px-2 py-1 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer ${
+                              className={`px-2 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                                 selected
-                                  ? "bg-slate-900 text-white border-slate-900"
+                                  ? "bg-[#F97316] text-white border-[#F97316]"
                                   : "bg-white text-slate-700 border-slate-200 hover:border-slate-400"
                               }`}
                             >
@@ -593,7 +593,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
 
             <button
               type="submit"
-              className="w-full min-h-[42px] rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+              className="w-full min-h-[42px] rounded-xl bg-[#F97316] hover:bg-orange-600 text-white text-xs font-semibold cursor-pointer"
             >
               Tạo Policy
             </button>
@@ -609,11 +609,11 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-bold text-slate-900">{pol.name}</span>
-                      <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-mono">
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-mono">
                         {pol.code}
                       </span>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                           pol.effect === "ALLOW"
                             ? "bg-emerald-50 text-emerald-700"
                             : "bg-rose-50 text-rose-700"
@@ -622,7 +622,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
                         {pol.effect}
                       </span>
                       {pol.is_system && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold">
                           <Lock size={10} /> System
                         </span>
                       )}
@@ -646,7 +646,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
                   {(pol.actions || []).map((act) => (
                     <span
                       key={act}
-                      className="px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-700"
+                      className="px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-xs font-mono text-slate-700"
                     >
                       {act}
                     </span>
@@ -690,9 +690,9 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
                   <select
                     value={selectedUserRoleId}
                     onChange={(e) => setSelectedUserRoleId(e.target.value)}
-                    className="flex-1 min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:outline-none focus:border-slate-900"
+                    className="flex-1 min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:outline-none focus:border-[#F97316]"
                   >
-                    {roles.map((r) => (
+                    {roles.filter((r) => r.role_name !== "shipper").map((r) => (
                       <option key={r.id} value={r.id}>
                         {r.role_name} — {r.description || ""}
                       </option>
@@ -701,7 +701,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
                   <button
                     type="button"
                     onClick={handleAssignUserRole}
-                    className="min-h-[40px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                    className="min-h-[40px] px-4 rounded-xl bg-[#F97316] hover:bg-orange-600 text-white text-xs font-semibold cursor-pointer"
                   >
                     Lưu Role
                   </button>
@@ -716,7 +716,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
                     {(userPermData.effective_actions || []).map((act: string) => (
                       <span
                         key={act}
-                        className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[11px] font-mono"
+                        className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-xs font-mono"
                       >
                         {act}
                       </span>
@@ -746,7 +746,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
                   <button
                     type="button"
                     onClick={handleAttachDirectPolicyToUser}
-                    className="min-h-[40px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                    className="min-h-[40px] px-4 rounded-xl bg-[#F97316] hover:bg-orange-600 text-white text-xs font-semibold cursor-pointer"
                   >
                     Gắn Policy
                   </button>

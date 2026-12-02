@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useRoutes } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { getRoutes } from "./routes";
-import { initAuthThunk, setToken, setUser } from "@/app/stores/slices/authSlice";
+import { initAuthThunk, logout, setToken, setUser } from "@/app/stores/slices/authSlice";
 import { authService } from "@/services/authService";
 import type { AppDispatch, RootState } from "@/app/stores/store";
 import toast, { Toaster } from "react-hot-toast";
@@ -70,14 +70,14 @@ function App() {
   const { initialized, accessToken, user } = useSelector(
     (state: RootState) => state.auth,
   );
-  
+
   let roleName = "GUEST";
   if (user) {
-    roleName = typeof user.role === "string" 
-      ? user.role.toUpperCase() 
+    roleName = typeof user.role === "string"
+      ? user.role.toUpperCase()
       : user.role?.role_name?.toUpperCase() || "GUEST";
   }
-  
+
   const routing = useRoutes(getRoutes(roleName));
   const [ssoExchanging, setSsoExchanging] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
@@ -129,6 +129,28 @@ function App() {
       dispatch(initAuthThunk());
     }
   }, [dispatch, accessToken, user]);
+
+  // Đồng bộ trạng thái đăng xuất giữa các tab cùng origin (vd: tab /admin và tab /)
+  useEffect(() => {
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === "persist:auth") {
+        if (!e.newValue) {
+          dispatch(logout());
+          return;
+        }
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (parsed?.isAuthenticated === "false") {
+            dispatch(logout());
+          }
+        } catch {
+          // Bỏ qua nếu dữ liệu storage không hợp lệ
+        }
+      }
+    };
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
+  }, [dispatch]);
 
   // Đang verify token hoặc đang đổi mã SSO → hiện loading để AuthGuard không redirect sớm về /admin/login
   if (!initialized || ssoExchanging) {

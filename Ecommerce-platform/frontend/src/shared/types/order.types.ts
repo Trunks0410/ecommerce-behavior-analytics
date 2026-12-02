@@ -19,6 +19,7 @@ export type OrderStatus =
 
 export type PaymentMethod = "COD" | "VNPAY" | "SEPAY" | "MOMO";
 export type PaymentStatus = "UNPAID" | "PAID" | "REFUNDED";
+export type ShippingProvider = "UTE_EXPRESS" | "GHN";
 
 export interface OrderItem {
   id: number;
@@ -69,6 +70,7 @@ export interface Order {
   shop?: { id: number; name: string; avatar_url?: string; shop_name?: string };
   shop_order_code?: string;
   order_code?: string;
+  shipping_provider?: ShippingProvider;
   parentOrder?: {
     id: number;
     payment_method: PaymentMethod;
@@ -90,6 +92,7 @@ export interface CreateOrderPayload {
   addressId?: number;
   note?: string;
   paymentMethod: PaymentMethod;
+  shippingProvider?: ShippingProvider;
   platformCouponCode?: string;
   shopCoupons?: Record<string, string>;
   usePoints?: boolean;

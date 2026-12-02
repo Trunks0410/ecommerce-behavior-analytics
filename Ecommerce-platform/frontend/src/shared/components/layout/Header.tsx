@@ -47,17 +47,14 @@ const Header = () => {
   const { toggleTheme, isDark } = useTheme();
   const { language, setLanguage, t } = useLanguage();
 
-  const isManager =
-    (typeof user?.role === "string"
-      ? user.role.toLowerCase() === "manager"
-      : user?.role?.role_name?.toLowerCase() === "manager") ||
-    user?.email?.includes("manager");
-
   const isAdmin =
     (typeof user?.role === "string"
       ? user.role.toLowerCase() === "admin"
       : user?.role?.role_name?.toLowerCase() === "admin") ||
     user?.email?.includes("admin");
+
+  // Không hiển thị phiên đăng nhập Admin trên trang website sàn (tách biệt cổng Admin)
+  const isStorefrontAuthenticated = isAuthenticated && !isAdmin;
 
   const isVendor =
     (typeof user?.role === "string"
@@ -241,7 +238,7 @@ const Header = () => {
             </button>
 
             {/* Notifications */}
-            {isAuthenticated ? (
+            {isStorefrontAuthenticated ? (
               <NotificationDropdown />
             ) : (
               <Link
@@ -327,7 +324,7 @@ const Header = () => {
             </div>
 
             {/* Auth Buttons / User Account */}
-            {isAuthenticated ? (
+            {isStorefrontAuthenticated ? (
               <div
                 className="relative"
                 onMouseEnter={() => setShowUserDropdown(true)}
@@ -379,17 +376,6 @@ const Header = () => {
                         <Package size={14} />
                         <span>{t("purchase_orders")}</span>
                       </Link>
-
-                      {(isAdmin || isManager) && (
-                        <Link
-                          to={isAdmin ? "/admin" : "/manager"}
-                          onClick={() => setShowUserDropdown(false)}
-                          className="flex items-center gap-2.5 px-3.5 py-2 text-amber-600 dark:text-amber-400 hover:bg-[#fafafa] dark:hover:bg-slate-700/70 transition-colors"
-                        >
-                          <ShieldCheck size={14} />
-                          <span>Quản trị hệ thống</span>
-                        </Link>
-                      )}
 
                       {isShipper && (
                         <Link
@@ -501,10 +487,10 @@ const Header = () => {
           {/* Suggestions Dropdown */}
           {showSuggestions && searchTerm.trim().length >= 2 && (
             <div className="absolute top-full left-0 w-full mt-1.5 bg-white dark:bg-slate-800 border border-black/[0.09] dark:border-slate-700 rounded-xs sm:rounded-sm shadow-[0_4px_24px_rgba(0,0,0,0.12)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.5)] p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
-              <div className="px-2.5 py-1 flex items-center justify-between text-[11px] font-semibold text-gray-400 dark:text-slate-400 uppercase tracking-wider">
+              <div className="px-2.5 py-1 flex items-center justify-between text-xs font-semibold text-gray-400 dark:text-slate-400 uppercase tracking-wider">
                 <span>Gợi ý sản phẩm</span>
                 {isFetchingSuggestions && (
-                  <span className="text-[10px] lowercase font-normal text-[#ee4d2d]">
+                  <span className="text-xs lowercase font-normal text-[#ee4d2d]">
                     đang tìm...
                   </span>
                 )}
@@ -577,8 +563,8 @@ const Header = () => {
               }`}
             >
               <ShoppingCart size={22} />
-              {itemCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 bg-[#ee4d2d] text-white text-[11px] font-bold flex items-center justify-center rounded-full border-2 border-white dark:border-slate-900 shadow-xs">
+              {isStorefrontAuthenticated && itemCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 bg-[#ee4d2d] text-white text-xs font-bold flex items-center justify-center rounded-full border-2 border-white dark:border-slate-900 shadow-xs">
                   {itemCount > 99 ? "99+" : itemCount}
                 </span>
               )}
@@ -596,7 +582,7 @@ const Header = () => {
               <div className="absolute top-0.5 right-4 w-3 h-3 bg-white dark:bg-slate-800 border-t border-l border-black/[0.09] dark:border-slate-700 rotate-45 z-10" />
 
               <div className="relative bg-white dark:bg-slate-800 border border-black/[0.09] dark:border-slate-700 rounded-xs sm:rounded-sm shadow-[0_2px_24px_rgba(0,0,0,0.15)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.5)] p-3.5 overflow-hidden">
-                {latestCartItems.length > 0 ? (
+                {isStorefrontAuthenticated && latestCartItems.length > 0 ? (
                   <>
                     <p className="text-xs font-semibold text-gray-400 dark:text-slate-400 uppercase tracking-wider mb-2.5">
                       Sản phẩm mới thêm
@@ -650,11 +636,11 @@ const Header = () => {
                                 {displayName}
                               </h4>
                               {variantName && (
-                                <p className="text-[10px] text-gray-400 dark:text-slate-400">
+                                <p className="text-xs text-gray-400 dark:text-slate-400">
                                   {variantName}
                                 </p>
                               )}
-                              <p className="text-[11px] text-gray-500 dark:text-slate-400 mt-0.5">
+                              <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                                 {t("quantity")}: {item.quantity}
                               </p>
                             </div>
@@ -669,7 +655,7 @@ const Header = () => {
                     </div>
                     <div className="mt-3 pt-3 border-t border-gray-100 dark:border-slate-700 flex items-center justify-between">
                       <span className="text-xs text-gray-500 dark:text-slate-400">
-                        {cartData?.items?.length || 0} sản phẩm trong giỏ
+                        {isStorefrontAuthenticated ? (cartData?.items?.length || 0) : 0} sản phẩm trong giỏ
                       </span>
                       <Link
                         to="/cart"
@@ -693,7 +679,7 @@ const Header = () => {
 
           {/* Quick Account Link */}
           <Link
-            to={isAuthenticated ? "/profile" : "/auth/login"}
+            to={isStorefrontAuthenticated ? "/profile" : "/auth/login"}
             className="hidden sm:flex items-center gap-1.5 text-gray-700 dark:text-slate-200 hover:text-[#ee4d2d] font-medium text-xs p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
           >
             <User size={19} />
@@ -740,7 +726,7 @@ const Header = () => {
                       >
                         {parent.name}
                       </Link>
-                      <div className="text-[11px] text-gray-500 dark:text-slate-400 space-y-0.5">
+                      <div className="text-xs text-gray-500 dark:text-slate-400 space-y-0.5">
                         {categoryList
                           ?.filter((c: any) => c.parent_id === parent.id)
                           .slice(0, 3)

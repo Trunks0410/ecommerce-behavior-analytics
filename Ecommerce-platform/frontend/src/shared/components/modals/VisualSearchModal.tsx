@@ -466,7 +466,7 @@ export const VisualSearchModal: React.FC<VisualSearchModalProps> = ({ isOpen, on
                   </p>
                 </div>
 
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-200/60 dark:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-200/60 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                   {t("visual_search_paste_tip")}
                 </div>
@@ -501,7 +501,7 @@ export const VisualSearchModal: React.FC<VisualSearchModalProps> = ({ isOpen, on
 
                 {/* Khung ngắm chụp sản phẩm */}
                 <div className="absolute inset-8 border-2 border-dashed border-white/70 rounded-2xl pointer-events-none flex items-center justify-center">
-                  <span className="text-[11px] font-semibold text-white bg-black/50 px-3 py-1 rounded-full backdrop-blur-xs">
+                  <span className="text-xs font-semibold text-white bg-black/50 px-3 py-1 rounded-full backdrop-blur-xs">
                     {t("visual_search_camera_frame_hint")}
                   </span>
                 </div>
@@ -616,7 +616,7 @@ export const VisualSearchModal: React.FC<VisualSearchModalProps> = ({ isOpen, on
                     />
 
                     {/* Nhãn tiêu điểm */}
-                    <span className="absolute -top-3 left-3 bg-[#ee4d2d] text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow-xs pointer-events-none select-none flex items-center gap-1">
+                    <span className="absolute -top-3 left-3 bg-[#ee4d2d] text-white text-xs font-bold px-2 py-0.5 rounded-full shadow-xs pointer-events-none select-none flex items-center gap-1">
                       <Maximize2 size={9} />
                       {t("visual_search_focus_title")}
                     </span>
@@ -731,7 +731,7 @@ export const VisualSearchModal: React.FC<VisualSearchModalProps> = ({ isOpen, on
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                             />
                             {/* Similarity Score Badge */}
-                            <div className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold text-[10px] shadow-sm flex items-center gap-1 backdrop-blur-xs">
+                            <div className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold text-xs shadow-sm flex items-center gap-1 backdrop-blur-xs">
                               <CheckCircle2 size={10} />
                               <span>
                                 {t("visual_search_similarity_badge").replace(
@@ -751,7 +751,7 @@ export const VisualSearchModal: React.FC<VisualSearchModalProps> = ({ isOpen, on
                                 {displayPrice} ₫
                               </span>
                               {product.category?.name && (
-                                <span className="text-[10px] text-slate-400 truncate max-w-[90px]">
+                                <span className="text-xs text-slate-400 truncate max-w-[90px]">
                                   {product.category.name}
                                 </span>
                               )}

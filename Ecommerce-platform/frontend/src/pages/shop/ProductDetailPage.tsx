@@ -367,7 +367,7 @@ const ProductDetailPage = () => {
 
               {/* Tag giảm giá */}
               {isSale && discountPercent > 0 && (
-                <div className="absolute top-3 right-3 bg-[#ee4d2d] text-white text-[11px] font-black px-2 py-0.5 rounded shadow-sm">
+                <div className="absolute top-3 right-3 bg-[#ee4d2d] text-white text-xs font-black px-2 py-0.5 rounded shadow-sm">
                   -{discountPercent}%
                 </div>
               )}
@@ -396,7 +396,7 @@ const ProductDetailPage = () => {
           <div className="lg:col-span-7 space-y-4">
             {/* Header: Badge & Yêu thích */}
             <div className="flex items-center justify-between gap-3">
-              <span className="bg-[#fef0ed] dark:bg-[#ee4d2d]/20 text-[#ee4d2d] text-[11px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">
+              <span className="bg-[#fef0ed] dark:bg-[#ee4d2d]/20 text-[#ee4d2d] text-xs font-bold px-2 py-0.5 rounded uppercase tracking-wider">
                 {product.is_new
                   ? t("badge_new_arrival")
                   : product.sold_count > 15
@@ -730,11 +730,11 @@ const ProductDetailPage = () => {
               {shopInfo?.shop_name || shopInfo?.name || "MeeMart Official"}
             </h4>
             <div className="flex items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1 text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded text-[10px] font-bold">
+              <span className="inline-flex items-center gap-1 text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded text-xs font-bold">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 {t("shop_online")}
               </span>
-              <span className="text-gray-400 text-[11px]">
+              <span className="text-gray-400 text-xs">
                 {shopInfo?.address?.split(",").pop()?.trim() || "TP. Hồ Chí Minh"}
               </span>
             </div>
@@ -784,25 +784,25 @@ const ProductDetailPage = () => {
         {/* 4 Cột Thống kê Shop */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-8 w-full md:w-auto pt-4 md:pt-0 border-t md:border-t-0 md:border-l border-gray-100 dark:border-slate-700 md:pl-8 text-center sm:text-left">
           <div>
-            <span className="text-[11px] text-gray-400 block">{t("rating")}</span>
+            <span className="text-xs text-gray-400 block">{t("rating")}</span>
             <span className="text-sm font-bold text-[#ee4d2d]">
               {shopInfo?.rating ? `${Number(shopInfo.rating).toFixed(1)}/5` : "4.9/5"}
             </span>
           </div>
           <div>
-            <span className="text-[11px] text-gray-400 block">{t("products_count")}</span>
+            <span className="text-xs text-gray-400 block">{t("products_count")}</span>
             <span className="text-sm font-bold text-gray-900 dark:text-slate-100">
               {shopInfo?.productsCount !== undefined ? String(shopInfo.productsCount) : "128"}
             </span>
           </div>
           <div>
-            <span className="text-[11px] text-gray-400 block">{t("response_rate")}</span>
+            <span className="text-xs text-gray-400 block">{t("response_rate")}</span>
             <span className="text-sm font-bold text-gray-900 dark:text-slate-100">
               {shopInfo?.response_rate !== undefined ? `${shopInfo.response_rate}%` : "98%"}
             </span>
           </div>
           <div>
-            <span className="text-[11px] text-gray-400 block">{t("joined")}</span>
+            <span className="text-xs text-gray-400 block">{t("joined")}</span>
             <span className="text-sm font-bold text-gray-900 dark:text-slate-100">
               {shopInfo?.created_at
                 ? new Date().getFullYear() - new Date(shopInfo.created_at).getFullYear() > 0
@@ -958,7 +958,7 @@ const ProductDetailPage = () => {
                       />
                     ))}
                   </div>
-                  <span className="text-[11px] text-gray-500 dark:text-slate-400">
+                  <span className="text-xs text-gray-500 dark:text-slate-400">
                     {product.review_count || 0} {t("reviews_count")}
                   </span>
                 </div>
@@ -1010,7 +1010,7 @@ const ProductDetailPage = () => {
                                   />
                                 ))}
                               </div>
-                              <span className="text-[10px] text-gray-400">
+                              <span className="text-xs text-gray-400">
                                 {new Date(review.created_at).toLocaleDateString("vi-VN")}
                               </span>
                             </div>
@@ -1025,7 +1025,7 @@ const ProductDetailPage = () => {
                       {/* Phản hồi từ shop */}
                       {review.vendor_reply && (
                         <div className="ml-12 mt-2 bg-gray-50 dark:bg-slate-900 border-l-2 border-[#ee4d2d] p-3 rounded-r-lg text-xs space-y-1">
-                          <span className="text-[10px] font-bold text-[#ee4d2d] uppercase">
+                          <span className="text-xs font-bold text-[#ee4d2d] uppercase">
                             {t("seller_reply")}
                           </span>
                           <p className="text-gray-600 dark:text-slate-300">{review.vendor_reply}</p>
@@ -1095,7 +1095,7 @@ const ProductDetailPage = () => {
         <section className="space-y-4 pt-4">
           <div className="flex items-center justify-between border-b border-gray-200 dark:border-slate-700 pb-3">
             <div>
-              <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#ee4d2d]">
+              <span className="text-xs font-extrabold uppercase tracking-widest text-[#ee4d2d]">
                 {t("similar_products_tag")}
               </span>
               <h2 className="text-base sm:text-lg font-bold text-gray-900 dark:text-slate-100 uppercase tracking-tight">

@@ -15,7 +15,10 @@ import {
   Tag,
   Check,
   Ticket,
+  Clock,
+  AlertTriangle,
 } from "lucide-react";
+import { shipmentService } from "@/services/shipmentService";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAppSelector } from "@/app/stores/hooks";
 import { useCart } from "@/hooks/useCart";
@@ -92,6 +95,7 @@ const CheckoutPage = () => {
 
   const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"COD" | "SEPAY" | "VNPAY">("COD");
+  const shippingProvider = "UTE_EXPRESS" as const;
   const [isAddingNewAddress, setIsAddingNewAddress] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState<number | null>(null);
   const [openShopCouponDropdownId, setOpenShopCouponDropdownId] = useState<number | null>(null);
@@ -104,6 +108,10 @@ const CheckoutPage = () => {
   const [usePoints, setUsePoints] = useState(false);
   const [pointsWarning, setPointsWarning] = useState<string | null>(null);
   const [calculatedData, setCalculatedData] = useState<any>(null);
+  const [liveShippingFee, setLiveShippingFee] = useState<number | null>(null);
+  const [isCalculatingShipping, setIsCalculatingShipping] = useState(false);
+  const [expectedDeliveryTime, setExpectedDeliveryTime] = useState<string | null>(null);
+  const [shippingFeeWarning, setShippingFeeWarning] = useState<string | null>(null);
 
   const platformCoupons = validCoupons?.filter((c: any) => !c.shop_id) || [];
   const availableShopCoupons = validCoupons?.filter((c: any) => c.shop_id) || [];
@@ -441,6 +449,7 @@ const CheckoutPage = () => {
       addressId: selectedAddressId || undefined,
       note: data.note,
       paymentMethod: paymentMethod,
+      shippingProvider: shippingProvider,
       platformCouponCode: couponCode || undefined,
       shopCoupons: shopCoupons,
       usePoints: usePoints,
@@ -493,6 +502,59 @@ const CheckoutPage = () => {
 
   const shopGroups: any[] = Object.values(groupedCartItems);
   const fallbackShippingFee = shopGroups.length > 0 ? shopGroups.length * 30000 : 0;
+
+  // Tự động tính phí vận chuyển thống nhất khi đổi địa chỉ nhận hàng hoặc đổi đơn vị vận chuyển
+  useEffect(() => {
+    if (cartItems.length === 0) return;
+    const selectedAddr = addresses?.find((a: any) => a.id === selectedAddressId);
+    const firstShopId =
+      shopGroups[0]?.shop?.id && shopGroups[0]?.shop?.id !== "unknown"
+        ? Number(shopGroups[0].shop.id)
+        : undefined;
+
+    let cancelled = false;
+    setIsCalculatingShipping(true);
+    setShippingFeeWarning(null);
+
+    shipmentService
+      .calculateUnifiedFee({
+        provider: shippingProvider,
+        address: selectedAddr
+          ? {
+              province: selectedAddr.province || "",
+              district: selectedAddr.district || "",
+              ward: selectedAddr.ward || "",
+            }
+          : undefined,
+        shopId: firstShopId,
+        items: cartItems.map((item: any) => ({
+          weight: Number(item.variant?.weight || item.product?.weight || 500),
+          quantity: Number(item.quantity || 1),
+          price: Number(item.variant?.sale_price || item.variant?.price || item.unit_price || 0),
+        })),
+        codAmount: paymentMethod === "COD" ? subtotal : 0,
+      })
+      .then((res) => {
+        if (cancelled) return;
+        const shopCount = Math.max(1, shopGroups.length);
+        const computedFee = Number(res.shipping_fee || 0) * shopCount;
+        setLiveShippingFee(computedFee);
+        setExpectedDeliveryTime(res.expected_delivery_time || null);
+        setShippingFeeWarning(res.warning || null);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLiveShippingFee(fallbackShippingFee);
+        setExpectedDeliveryTime(null);
+      })
+      .finally(() => {
+        if (!cancelled) setIsCalculatingShipping(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedAddressId, addresses, shippingProvider, cartItems.length, paymentMethod]);
 
   useEffect(() => {
     if (cartItems.length > 0) {
@@ -554,8 +616,16 @@ const CheckoutPage = () => {
   const platformDiscountAmount = calculatedData ? calculatedData.platformDiscount || 0 : 0;
   const discountAmount = shopDiscountAmount + platformDiscountAmount;
   const pointsDiscount = calculatedData ? calculatedData.pointsDiscount || 0 : 0;
-  const currentShippingFee = calculatedData ? calculatedData.totalShippingFee : fallbackShippingFee;
-  const displayTotal = calculatedData ? calculatedData.totalAmount : subtotal + currentShippingFee;
+  const currentShippingFee =
+    liveShippingFee !== null
+      ? liveShippingFee
+      : calculatedData
+        ? calculatedData.totalShippingFee
+        : fallbackShippingFee;
+  const baseCalculatedTotal = calculatedData
+    ? Math.max(0, Number(calculatedData.totalAmount || 0) - Number(calculatedData.totalShippingFee || 0))
+    : subtotal;
+  const displayTotal = baseCalculatedTotal + currentShippingFee;
   const totalSavings = productSaleDiscount + discountAmount + pointsDiscount;
 
   const handleApplyCoupon = () => {
@@ -641,7 +711,7 @@ const CheckoutPage = () => {
                           </div>
                           <p className="text-xs font-black uppercase mb-1">
                             {addr.recipient_name}
-                            {addr.is_default && <span className="ml-2 text-[10px] text-primary bg-white px-2 py-0.5 border border-primary rounded font-bold">Mặc định</span>}
+                            {addr.is_default && <span className="ml-2 text-xs text-primary bg-white px-2 py-0.5 border border-primary rounded font-bold">Mặc định</span>}
                           </p>
                           <p className="text-xs font-bold text-gray-500">{addr.phone_number}</p>
                           <p className="text-xs font-medium text-gray-600 mt-2 leading-relaxed max-w-[80%]">{addr.address_line}</p>
@@ -719,7 +789,7 @@ const CheckoutPage = () => {
                     )}
 
                     <div className="mt-8 pt-8 border-t border-dashed border-gray-200">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-4">Ghi chú cho đơn hàng</p>
+                      <p className="text-xs font-black uppercase tracking-widest text-gray-400 mb-4">Ghi chú cho đơn hàng</p>
                       <textarea {...register('note')} rows={2} placeholder="Ví dụ: Giao giờ hành chính..." className="w-full bg-gray-50 border-2 border-black/20 rounded-xl px-4 py-3 font-bold text-sm focus:border-primary outline-none transition-colors resize-none"></textarea>
                     </div>
 
@@ -739,7 +809,7 @@ const CheckoutPage = () => {
                         <MapPin size={16} />
                       </div>
                       <div>
-                        <p className="text-[11px] font-semibold uppercase text-gray-500 dark:text-slate-400">Giao đến</p>
+                        <p className="text-xs font-semibold uppercase text-gray-500 dark:text-slate-400">Giao đến</p>
                         <p className="text-xs sm:text-sm font-medium text-gray-900 dark:text-slate-100 truncate max-w-sm">
                           {addresses?.find(a => a.id === selectedAddressId)?.address_line || "Chưa có địa chỉ"}
                         </p>
@@ -750,23 +820,59 @@ const CheckoutPage = () => {
                     </button>
                   </div>
 
-                  {/* Vận chuyển */}
+                  {/* Vận chuyển (Đơn vị vận chuyển duy nhất: UTE Express) */}
                   <div className="bg-white dark:bg-slate-800 p-4 sm:p-5 rounded-xs sm:rounded-sm border border-black/[0.06] dark:border-slate-700/60 shadow-[0_1px_1px_0_rgba(0,0,0,0.05)]">
                     <h3 className="text-sm font-bold uppercase tracking-tight text-gray-900 dark:text-slate-100 mb-3 flex items-center gap-2">
-                      <Truck className="text-[#ee4d2d]" size={16} /> Phương thức vận chuyển
+                      <Truck className="text-[#ee4d2d]" size={16} /> Đơn vị vận chuyển
                     </h3>
-                    <label className="relative flex items-center justify-between p-3.5 bg-[#fef0ed]/40 dark:bg-slate-700/60 border border-[#ee4d2d] rounded-xs cursor-pointer transition-colors">
-                      <div className="flex items-center gap-3">
-                        <div className="w-5 h-5 rounded-full border-2 border-[#ee4d2d] flex items-center justify-center bg-white">
-                          <div className="w-2.5 h-2.5 rounded-full bg-[#ee4d2d]" />
+                    <div className="space-y-2.5">
+                      <div className="w-full flex items-center justify-between p-3.5 border rounded-xs bg-[#fef0ed]/40 dark:bg-slate-700/60 border-[#ee4d2d] text-left">
+                        <div className="flex items-center gap-3">
+                          <div className="w-5 h-5 rounded-full border-2 border-[#ee4d2d] flex items-center justify-center bg-white shrink-0">
+                            <div className="w-2.5 h-2.5 rounded-full bg-[#ee4d2d]" />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-slate-100">
+                                UTE Express
+                              </p>
+                              <span className="text-[11px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#ee4d2d] text-white">
+                                Giao nhanh toàn quốc
+                              </span>
+                            </div>
+                            <p className="text-xs text-gray-500 mt-0.5">
+                              {expectedDeliveryTime
+                                ? `Dự kiến nhận: ${new Date(expectedDeliveryTime).toLocaleDateString("vi-VN")}`
+                                : "Dự kiến nhận: 1-3 ngày"}
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-slate-100">Giao hàng tiêu chuẩn</p>
-                          <p className="text-[11px] text-gray-500">Dự kiến giao: 2-3 ngày</p>
-                        </div>
+                        <span className="text-xs sm:text-sm font-bold text-[#ee4d2d] shrink-0 ml-2">
+                          {isCalculatingShipping ? (
+                            <span className="inline-block h-4 w-16 bg-gray-200 dark:bg-slate-600 animate-pulse rounded" />
+                          ) : (
+                            `${currentShippingFee.toLocaleString()}₫`
+                          )}
+                        </span>
                       </div>
-                      <span className="text-xs sm:text-sm font-bold text-[#ee4d2d]">{currentShippingFee.toLocaleString()}₫</span>
-                    </label>
+
+                      {shippingFeeWarning && (
+                        <div className="flex items-start gap-2 p-2.5 rounded-xs bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                          <AlertTriangle size={14} className="shrink-0 mt-0.5 text-amber-600" />
+                          <span>{shippingFeeWarning}</span>
+                        </div>
+                      )}
+
+                      {expectedDeliveryTime && !isCalculatingShipping && (
+                        <div className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400 font-medium pt-0.5">
+                          <Clock size={13} />
+                          <span>
+                            Thời gian nhận hàng dự kiến:{" "}
+                            <strong>{new Date(expectedDeliveryTime).toLocaleDateString("vi-VN")}</strong>
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {/* Thanh toán */}
@@ -791,7 +897,7 @@ const CheckoutPage = () => {
                           <div>
                             <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-slate-100">Thanh toán khi nhận hàng (COD)</p>
                             {isCodBlocked && (
-                              <p className="text-[10px] text-red-500 font-semibold mt-0.5">
+                              <p className="text-xs text-red-500 font-semibold mt-0.5">
                                 Bị khóa tạm thời do hủy/bom hàng quá nhiều lần
                               </p>
                             )}
@@ -814,7 +920,7 @@ const CheckoutPage = () => {
                           <Landmark size={20} className={paymentMethod === 'SEPAY' ? 'text-[#ee4d2d]' : 'text-gray-400'} />
                           <div>
                             <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-slate-100">Thanh toán qua SePay (VietQR / Ngân hàng)</p>
-                            <p className="text-[11px] text-gray-500 dark:text-slate-400">Quét mã VietQR hoặc chuyển khoản nhanh 24/7</p>
+                            <p className="text-xs text-gray-500 dark:text-slate-400">Quét mã VietQR hoặc chuyển khoản nhanh 24/7</p>
                           </div>
                         </div>
                         <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center bg-white ${paymentMethod === 'SEPAY' ? 'border-[#ee4d2d]' : 'border-gray-300'}`}>
@@ -834,7 +940,7 @@ const CheckoutPage = () => {
                           <CreditCard size={20} className={paymentMethod === 'VNPAY' ? 'text-[#ee4d2d]' : 'text-gray-400'} />
                           <div>
                             <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-slate-100">Thanh toán qua VNPay (VNPAY-QR / ATM / Visa)</p>
-                            <p className="text-[11px] text-gray-500 dark:text-slate-400">Cổng thanh toán điện tử VNPay an toàn, tức thì</p>
+                            <p className="text-xs text-gray-500 dark:text-slate-400">Cổng thanh toán điện tử VNPay an toàn, tức thì</p>
                           </div>
                         </div>
                         <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center bg-white ${paymentMethod === 'VNPAY' ? 'border-[#ee4d2d]' : 'border-gray-300'}`}>
@@ -890,14 +996,14 @@ const CheckoutPage = () => {
                                 }`}
                             >
                               <p className="font-bold text-xs uppercase">{coupon.code}</p>
-                              <p className="text-[10px] text-gray-500 dark:text-slate-400 mt-0.5">
+                              <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                                 Giảm {coupon.discount_type === "PERCENT" ? `${coupon.discount_value}%` : `${Number(coupon.discount_value).toLocaleString()}₫`}
                               </p>
                             </button>
                           ))}
                         </div>
                       ) : (
-                        <p className="text-[11px] text-gray-500 dark:text-slate-400">
+                        <p className="text-xs text-gray-500 dark:text-slate-400">
                           Chưa có mã giảm giá sàn trong ví.{" "}
                           <Link to="/vouchers" className="text-[#ee4d2d] font-semibold hover:underline">
                             Săn thêm tại Trung tâm Voucher →
@@ -967,7 +1073,7 @@ const CheckoutPage = () => {
                                             }`}
                                           >
                                             <p className="font-bold text-xs uppercase">{c.code}</p>
-                                            <p className="text-[10px] text-gray-500 dark:text-slate-400 mt-0.5">
+                                            <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                                               Giảm {c.discount_type === "PERCENT" ? `${c.discount_value}%` : `${Number(c.discount_value).toLocaleString()}₫`}
                                               {Number(c.min_order_amount) > 0
                                                 ? ` · Đơn từ ${Number(c.min_order_amount).toLocaleString()}₫`
@@ -978,7 +1084,7 @@ const CheckoutPage = () => {
                                       })}
                                     </div>
                                   ) : (
-                                    <p className="text-[11px] text-gray-400">
+                                    <p className="text-xs text-gray-400">
                                       Chưa có mã giảm giá nào cho shop này trong ví.
                                     </p>
                                   )}
@@ -1193,9 +1299,13 @@ const CheckoutPage = () => {
 
                   <div className="flex justify-between text-gray-600 dark:text-slate-400">
                     <span>Phí vận chuyển ({shopGroups.length} gian hàng)</span>
-                    <span className="text-emerald-600 dark:text-emerald-400 font-medium">
-                      {currentShippingFee === 0 ? "Miễn phí" : `+${currentShippingFee.toLocaleString()}₫`}
-                    </span>
+                    {isCalculatingShipping ? (
+                      <span className="inline-block h-4 w-20 bg-gray-200 dark:bg-slate-700 animate-pulse rounded" />
+                    ) : (
+                      <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                        {currentShippingFee === 0 ? "Miễn phí" : `+${currentShippingFee.toLocaleString()}₫`}
+                      </span>
+                    )}
                   </div>
 
                   {shopDiscountAmount > 0 && (
@@ -1222,7 +1332,7 @@ const CheckoutPage = () => {
                   <div className="flex justify-between items-end pt-3 border-t border-gray-200 dark:border-slate-700/70">
                     <div>
                       <span className="text-xs font-bold uppercase text-gray-800 dark:text-slate-200 block">Tổng thanh toán</span>
-                      <span className="text-[11px] text-gray-400">
+                      <span className="text-xs text-gray-400">
                         = Tiền hàng + Phí ship{discountAmount + pointsDiscount > 0 ? " - Ưu đãi" : ""}
                       </span>
                     </div>
@@ -1242,7 +1352,7 @@ const CheckoutPage = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 text-[10px] text-gray-500 uppercase tracking-wider justify-center pt-2">
+                <div className="flex items-center gap-2 text-xs text-gray-500 uppercase tracking-wider justify-center pt-2">
                   <ShieldCheck size={14} className="text-emerald-500" /> Thanh toán an toàn & bảo mật
                 </div>
               </div>

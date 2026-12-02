@@ -187,7 +187,7 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
                <h3 className="text-lg font-black uppercase tracking-tighter border-b-2 border-black/5 pb-4 text-black">Tạo tài khoản {getRoleLabel(roleTab)} mới</h3>
                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <div>
-                     <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2 block">Họ tên</label>
+                     <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">Họ tên</label>
                      <input
                         type="text" value={form.full_name}
                         onChange={e => setForm({ ...form, full_name: e.target.value })}
@@ -196,7 +196,7 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
                      />
                   </div>
                   <div>
-                     <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2 block">Email *</label>
+                     <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">Email *</label>
                      <input
                         type="email" value={form.email}
                         onChange={e => setForm({ ...form, email: e.target.value })}
@@ -206,7 +206,7 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
                   </div>
                   {roleTab !== 'shipper' ? (
                      <div>
-                        <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2 block">Mật khẩu *</label>
+                        <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">Mật khẩu *</label>
                         <div className="relative">
                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
                               <Lock size={16} />
@@ -230,7 +230,7 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
                   ) : (
                      <>
                         <div>
-                           <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2 block">Số điện thoại *</label>
+                           <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">Số điện thoại *</label>
                            <input
                               type="text" value={form.phone}
                               onChange={e => setForm({ ...form, phone: e.target.value })}
@@ -239,7 +239,7 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
                            />
                         </div>
                         <div>
-                           <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2 block">Giới tính</label>
+                           <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">Giới tính</label>
                            <select
                               value={form.gender}
                               onChange={e => setForm({ ...form, gender: e.target.value })}
@@ -284,7 +284,7 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
             ) : (
                <table className="w-full text-left">
                   <thead>
-                     <tr className="border-b-2 border-black/5 bg-gray-50/50 text-[10px] font-black uppercase tracking-widest text-gray-400">
+                     <tr className="border-b-2 border-black/5 bg-gray-50/50 text-xs font-black uppercase tracking-widest text-gray-400">
                         <th className="px-8 py-6">Thành viên</th>
                         <th className="px-8 py-6">Email</th>
                         <th className="px-8 py-6">Trạng thái</th>
@@ -309,7 +309,7 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
                            </td>
                            <td className="px-8 py-6 text-xs font-bold text-gray-500">{u.email}</td>
                            <td className="px-8 py-6">
-                              <span className={`text-[9px] font-black uppercase px-3 py-1.5 rounded-full border-2 border-black ${u.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
+                              <span className={`text-xs font-black uppercase px-3 py-1.5 rounded-full border-2 border-black ${u.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
                                  {u.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}
                               </span>
                            </td>
@@ -402,7 +402,7 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
                                  userForm.full_name?.[0]?.toUpperCase() || "U"
                               )}
                               <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                 <span className="text-white text-[10px] font-bold uppercase text-center leading-tight">Thay đổi<br />ảnh</span>
+                                 <span className="text-white text-xs font-bold uppercase text-center leading-tight">Thay đổi<br />ảnh</span>
                               </div>
                            </div>
                            <input
@@ -416,11 +416,11 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
                               }}
                               className="hidden"
                            />
-                           <p className="text-[9px] font-black uppercase text-gray-400">Click vào ảnh để thay đổi</p>
+                           <p className="text-xs font-black uppercase text-gray-400">Click vào ảnh để thay đổi</p>
                         </div>
 
                         <div>
-                           <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1 block">Họ và tên</label>
+                           <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-1 block">Họ và tên</label>
                            <input
                               type="text" value={userForm.full_name}
                               onChange={e => setUserForm({ ...userForm, full_name: e.target.value })}
@@ -428,7 +428,7 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
                            />
                         </div>
                         <div>
-                           <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1 block">Email</label>
+                           <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-1 block">Email</label>
                            <input
                               type="email" value={userForm.email}
                               onChange={e => setUserForm({ ...userForm, email: e.target.value })}
@@ -436,7 +436,7 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
                            />
                         </div>
                         <div>
-                           <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1 block">Số điện thoại</label>
+                           <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-1 block">Số điện thoại</label>
                            <input
                               type="text" value={userForm.phone}
                               onChange={e => setUserForm({ ...userForm, phone: e.target.value })}
@@ -444,7 +444,7 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
                            />
                         </div>
                         <div>
-                           <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1 block">Giới tính</label>
+                           <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-1 block">Giới tính</label>
                            <select
                               value={userForm.gender}
                               onChange={e => setUserForm({ ...userForm, gender: e.target.value })}
@@ -456,7 +456,7 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
                            </select>
                         </div>
                         <div>
-                           <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1 block">Ngày sinh</label>
+                           <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-1 block">Ngày sinh</label>
                            <input
                               type="date" value={userForm.birthday ? userForm.birthday.slice(0, 10) : ''}
                               onChange={e => setUserForm({ ...userForm, birthday: e.target.value })}
@@ -464,7 +464,7 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
                            />
                         </div>
                         <div>
-                           <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1 block">Mật khẩu mới (Để trống nếu không đổi)</label>
+                           <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-1 block">Mật khẩu mới (Để trống nếu không đổi)</label>
                            <div className="relative">
                               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
                                  <Lock size={14} />

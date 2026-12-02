@@ -9,7 +9,6 @@ export default {
     // 1. Insert Roles
     await queryInterface.bulkInsert('roles', [
       { id: 1, role_name: 'admin', description: 'Root Platform Administrator with unrestricted permissions (*)', is_system: 1 },
-      { id: 2, role_name: 'manager', description: 'Legacy Manager role (deprecated in favor of IAM custom roles)', is_system: 0 },
       { id: 3, role_name: 'vendor', description: 'Merchant/Shop Owner account', is_system: 1 },
       { id: 4, role_name: 'shipper', description: 'Delivery Partner account', is_system: 1 },
       { id: 5, role_name: 'user', description: 'Customer/Buyer account', is_system: 1 },

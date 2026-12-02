@@ -391,16 +391,16 @@ export const NotificationsPage = () => {
                   {renderIcon(notif.type)}
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-300">
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-300">
                         {categoryLabel}
                       </span>
                       {!notif.is_read && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#ee4d2d]">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#ee4d2d]">
                           <span className="w-2 h-2 rounded-full bg-[#ee4d2d]" />
                           Mới
                         </span>
                       )}
-                      <span className="text-[11px] text-gray-400 dark:text-slate-500 ml-auto">
+                      <span className="text-xs text-gray-400 dark:text-slate-500 ml-auto">
                         {new Date(notif.created_at).toLocaleString(locale)}
                       </span>
                     </div>
@@ -509,7 +509,7 @@ export const NotificationsPage = () => {
             <div className="flex gap-3.5 items-start mb-4">
               {renderIcon(selectedNotif.type)}
               <div className="pr-6">
-                <span className="text-[10px] font-semibold text-[#ee4d2d] uppercase tracking-wider bg-[#fef0ed] px-2 py-0.5 rounded">
+                <span className="text-xs font-semibold text-[#ee4d2d] uppercase tracking-wider bg-[#fef0ed] px-2 py-0.5 rounded">
                   {selectedNotif.type}
                 </span>
                 <h3 className="text-base font-bold text-gray-900 dark:text-slate-100 mt-2">

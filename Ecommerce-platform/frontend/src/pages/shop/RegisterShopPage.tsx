@@ -64,7 +64,7 @@ const RegisterShopPage = () => {
           <form className="space-y-8" onSubmit={handleRegisterShopSubmit}>
             <div className="space-y-6">
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">
+                <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">
                   Tên gian hàng
                 </label>
                 <input
@@ -81,7 +81,7 @@ const RegisterShopPage = () => {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">
+                  <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">
                     Số điện thoại kinh doanh
                   </label>
                   <input
@@ -99,7 +99,7 @@ const RegisterShopPage = () => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">
+                  <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">
                     Ngành hàng chính
                   </label>
                   <select
@@ -123,7 +123,7 @@ const RegisterShopPage = () => {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">
+                <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">
                   Địa chỉ kho hàng (Lấy hàng)
                 </label>
                 <textarea
@@ -142,7 +142,7 @@ const RegisterShopPage = () => {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">
+                <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">
                   Mô tả shop (Giới thiệu ngắn gọn)
                 </label>
                 <input
@@ -165,7 +165,7 @@ const RegisterShopPage = () => {
                   className="mt-1 w-4 h-4 rounded border-black text-primary focus:ring-primary"
                   required
                 />
-                <p className="text-[10px] font-bold text-gray-600 uppercase tracking-widest leading-relaxed">
+                <p className="text-xs font-bold text-gray-600 uppercase tracking-widest leading-relaxed">
                   Tôi đồng ý với các{" "}
                   <span className="text-primary underline cursor-pointer">
                     Điều khoản & Chính sách

@@ -51,7 +51,8 @@ router.get("/payment-logs", requirePermission("finance:logs:read"), adminControl
 router.get("/withdrawal-logs", requirePermission("finance:logs:read"), adminController.getWithdrawalLogs);
 router.get("/orders/by-code/:code", requirePermission("order:read"), adminController.getOrderByCode);
 
-// ---- 7. Nhật ký hệ thống ----
+// ---- 7. Nhật ký hệ thống & Đối tác vận chuyển ----
 router.get("/activity-logs", requirePermission("system:settings:read"), adminController.getActivityLogs);
+router.get("/shipping-partners", requirePermission("system:settings:read"), adminController.getShippingPartnersStats);
 
 export default router;

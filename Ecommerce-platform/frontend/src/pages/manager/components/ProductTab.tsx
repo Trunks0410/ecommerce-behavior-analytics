@@ -176,19 +176,19 @@ export const ProductTab: React.FC<ProductTabProps> = ({ addNotification }) => {
 
                           <div className="flex-grow grid grid-cols-5 gap-8 items-center">
                             <div className="col-span-2">
-                              <p className="text-[10px] font-black text-primary uppercase tracking-widest mb-1 flex items-center gap-1.5">
+                              <p className="text-xs font-black text-primary uppercase tracking-widest mb-1 flex items-center gap-1.5">
                                 <Store size={12} /> Gian hàng: {product.shop?.shop_name}
                               </p>
                               <h4 className="text-lg font-black uppercase tracking-tight truncate">
                                 {product.name}
                               </h4>
-                              <p className="text-[10px] font-bold text-gray-400 mt-1 uppercase">
+                              <p className="text-xs font-bold text-gray-400 mt-1 uppercase">
                                 SKU: {product.slug || product.id} | Danh mục ID: {product.category_id}
                               </p>
                             </div>
 
                             <div className="col-span-1">
-                              <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">
+                              <p className="text-xs font-black text-gray-400 uppercase tracking-widest mb-1">
                                 Giá dự kiến
                               </p>
                               <p className="text-base font-black">
@@ -200,14 +200,14 @@ export const ProductTab: React.FC<ProductTabProps> = ({ addNotification }) => {
                               <button
                                 onClick={() => handleRejectProduct(product.id, product.name)}
                                 disabled={updateProductMutation.isPending}
-                                className="px-4 py-2.5 border-2 border-black rounded-xl text-red-600 bg-white font-black text-[10px] uppercase tracking-wider hover:bg-red-500 hover:text-white transition-all flex items-center gap-1.5 shadow-subtle active:translate-y-0.5 active:shadow-none disabled:opacity-50"
+                                className="px-4 py-2.5 border-2 border-black rounded-xl text-red-600 bg-white font-black text-xs uppercase tracking-wider hover:bg-red-500 hover:text-white transition-all flex items-center gap-1.5 shadow-subtle active:translate-y-0.5 active:shadow-none disabled:opacity-50"
                               >
                                 <X size={14} /> Từ chối
                               </button>
                               <button
                                 onClick={() => handleApproveProduct(product.id, product.name)}
                                 disabled={updateProductMutation.isPending}
-                                className="px-4 py-2.5 border-2 border-black rounded-xl text-white bg-black font-black text-[10px] uppercase tracking-wider hover:bg-green-500 hover:text-white transition-all flex items-center gap-1.5 shadow-subtle active:translate-y-0.5 active:shadow-none disabled:opacity-50"
+                                className="px-4 py-2.5 border-2 border-black rounded-xl text-white bg-black font-black text-xs uppercase tracking-wider hover:bg-green-500 hover:text-white transition-all flex items-center gap-1.5 shadow-subtle active:translate-y-0.5 active:shadow-none disabled:opacity-50"
                               >
                                 <Check size={14} /> Phê duyệt
                               </button>
@@ -267,19 +267,19 @@ export const ProductTab: React.FC<ProductTabProps> = ({ addNotification }) => {
 
                           <div className="flex-grow grid grid-cols-5 gap-8 items-center">
                             <div className="col-span-2">
-                              <p className="text-[10px] font-black text-primary uppercase tracking-widest mb-1 flex items-center gap-1.5">
+                              <p className="text-xs font-black text-primary uppercase tracking-widest mb-1 flex items-center gap-1.5">
                                 <Store size={12} /> Gian hàng: {product.shop?.shop_name}
                               </p>
                               <h4 className="text-lg font-black uppercase tracking-tight truncate">
                                 {product.name}
                               </h4>
-                              <p className="text-[10px] font-bold text-gray-400 mt-1 uppercase">
+                              <p className="text-xs font-bold text-gray-400 mt-1 uppercase">
                                 SKU: {product.slug || product.id} | Trạng thái: Đang bán
                               </p>
                             </div>
 
                             <div className="col-span-1">
-                              <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">
+                              <p className="text-xs font-black text-gray-400 uppercase tracking-widest mb-1">
                                 Giá bán
                               </p>
                               <p className="text-base font-black">
@@ -291,7 +291,7 @@ export const ProductTab: React.FC<ProductTabProps> = ({ addNotification }) => {
                               <button
                                 onClick={() => handleLockProduct(product.id, product.name)}
                                 disabled={updateProductMutation.isPending}
-                                className="px-5 py-2.5 border-2 border-black rounded-xl text-red-600 bg-white font-black text-[10px] uppercase tracking-wider hover:bg-red-600 hover:text-white transition-all flex items-center gap-1.5 shadow-subtle active:translate-y-0.5 active:shadow-none disabled:opacity-50"
+                                className="px-5 py-2.5 border-2 border-black rounded-xl text-red-600 bg-white font-black text-xs uppercase tracking-wider hover:bg-red-600 hover:text-white transition-all flex items-center gap-1.5 shadow-subtle active:translate-y-0.5 active:shadow-none disabled:opacity-50"
                               >
                                 <Lock size={14} /> Khóa / Gỡ sản phẩm
                               </button>
@@ -353,19 +353,19 @@ export const ProductTab: React.FC<ProductTabProps> = ({ addNotification }) => {
 
                           <div className="flex-grow grid grid-cols-5 gap-8 items-center">
                             <div className="col-span-2">
-                              <p className="text-[10px] font-black text-primary uppercase tracking-widest mb-1 flex items-center gap-1.5">
+                              <p className="text-xs font-black text-primary uppercase tracking-widest mb-1 flex items-center gap-1.5">
                                 <Store size={12} /> Gian hàng: {product.shop?.shop_name}
                               </p>
                               <h4 className="text-lg font-black uppercase tracking-tight truncate text-gray-400">
                                 {product.name}
                               </h4>
-                              <p className="text-[10px] font-bold text-red-500 mt-1 uppercase">
+                              <p className="text-xs font-bold text-red-500 mt-1 uppercase">
                                 Trạng thái: BỊ KHÓA ({product.approval_status})
                               </p>
                             </div>
 
                             <div className="col-span-1">
-                              <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">
+                              <p className="text-xs font-black text-gray-400 uppercase tracking-widest mb-1">
                                 Giá cũ
                               </p>
                               <p className="text-base font-bold text-gray-400">
@@ -377,7 +377,7 @@ export const ProductTab: React.FC<ProductTabProps> = ({ addNotification }) => {
                               <button
                                 onClick={() => handleUnlockProduct(product.id, product.name)}
                                 disabled={updateProductMutation.isPending}
-                                className="px-5 py-2.5 border-2 border-black rounded-xl text-green-600 bg-white font-black text-[10px] uppercase tracking-wider hover:bg-green-600 hover:text-white transition-all flex items-center gap-1.5 shadow-subtle active:translate-y-0.5 active:shadow-none disabled:opacity-50"
+                                className="px-5 py-2.5 border-2 border-black rounded-xl text-green-600 bg-white font-black text-xs uppercase tracking-wider hover:bg-green-600 hover:text-white transition-all flex items-center gap-1.5 shadow-subtle active:translate-y-0.5 active:shadow-none disabled:opacity-50"
                               >
                                 <Unlock size={14} /> Mở khóa sản phẩm
                               </button>

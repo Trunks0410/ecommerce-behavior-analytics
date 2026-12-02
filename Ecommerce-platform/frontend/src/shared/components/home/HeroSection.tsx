@@ -82,7 +82,7 @@ const HeroSection = () => {
               <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/50 to-transparent flex flex-col justify-center p-6 sm:p-10 text-white">
                 {/* Promo Badge */}
                 <span
-                  className={`inline-block w-fit bg-[#ee4d2d] text-white text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-3 shadow-xs transition-all duration-500 ${
+                  className={`inline-block w-fit bg-[#ee4d2d] text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-3 shadow-xs transition-all duration-500 ${
                     index === currentSlide ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
                   }`}
                 >
@@ -170,13 +170,13 @@ const HeroSection = () => {
               className="absolute inset-0 w-full h-full object-cover opacity-40 group-hover:scale-105 transition-transform duration-500"
             />
             <div className="relative z-10">
-              <span className="text-[11px] font-bold text-gray-300 uppercase tracking-widest flex items-center gap-1">
+              <span className="text-xs font-bold text-gray-300 uppercase tracking-widest flex items-center gap-1">
                 <Tag size={12} className="text-[#ee4d2d]" /> {t("hero_card1_tag")}
               </span>
               <h3 className="text-xl sm:text-2xl font-black mt-1 text-white">
                 {t("hero_card1_title")}
               </h3>
-              <p className="text-[11px] text-gray-300 mt-0.5">{t("hero_card1_desc")}</p>
+              <p className="text-xs text-gray-300 mt-0.5">{t("hero_card1_desc")}</p>
             </div>
           </Link>
 
@@ -191,13 +191,13 @@ const HeroSection = () => {
               className="absolute inset-0 w-full h-full object-cover opacity-40 group-hover:scale-105 transition-transform duration-500"
             />
             <div className="relative z-10">
-              <span className="text-[11px] font-bold text-gray-300 uppercase tracking-widest flex items-center gap-1">
+              <span className="text-xs font-bold text-gray-300 uppercase tracking-widest flex items-center gap-1">
                 <Sparkles size={12} className="text-amber-400" /> {t("hero_card2_tag")}
               </span>
               <h3 className="text-xl sm:text-2xl font-black mt-1 text-white">
                 {t("hero_card2_title")}
               </h3>
-              <p className="text-[11px] text-gray-300 mt-0.5">{t("hero_card2_desc")}</p>
+              <p className="text-xs text-gray-300 mt-0.5">{t("hero_card2_desc")}</p>
             </div>
           </Link>
         </div>

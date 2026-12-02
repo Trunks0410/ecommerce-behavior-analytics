@@ -173,7 +173,7 @@ export const SystemLogTab = ({ showToast }: SystemLogTabProps) => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                {/* Search input */}
                <div className="relative">
-                  <label className="block text-[10px] font-black uppercase tracking-wider mb-2 text-black">
+                  <label className="block text-xs font-black uppercase tracking-wider mb-2 text-black">
                      Tìm kiếm từ khóa
                   </label>
                   <div className="relative">
@@ -193,7 +193,7 @@ export const SystemLogTab = ({ showToast }: SystemLogTabProps) => {
 
                {/* Action filter */}
                <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider mb-2 text-black">
+                  <label className="block text-xs font-black uppercase tracking-wider mb-2 text-black">
                      Loại hành động
                   </label>
                   <select
@@ -222,7 +222,7 @@ export const SystemLogTab = ({ showToast }: SystemLogTabProps) => {
 
                {/* Date range from */}
                <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider mb-2 text-black">
+                  <label className="block text-xs font-black uppercase tracking-wider mb-2 text-black">
                      Từ ngày
                   </label>
                   <div className="relative">
@@ -240,7 +240,7 @@ export const SystemLogTab = ({ showToast }: SystemLogTabProps) => {
 
                {/* Date range to */}
                <div>
-                  <label className="block text-[10px] font-black uppercase tracking-wider mb-2 text-black">
+                  <label className="block text-xs font-black uppercase tracking-wider mb-2 text-black">
                      Đến ngày
                   </label>
                   <div className="relative">
@@ -268,7 +268,7 @@ export const SystemLogTab = ({ showToast }: SystemLogTabProps) => {
                         setToDate("");
                         setPage(1);
                      }}
-                     className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-red-600 hover:text-red-800 transition-colors"
+                     className="flex items-center gap-1.5 text-xs font-black uppercase tracking-widest text-red-600 hover:text-red-800 transition-colors"
                   >
                      <X size={12} /> Xóa bộ lọc
                   </button>
@@ -281,7 +281,7 @@ export const SystemLogTab = ({ showToast }: SystemLogTabProps) => {
             <div className="overflow-x-auto">
                <table className="w-full text-left border-collapse">
                   <thead>
-                     <tr className="border-b-2 border-black bg-gray-50 text-[10px] font-black uppercase tracking-widest text-black">
+                     <tr className="border-b-2 border-black bg-gray-50 text-xs font-black uppercase tracking-widest text-black">
                         <th className="p-4 md:p-6 w-48">Thời gian</th>
                         <th className="p-4 md:p-6 w-52">Người thực hiện</th>
                         <th className="p-4 md:p-6 w-44">Hành động</th>
@@ -315,30 +315,30 @@ export const SystemLogTab = ({ showToast }: SystemLogTabProps) => {
                                  </td>
                                  <td className="p-4 md:p-6">
                                     <div className="flex items-center gap-2">
-                                       <div className="w-6 h-6 rounded-md bg-gray-100 flex items-center justify-center text-[10px] font-black border border-black/10 text-black">
+                                       <div className="w-6 h-6 rounded-md bg-gray-100 flex items-center justify-center text-xs font-black border border-black/10 text-black">
                                           <User size={12} />
                                        </div>
                                        <div>
                                           <p className="font-bold line-clamp-1">{userName}</p>
-                                          <p className="text-[10px] text-gray-400 line-clamp-1">{log.email || "Khách / N/A"}</p>
+                                          <p className="text-xs text-gray-400 line-clamp-1">{log.email || "Khách / N/A"}</p>
                                        </div>
                                     </div>
                                  </td>
                                  <td className="p-4 md:p-6">
-                                    <span className={`px-2.5 py-1 rounded-md text-[9px] font-black uppercase tracking-wider border-2 ${getActionBadge(log.action_type)}`}>
+                                    <span className={`px-2.5 py-1 rounded-md text-xs font-black uppercase tracking-wider border-2 ${getActionBadge(log.action_type)}`}>
                                        {getActionName(log.action_type)}
                                     </span>
                                  </td>
                                  <td className="p-4 md:p-6">
                                     <p className="font-bold text-black leading-relaxed">{log.description}</p>
-                                    <p className="text-[10px] text-gray-400 mt-1">
+                                    <p className="text-xs text-gray-400 mt-1">
                                        IP: {log.ip_address || "N/A"} {log.entity_type ? `• Đối tượng: ${log.entity_type} (ID: ${log.entity_id || 'N/A'})` : ''}
                                     </p>
                                  </td>
                                  <td className="p-4 md:p-6 text-center">
                                     <button
                                        onClick={() => setSelectedLog(log)}
-                                       className="inline-flex items-center gap-1 px-3 py-1.5 border-2 border-black rounded-lg font-black text-[10px] uppercase tracking-wider bg-white hover:bg-black hover:text-white transition-all shadow-subtle active:translate-y-[1px]"
+                                       className="inline-flex items-center gap-1 px-3 py-1.5 border-2 border-black rounded-lg font-black text-xs uppercase tracking-wider bg-white hover:bg-black hover:text-white transition-all shadow-subtle active:translate-y-[1px]"
                                        title="Xem chi tiết kỹ thuật"
                                     >
                                        <Eye size={12} /> Chi tiết
@@ -362,14 +362,14 @@ export const SystemLogTab = ({ showToast }: SystemLogTabProps) => {
                      <button
                         onClick={() => setPage((p) => Math.max(p - 1, 1))}
                         disabled={page === 1}
-                        className="px-4 py-2 border-2 border-black rounded-xl font-black text-[10px] uppercase bg-white hover:bg-gray-50 active:translate-y-[2px] transition-all shadow-subtle disabled:opacity-50 disabled:translate-y-0 disabled:shadow-none text-black"
+                        className="px-4 py-2 border-2 border-black rounded-xl font-black text-xs uppercase bg-white hover:bg-gray-50 active:translate-y-[2px] transition-all shadow-subtle disabled:opacity-50 disabled:translate-y-0 disabled:shadow-none text-black"
                      >
                         Trước
                      </button>
                      <button
                         onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
                         disabled={page === totalPages}
-                        className="px-4 py-2 border-2 border-black rounded-xl font-black text-[10px] uppercase bg-white hover:bg-gray-50 active:translate-y-[2px] transition-all shadow-subtle disabled:opacity-50 disabled:translate-y-0 disabled:shadow-none text-black"
+                        className="px-4 py-2 border-2 border-black rounded-xl font-black text-xs uppercase bg-white hover:bg-gray-50 active:translate-y-[2px] transition-all shadow-subtle disabled:opacity-50 disabled:translate-y-0 disabled:shadow-none text-black"
                      >
                         Sau
                      </button>
@@ -400,20 +400,20 @@ export const SystemLogTab = ({ showToast }: SystemLogTabProps) => {
                   <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
                      <div className="grid grid-cols-2 gap-4">
                         <div className="bg-gray-50 border-2 border-black rounded-xl p-3">
-                           <p className="text-[10px] text-gray-400 font-bold uppercase">Hành động</p>
+                           <p className="text-xs text-gray-400 font-bold uppercase">Hành động</p>
                            <p className="text-xs font-black text-black mt-0.5">{getActionName(selectedLog.action_type)} ({selectedLog.action_type})</p>
                         </div>
                         <div className="bg-gray-50 border-2 border-black rounded-xl p-3">
-                           <p className="text-[10px] text-gray-400 font-bold uppercase">Thời gian</p>
+                           <p className="text-xs text-gray-400 font-bold uppercase">Thời gian</p>
                            <p className="text-xs font-black text-black mt-0.5">{formatTime(selectedLog.created_at)}</p>
                         </div>
                         <div className="bg-gray-50 border-2 border-black rounded-xl p-3">
-                           <p className="text-[10px] text-gray-400 font-bold uppercase">Người thực hiện</p>
+                           <p className="text-xs text-gray-400 font-bold uppercase">Người thực hiện</p>
                            <p className="text-xs font-black text-black mt-0.5">{selectedLog.user?.profile?.full_name || "N/A"}</p>
-                           <p className="text-[10px] text-gray-500 mt-0.5">{selectedLog.email || "Khách / N/A"}</p>
+                           <p className="text-xs text-gray-500 mt-0.5">{selectedLog.email || "Khách / N/A"}</p>
                         </div>
                         <div className="bg-gray-50 border-2 border-black rounded-xl p-3">
-                           <p className="text-[10px] text-gray-400 font-bold uppercase">Môi trường</p>
+                           <p className="text-xs text-gray-400 font-bold uppercase">Môi trường</p>
                            <p className="text-xs font-black text-black mt-0.5">IP: {selectedLog.ip_address || "N/A"}</p>
                         </div>
                      </div>
@@ -421,7 +421,7 @@ export const SystemLogTab = ({ showToast }: SystemLogTabProps) => {
                      {selectedLog.entity_type && (
                         <div className="bg-gray-50 border-2 border-black rounded-xl p-3 flex justify-between items-center">
                            <div>
-                              <p className="text-[10px] text-gray-400 font-bold uppercase">Đối tượng chịu tác động</p>
+                              <p className="text-xs text-gray-400 font-bold uppercase">Đối tượng chịu tác động</p>
                               <p className="text-xs font-black text-black mt-0.5">{selectedLog.entity_type}</p>
                            </div>
                            <div className="bg-black text-white px-3 py-1 border-2 border-black rounded-lg text-xs font-black">
@@ -431,7 +431,7 @@ export const SystemLogTab = ({ showToast }: SystemLogTabProps) => {
                      )}
 
                      <div>
-                        <p className="text-[10px] text-gray-400 font-bold uppercase mb-1">Mô tả hoạt động</p>
+                        <p className="text-xs text-gray-400 font-bold uppercase mb-1">Mô tả hoạt động</p>
                         <div className="bg-gray-50 border-2 border-black rounded-xl p-4 font-bold text-xs text-black">
                            {selectedLog.description}
                         </div>
@@ -439,17 +439,17 @@ export const SystemLogTab = ({ showToast }: SystemLogTabProps) => {
 
                      {selectedLog.user_agent && (
                         <div>
-                           <p className="text-[10px] text-gray-400 font-bold uppercase mb-1">Thiết bị (User Agent)</p>
-                           <div className="bg-gray-50 border-2 border-black rounded-xl p-3 font-mono text-[10px] text-gray-500 leading-tight">
+                           <p className="text-xs text-gray-400 font-bold uppercase mb-1">Thiết bị (User Agent)</p>
+                           <div className="bg-gray-50 border-2 border-black rounded-xl p-3 font-mono text-xs text-gray-500 leading-tight">
                               {selectedLog.user_agent}
                            </div>
                         </div>
                      )}
 
                      <div>
-                        <p className="text-[10px] text-gray-400 font-bold uppercase mb-1">Dữ liệu thay đổi chi tiết (Details Payload)</p>
+                        <p className="text-xs text-gray-400 font-bold uppercase mb-1">Dữ liệu thay đổi chi tiết (Details Payload)</p>
                         {selectedLog.details ? (
-                           <pre className="bg-gray-900 border-2 border-black rounded-xl p-4 font-mono text-[10px] text-emerald-400 overflow-x-auto max-h-60 leading-relaxed">
+                           <pre className="bg-gray-900 border-2 border-black rounded-xl p-4 font-mono text-xs text-emerald-400 overflow-x-auto max-h-60 leading-relaxed">
                               {typeof parseJSONDetails(selectedLog.details) === "object"
                                  ? JSON.stringify(parseJSONDetails(selectedLog.details), null, 2)
                                  : selectedLog.details}

@@ -12,8 +12,8 @@ const AuthGuard = ({ children, allowedRoles, redirectTo = "/" }: AuthGuardProps)
   const urlParams = new URLSearchParams(window.location.search);
   const hasTokenInUrl = !!urlParams.get("token");
 
-  // Nếu đang có token từ URL hoặc đang loading xác thực → đợi tải xong, không vội redirect
-  if (hasTokenInUrl || loading) {
+  // Chỉ chặn render bằng màn hình loading khi chưa có phiên đăng nhập (lần tải đầu) hoặc đang nhận token từ URL
+  if (hasTokenInUrl || (loading && (!isAuthenticated || !user))) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#faf9f6]">
         <div className="flex flex-col items-center gap-4">
