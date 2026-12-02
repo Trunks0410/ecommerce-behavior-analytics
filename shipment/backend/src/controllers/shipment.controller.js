@@ -8,6 +8,7 @@ import {
   listShipments,
   transitionShipment,
 } from "../services/shipment.service.js";
+import { executePortalOrderAction } from "../services/mainPlatform.service.js";
 
 const respond = (res, status, data, message = "Success") =>
   res.status(status).json({ message, data });
@@ -74,10 +75,32 @@ const getAgents = async (_req, res) => {
   }
 };
 
+const portalActionMap = {
+  accept: "accept",
+  pickup: "pickup",
+  start: "start",
+  outForDelivery: "out-for-delivery",
+  complete: "complete",
+  fail: "fail",
+};
+
 const runAction = (action) => async (req, res) => {
   try {
-    const shipment = await transitionShipment(req.params.id, action, req.user, req.body);
-    return respond(res, 200, shipment, "Đã cập nhật vận đơn.");
+    const mapped = portalActionMap[action];
+    const shipment = mapped
+      ? await executePortalOrderAction(req.params.id, mapped, req.body)
+      : await transitionShipment(req.params.id, action, req.user, req.body);
+    return respond(res, 200, shipment, "Đã cập nhật vận đơn UTE Express.");
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
+const portalOrderAction = async (req, res) => {
+  try {
+    const { action, ...rest } = req.body || {};
+    const data = await executePortalOrderAction(req.params.id, action, rest);
+    return respond(res, 200, data, "Đã thực hiện thao tác vận đơn.");
   } catch (error) {
     return handleError(res, error);
   }
@@ -90,6 +113,7 @@ export default {
   getTracking,
   getShipments,
   getAgents,
+  portalOrderAction,
   accept: runAction("accept"),
   pickup: runAction("pickup"),
   start: runAction("start"),

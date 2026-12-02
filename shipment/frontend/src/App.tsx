@@ -15,7 +15,7 @@ const getPageTitle = (pathname: string): string => {
     case "/orders":
       return "Danh sách vận đơn";
     case "/profile":
-      return "Cài đặt & Hồ sơ";
+      return "Cài đặt";
     default:
       return "UTE Express";
   }

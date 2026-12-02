@@ -80,7 +80,7 @@ const loadShipment = (id, transaction, lock = false) =>
 
 async function assignAvailableAgent(shipment, transaction, excludedAgentIds = []) {
   const agents = await Agent.findAll({
-    where: { role: "SHIPPER", accountStatus: "ACTIVE", availability: "AVAILABLE" },
+    where: { role: "SHIPPER", accountStatus: "ACTIVE", availability: { [Op.in]: ["AVAILABLE", "BUSY"] } },
     order: [["id", "ASC"]],
     transaction,
     lock: transaction.LOCK.UPDATE,
@@ -98,11 +98,19 @@ async function assignAvailableAgent(shipment, transaction, excludedAgentIds = []
     activeCountByAgent.set(id, (activeCountByAgent.get(id) || 0) + 1);
   }
 
-  const [selected] = rankAgents(agents, {
+  let [selected] = rankAgents(agents, {
     pickupArea: shipment.pickupArea,
     excludedAgentIds,
     activeCountByAgent,
   });
+  if (!selected) {
+    [selected] = rankAgents(agents, {
+      pickupArea: shipment.pickupArea,
+      excludedAgentIds,
+      activeCountByAgent,
+      allowBusy: true,
+    });
+  }
   if (!selected) return null;
 
   const previousStatus = shipment.status;
@@ -231,14 +239,49 @@ export async function listShipments({ agentId, status, search, page = 1, limit =
   const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
   const safeLimit = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 50));
   const where = {};
-  if (agentId) where.agentId = agentId;
-  if (status) where.status = status;
+
+  if (agentId && (status === "DELIVERY_FAILED" || status === "RETURNED" || status === "CANCELLED")) {
+    const attempts = await DeliveryAttempt.findAll({
+      where: { agentId },
+      attributes: ["shipmentId"],
+      raw: true,
+    });
+    const attemptedShipmentIds = [...new Set(attempts.map((a) => a.shipmentId))];
+    if (status === "DELIVERY_FAILED") {
+      where[Op.or] = [
+        { agentId, status: { [Op.in]: ["DELIVERY_FAILED", "RETURNED"] } },
+        ...(attemptedShipmentIds.length > 0
+          ? [{ id: { [Op.in]: attemptedShipmentIds }, status: { [Op.in]: ["DELIVERY_FAILED", "PENDING_ASSIGNMENT", "ASSIGNED", "RETURNED"] } }]
+          : []),
+      ];
+    } else {
+      where.status = status;
+      where[Op.or] = [
+        { agentId },
+        ...(attemptedShipmentIds.length > 0 ? [{ id: { [Op.in]: attemptedShipmentIds } }] : []),
+      ];
+    }
+  } else {
+    if (agentId) where.agentId = agentId;
+    if (status) {
+      where.status = status === "DELIVERY_FAILED"
+        ? { [Op.in]: ["DELIVERY_FAILED", "RETURNED"] }
+        : status;
+    }
+  }
+
   if (search?.trim()) {
-    where[Op.or] = [
+    const searchCond = [
       { trackingNumber: { [Op.like]: `%${search.trim()}%` } },
       { orderReference: { [Op.like]: `%${search.trim()}%` } },
       { recipientName: { [Op.like]: `%${search.trim()}%` } },
     ];
+    if (where[Op.or]) {
+      where[Op.and] = [{ [Op.or]: where[Op.or] }, { [Op.or]: searchCond }];
+      delete where[Op.or];
+    } else {
+      where[Op.or] = searchCond;
+    }
   }
 
   const result = await Shipment.findAndCountAll({

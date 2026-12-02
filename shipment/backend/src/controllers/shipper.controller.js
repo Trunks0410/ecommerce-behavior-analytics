@@ -6,6 +6,10 @@ import {
   login,
   updateProfile,
 } from "../services/shipper.service.js";
+import {
+  fetchPortalOverview,
+  executePortalGlobalAction,
+} from "../services/mainPlatform.service.js";
 
 const handleError = (res, error) => {
   if (error instanceof ServiceError) {
@@ -75,10 +79,29 @@ const uploadImages = async (req, res) => {
   return res.status(200).json({ message: "Upload ảnh thành công", data: urls });
 };
 
+const getOverviewAction = async (_req, res) => {
+  try {
+    return res.status(200).json({ message: "Success", data: await fetchPortalOverview() });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
+const globalAction = async (req, res) => {
+  try {
+    const data = await executePortalGlobalAction(req.body?.action, req.body);
+    return res.status(200).json({ message: "Thao tác thành công.", data });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
 export default {
   login: loginAction,
   getProfile: getProfileAction,
   updateProfile: updateProfileAction,
+  getOverview: getOverviewAction,
+  globalAction,
   getShipperOrders: getShipmentsAction,
   getCollectedCOD: getCollectedCODAction,
   uploadImages,

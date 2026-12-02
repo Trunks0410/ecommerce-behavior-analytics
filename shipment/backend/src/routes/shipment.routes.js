@@ -12,6 +12,7 @@ router.get("/", verifyToken, isAdmin, shipmentController.getShipments);
 router.get("/agents", verifyToken, isAdmin, shipmentController.getAgents);
 router.get("/:id", verifyToken, shipmentController.getById);
 
+router.post("/:id/portal-action", verifyToken, isShipper, shipmentController.portalOrderAction);
 router.post("/:id/accept", verifyToken, isShipper, shipmentController.accept);
 router.post("/:id/pickup", verifyToken, isShipper, shipmentController.pickup);
 router.post("/:id/start", verifyToken, isShipper, shipmentController.start);

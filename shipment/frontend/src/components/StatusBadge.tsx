@@ -1,6 +1,10 @@
 import React from "react";
 
 const SHIPMENT_EVENT_LABELS: Record<string, string> = {
+  WAITING_FOR_PACKING: "Chờ chuẩn bị hàng",
+  AWAITING_PICKUP: "Chờ lấy hàng",
+  PICKING_UP: "Đang lấy hàng",
+  PICKUP_FAILED: "Lấy hàng thất bại",
   PENDING_ASSIGNMENT: "Chờ phân công shipper",
   CHUA_PHAN_CONG: "Chờ phân công shipper",
   ASSIGNED: "Đã phân công shipper",
@@ -10,19 +14,25 @@ const SHIPMENT_EVENT_LABELS: Record<string, string> = {
   CHO_LAY_HANG: "Chờ lấy hàng",
   PICKED_UP: "Đã lấy hàng",
   IN_TRANSIT: "Đang trung chuyển",
-  OUT_FOR_DELIVERY: "Đang đi giao",
-  SHIPPING: "Đang đi giao",
-  DANG_GIAO: "Đang đi giao",
+  DELIVERING: "Đang giao hàng",
+  OUT_FOR_DELIVERY: "Đang giao hàng",
+  SHIPPING: "Đang giao hàng",
+  DANG_GIAO: "Đang giao hàng",
   DELIVERED: "Giao hàng thành công",
   THANH_CONG: "Giao hàng thành công",
   FAILED: "Giao hàng thất bại",
   DELIVERY_FAILED: "Giao hàng thất bại",
+  REDELIVERY_REQUESTED: "Đã yêu cầu giao lại",
   THAT_BAI: "Giao hàng thất bại",
-  RETURN_PENDING: "Chờ chuyển hoàn",
-  CHO_HOAN: "Chờ chuyển hoàn",
-  RETURNED: "Đã chuyển hoàn",
-  DA_HOAN: "Đã chuyển hoàn",
-  CANCELLED: "Đã hủy",
+  RETURNING: "Đang chuyển hoàn",
+  RETURN_PENDING: "Đang chuyển hoàn",
+  CHO_HOAN: "Đang chuyển hoàn",
+  RETURNED: "Đã hoàn hàng về người gửi",
+  DA_HOAN: "Đã hoàn hàng về người gửi",
+  CANCELLED: "Đã hủy vận đơn",
+  LOST: "Hàng thất lạc",
+  DAMAGED: "Hàng hư hỏng",
+  EXCEPTION: "Trạng thái ngoại lệ",
 };
 
 export const getShipmentEventLabel = (status?: string): string => {
@@ -55,13 +65,15 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, className = ""
           <span>Đã phân công</span>
         </span>
       );
+    case "AWAITING_PICKUP":
+    case "PICKING_UP":
     case "PENDING_PICKUP":
     case "ACCEPTED":
     case "CHO_LAY_HANG":
       return (
         <span className={`status-pill status-pill--pickup ${className}`}>
           <span className="status-pill__dot" />
-          <span>{norm === "ACCEPTED" ? "Đã nhận đơn" : "Chờ lấy hàng"}</span>
+          <span>{norm === "PICKING_UP" ? "Đang lấy hàng" : norm === "ACCEPTED" ? "Đã nhận đơn" : "Chờ lấy hàng"}</span>
         </span>
       );
     case "PICKED_UP":
@@ -73,12 +85,14 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, className = ""
       );
     case "SHIPPING":
     case "IN_TRANSIT":
+    case "DELIVERING":
     case "OUT_FOR_DELIVERY":
+    case "REDELIVERY_REQUESTED":
     case "DANG_GIAO":
       return (
         <span className={`status-pill status-pill--transit ${className}`}>
           <span className="status-pill__dot" />
-          <span>Đang giao</span>
+          <span>{norm === "IN_TRANSIT" ? "Đang trung chuyển" : norm === "REDELIVERY_REQUESTED" ? "Chờ giao lại" : "Đang giao"}</span>
         </span>
       );
     case "DELIVERED":
@@ -98,12 +112,13 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, className = ""
           <span>Giao thất bại</span>
         </span>
       );
+    case "RETURNING":
     case "RETURN_PENDING":
     case "CHO_HOAN":
       return (
         <span className={`status-pill status-pill--return ${className}`}>
           <span className="status-pill__dot" />
-          <span>Chờ hoàn trả</span>
+          <span>Đang chuyển hoàn</span>
         </span>
       );
     case "RETURNED":

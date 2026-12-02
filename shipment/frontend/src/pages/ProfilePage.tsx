@@ -2,29 +2,22 @@ import React, { useState, useEffect, useRef } from "react";
 import { useAuth } from "../context/AuthContext";
 import shipperApi from "../api/shipperApi";
 
-const HCMC_DISTRICTS = [
-  "Quận 1", "Quận 3", "Quận 4", "Quận 5", "Quận 6", "Quận 7", "Quận 8", "Quận 10", "Quận 11", "Quận 12",
-  "Thành phố Thủ Đức", "Bình Thạnh", "Gò Vấp", "Phú Nhuận", "Tân Bình", "Tân Phú", "Bình Tân",
-  "Bình Chánh", "Hóc Môn", "Củ Chi", "Nhà Bè", "Cần Giờ"
-];
-
 export const ProfilePage: React.FC = () => {
   const { user, updateUser } = useAuth();
 
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
-  const [selectedAreas, setSelectedAreas] = useState<string[]>([]);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (user) {
       setFullName(user.full_name || "");
       setPhone(user.phone || "");
-      setSelectedAreas(user.operating_areas || []);
       setAvatarPreview(user.avatar_url || null);
     }
   }, [user]);
@@ -39,26 +32,11 @@ export const ProfilePage: React.FC = () => {
     }
   };
 
-  const handleToggleArea = (district: string) => {
-    setSelectedAreas((prev) =>
-      prev.includes(district) ? prev.filter((d) => d !== district) : [...prev, district]
-    );
-  };
-
-  const handleAvailabilityChange = async () => {
-    const nextAvailability = user?.availability === "OFFLINE" ? "AVAILABLE" : "OFFLINE";
-    try {
-      const updatedProfile = await shipperApi.updateAvailability(nextAvailability);
-      updateUser(updatedProfile);
-    } catch (error: any) {
-      alert(error.response?.data?.message || error.message || "Không thể cập nhật trạng thái hoạt động.");
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMessage(null);
     if (!fullName.trim()) {
-      alert("Họ và tên không được để trống!");
+      setErrorMessage("Họ và tên không được để trống.");
       return;
     }
 
@@ -76,7 +54,6 @@ export const ProfilePage: React.FC = () => {
       const updatedProfile = await shipperApi.updateProfile({
         full_name: fullName.trim(),
         phone: phone.trim(),
-        operating_areas: selectedAreas,
         avatar_url: uploadedAvatarUrl,
       });
 
@@ -85,65 +62,59 @@ export const ProfilePage: React.FC = () => {
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 3000);
     } catch (error: any) {
-      alert(error.response?.data?.message || error.message || "Không thể cập nhật hồ sơ.");
+      setErrorMessage(error.response?.data?.message || error.message || "Không thể cập nhật thông tin tài khoản.");
     } finally {
       setSaving(false);
     }
   };
 
-  const displayName = fullName || user?.email || "Shipper";
+  const displayName = fullName || user?.email || "Quản trị viên vận hành";
   const userInitials = displayName
     .split(/\s+/)
-    .map((w) => w[0])
-    .slice(-2)
-    .join("")
-    .toUpperCase();
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("") || "QT";
 
   return (
-    <div className="profile-page-shell">
-      {/* Header bar */}
-      <div className="page-head-card">
-        <div>
-          <span className="page-eyebrow">HỒ SƠ ĐỐI TÁC · UTE EXPRESS</span>
-          <h1 className="page-title">Cài Đặt Hồ Sơ & Khu Vực Hoạt Động</h1>
-          <p className="page-desc">Quản lý thông tin định danh đối tác vận chuyển và đăng ký tuyến đường nhận đơn.</p>
+    <div className="portal-page profile-page">
+      <div className="page-header-row">
+        <div className="page-title-block">
+          <span className="page-eyebrow">CÀI ĐẶT HỆ THỐNG</span>
+          <h2 className="page-heading">Cài Đặt Tài Khoản</h2>
+          <p className="page-subtitle">
+            Quản lý thông tin định danh và cấu hình tài khoản Quản trị viên vận hành.
+          </p>
         </div>
       </div>
 
-      <div className="profile-grid">
-        {/* Left Column: Form */}
+      <div className="profile-layout-grid">
         <div className="portal-panel profile-form-panel">
-          <div className="page-head-card">
+          <div className="panel-head-inline">
             <div>
-              <span className="page-eyebrow">TRẠNG THÁI SHIPPER</span>
-              <p className="page-desc">
-                Trạng thái hiện tại: <strong>{user?.availability || "OFFLINE"}</strong>
-              </p>
+              <span className="panel-eyebrow">THÔNG TIN CÁ NHÂN</span>
+              <p className="panel-desc">Trạng thái tài khoản: Đang hoạt động</p>
             </div>
-            <button
-              type="button"
-              className="btn btn-outline"
-              onClick={() => void handleAvailabilityChange()}
-              disabled={user?.availability === "BUSY"}
-            >
-              {user?.availability === "OFFLINE" ? "Bật nhận đơn" : "Tạm ngừng nhận đơn"}
-            </button>
           </div>
+
           <form onSubmit={handleSubmit} className="profile-main-form">
             {savedSuccess && (
               <div className="notice notice--success">
-                <span>Cập nhật hồ sơ thành công! Dữ liệu đã được lưu vào hệ thống.</span>
+                <span>Cập nhật cài đặt tài khoản thành công! Dữ liệu đã được lưu vào hệ thống.</span>
+              </div>
+            )}
+            {errorMessage && (
+              <div className="notice notice--error">
+                <span>{errorMessage}</span>
               </div>
             )}
 
-            {/* Avatar section */}
             <div className="avatar-upload-row">
               <div
                 className="profile-avatar-display text-mono"
                 onClick={() => fileInputRef.current?.click()}
               >
                 {avatarPreview ? (
-                  <img src={avatarPreview} alt="Avatar" className="avatar-img" />
+                  <img src={avatarPreview} alt="Ảnh đại diện" className="avatar-img" />
                 ) : (
                   <span>{userInitials}</span>
                 )}
@@ -163,11 +134,10 @@ export const ProfilePage: React.FC = () => {
                 >
                   Thay đổi ảnh đại diện
                 </button>
-                <span className="avatar-hint">Định dạng JPG, PNG kích thước tối đa 2MB</span>
+                <span className="avatar-hint">Hỗ trợ ảnh tĩnh kích thước tối đa 2 MB</span>
               </div>
             </div>
 
-            {/* Inputs Grid */}
             <div className="form-fields-grid">
               <div className="form-group">
                 <label className="form-label" htmlFor="fullName">Họ và tên</label>
@@ -183,90 +153,90 @@ export const ProfilePage: React.FC = () => {
               </div>
 
               <div className="form-group">
-                <label className="form-label" htmlFor="phone">Số điện thoại</label>
+                <label className="form-label" htmlFor="phone">Số điện thoại liên hệ</label>
                 <input
                   id="phone"
                   type="tel"
                   className="input"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="Số điện thoại"
+                  placeholder="Nhập số điện thoại"
                   required
                 />
               </div>
 
-            </div>
-
-            {/* Khu vực hoạt động */}
-            <div className="form-section-divider" />
-            <div className="operating-zones-section">
-              <div className="section-head">
-                <strong className="title">Khu Vực Đăng Ký Giao Nhận (TP.HCM)</strong>
-                <p className="subtitle">
-                  Hệ thống tự động ưu tiên gán các đơn hàng thuộc những quận/huyện bạn đã chọn bên dưới.
-                </p>
+              <div className="form-group">
+                <label className="form-label" htmlFor="email">Email đăng nhập</label>
+                <input
+                  id="email"
+                  type="email"
+                  className="input"
+                  value={user?.email || ""}
+                  disabled
+                  readOnly
+                />
               </div>
 
-              <div className="districts-pill-grid">
-                {HCMC_DISTRICTS.map((district) => {
-                  const isChecked = selectedAreas.includes(district);
-                  return (
-                    <button
-                      key={district}
-                      type="button"
-                      className={`district-pill-btn${isChecked ? " is-selected" : ""}`}
-                      onClick={() => handleToggleArea(district)}
-                    >
-                      <span className="pill-check-mark">{isChecked ? "✓" : "+"}</span>
-                      <span>{district}</span>
-                    </button>
-                  );
-                })}
+              <div className="form-group">
+                <label className="form-label" htmlFor="roleLabel">Chức danh</label>
+                <input
+                  id="roleLabel"
+                  type="text"
+                  className="input"
+                  value="Quản trị viên vận hành"
+                  disabled
+                  readOnly
+                />
               </div>
             </div>
 
             <div className="form-submit-row">
               <button type="submit" className="btn btn-primary" disabled={saving}>
-                {saving ? "Đang lưu..." : "Lưu thay đổi hồ sơ"}
+                {saving ? "Đang lưu..." : "Lưu thay đổi"}
               </button>
             </div>
           </form>
         </div>
 
-        {/* Right Column: Fleet Partner Card */}
         <div className="portal-panel profile-card-panel">
           <div className="partner-badge-head">
-            <span className="partner-code text-mono">UTE FLEET PARTNER</span>
-            <span className="partner-tier text-mono">HẠNG VÀNG</span>
+            <span className="partner-code">QUẢN TRỊ VẬN HÀNH</span>
+            <span className="partner-tier">TOÀN QUYỀN</span>
           </div>
 
           <div className="partner-summary">
-            <div className="partner-avatar-big text-mono">{userInitials}</div>
+            <div className="partner-avatar-big text-mono">
+              {avatarPreview ? (
+                <img src={avatarPreview} alt="Ảnh đại diện" className="avatar-img" style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }} />
+              ) : (
+                userInitials
+              )}
+            </div>
             <strong className="partner-fullname">{displayName}</strong>
-            <span className="partner-email text-mono">{user?.email || "shipper@gmail.com"}</span>
+            <span className="partner-email text-mono">{user?.email || "admin@ute-express.local"}</span>
           </div>
 
           <div className="partner-metrics-list">
             <div className="partner-metric-item">
-              <span className="metric-label">ĐIỂM ĐÁNH GIÁ TRUNG BÌNH</span>
-              <strong className="metric-val text-mono text-warning">★ 4.9 / 5.0</strong>
+              <span className="metric-label">CHỨC DANH</span>
+              <strong className="metric-val">Quản trị viên vận hành</strong>
             </div>
 
             <div className="partner-metric-item">
-              <span className="metric-label">TỔNG ĐƠN ĐÃ GIAO THÀNH CÔNG</span>
-              <strong className="metric-val text-mono text-success">1,482 đơn</strong>
+              <span className="metric-label">PHẠM VI QUẢN LÝ</span>
+              <strong className="metric-val text-primary">Toàn hệ thống</strong>
             </div>
 
             <div className="partner-metric-item">
-              <span className="metric-label">TỈ LỆ GIAO ĐÚNG HẸN</span>
-              <strong className="metric-val text-mono text-primary">98.4%</strong>
+              <span className="metric-label">ĐƠN VỊ TÍCH HỢP</span>
+              <strong className="metric-val">Giao Hàng Nhanh (GHN)</strong>
             </div>
 
             <div className="partner-metric-item">
               <span className="metric-label">TRẠNG THÁI TÀI KHOẢN</span>
               <span className="status-pill status-pill--delivered">
                 <span className="status-pill__dot" />
-                <span>Đang kích hoạt</span>
+                <span>Đang hoạt động</span>
               </span>
             </div>
           </div>

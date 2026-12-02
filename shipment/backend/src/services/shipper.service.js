@@ -4,6 +4,7 @@ import { Op } from "sequelize";
 import { Agent, Shipment } from "../db/models.js";
 import { ServiceError } from "../domain/errors.js";
 import { listShipments, updateAgentAvailability } from "./shipment.service.js";
+import { fetchPortalOrders } from "./mainPlatform.service.js";
 
 const getAccessTokenSecret = () => {
   const secret = process.env.ACCESS_TOKEN_SECRET;
@@ -18,6 +19,7 @@ const toPublicAgent = (agent) => ({
   email: agent.email,
   phone: agent.phone,
   role: agent.role,
+  role_label: "Quản trị viên vận hành",
   full_name: agent.fullName,
   avatar_url: agent.avatarUrl,
   operating_areas: agent.serviceAreas || [],
@@ -88,69 +90,19 @@ export async function updateProfile(agentId, input) {
   return toPublicAgent(agent);
 }
 
-export async function getShipperShipments(agentId, { page, limit, status, search } = {}) {
-  const result = await listShipments({ agentId, page, limit, status, search });
-  return {
-    total: result.total,
-    totalPages: result.totalPages,
-    currentPage: result.currentPage,
-    orders: result.shipments.map((shipment) => ({
-      id: shipment.id,
-      shop_order_code: shipment.orderReference,
-      status: shipment.status,
-      subtotal: 0,
-      shipping_fee: Number(shipment.shippingFee),
-      discount_amount: 0,
-      final_amount: Number(shipment.codAmount),
-      cod_status: shipment.paymentMethod === "COD" && shipment.status === "DELIVERED" ? "COLLECTED" : "PENDING",
-      cod_amount_collected: shipment.paymentMethod === "COD" && shipment.status === "DELIVERED" ? Number(shipment.codAmount) : null,
-      delivery_attempts: shipment.attemptCount,
-      parent_order_id: shipment.orderReference,
-      created_at: shipment.createdAt,
-      updated_at: shipment.updatedAt,
-      shipment: {
-        id: shipment.id,
-        shop_order_id: shipment.orderReference,
-        shipper_id: shipment.agentId,
-        tracking_number: shipment.trackingNumber,
-        status: shipment.status,
-        shipping_fee: Number(shipment.shippingFee),
-        histories: shipment.events.map((event) => ({
-          id: event.id,
-          shipment_id: event.shipmentId,
-          status: event.toStatus,
-          note: event.note,
-          proof_image_url: event.proofImageUrl,
-          created_at: event.createdAt,
-        })),
-      },
-      parentOrder: {
-        id: shipment.orderReference,
-        checkout_code: shipment.orderReference,
-        payment_method: shipment.paymentMethod,
-        shipping_address: {
-          recipient_name: shipment.recipientName,
-          phone_number: shipment.recipientPhone,
-          address_line: shipment.recipientAddress,
-        },
-      },
-      shop: {
-        shop_name: shipment.pickupName,
-        pickup_address: shipment.pickupAddress,
-      },
-      recipient_name: shipment.recipientName,
-      recipient_phone: shipment.recipientPhone,
-      recipient_address: shipment.recipientAddress,
-      payment_method: shipment.paymentMethod,
-      cod_amount: Number(shipment.codAmount),
-    })),
-  };
+export async function getShipperShipments(_agentId, { page, limit, status, search } = {}) {
+  return fetchPortalOrders({ page, limit, status, search });
 }
 
-export async function getCollectedCOD(agentId) {
-  return Shipment.findAll({
-    where: { agentId, paymentMethod: "COD", status: "DELIVERED" },
-    attributes: ["id", "trackingNumber", "orderReference", "codAmount", "deliveredAt"],
-    order: [["deliveredAt", "DESC"]],
-  });
+export async function getCollectedCOD(_agentId) {
+  const data = await fetchPortalOrders({ limit: 200, status: "DELIVERED" });
+  return (data?.orders || [])
+    .filter((o) => o.parentOrder?.payment_method === "COD")
+    .map((o) => ({
+      id: o.id,
+      trackingNumber: o.shipment?.tracking_number,
+      orderReference: o.shop_order_code,
+      codAmount: o.cod_amount_collected || o.final_amount,
+      deliveredAt: o.updated_at,
+    }));
 }

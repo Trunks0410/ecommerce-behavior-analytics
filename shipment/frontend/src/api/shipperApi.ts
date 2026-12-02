@@ -162,6 +162,28 @@ export const shipperApi = {
     const res = await axiosClient.put("/shipper/profile", { availability });
     return res.data.data as ShipperUser;
   },
+
+  getOverview: async () => {
+    const res = await axiosClient.get("/shipper/overview");
+    return res.data.data as {
+      summary: any;
+      monitoring: {
+        ghnConnected: boolean;
+        ghnConnectionError?: string | null;
+        lastSyncedAt?: string | null;
+        webhookSuccessCount: number;
+        webhookFailedCount: number;
+        unsyncedShipments: any[];
+        integrationErrors: any[];
+      };
+      partners: any[];
+    };
+  },
+
+  executeGlobalAction: async (action: "sync-pending" | "retry-webhooks") => {
+    const res = await axiosClient.post("/shipper/global-action", { action });
+    return res.data;
+  },
 };
 
 export default shipperApi;

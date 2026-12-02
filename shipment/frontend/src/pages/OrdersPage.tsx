@@ -6,20 +6,26 @@ import ProofModal from "../components/ProofModal";
 import FailModal from "../components/FailModal";
 import WaybillDetailModal from "../components/WaybillDetailModal";
 
-const ACTIONS: Record<string, { label: string; run: (id: number) => Promise<unknown> }> = {
-  ASSIGNED: { label: "Nhận đơn", run: shipperApi.acceptShipment },
-  ACCEPTED: { label: "Xác nhận lấy hàng", run: shipperApi.pickupShipment },
-  PICKED_UP: { label: "Bắt đầu vận chuyển", run: shipperApi.startShipment },
-  IN_TRANSIT: { label: "Bắt đầu giao", run: shipperApi.markOutForDelivery },
+const ACTIONS: Record<string, { label: string; targetTab: string; run: (id: number) => Promise<unknown> }> = {
+  AWAITING_PICKUP: { label: "Bắt đầu lấy hàng", targetTab: "AWAITING_PICKUP", run: shipperApi.acceptShipment },
+  ASSIGNED: { label: "Nhận đơn", targetTab: "AWAITING_PICKUP", run: shipperApi.acceptShipment },
+  PICKING_UP: { label: "Xác nhận lấy hàng", targetTab: "AWAITING_PICKUP", run: shipperApi.pickupShipment },
+  ACCEPTED: { label: "Xác nhận lấy hàng", targetTab: "AWAITING_PICKUP", run: shipperApi.pickupShipment },
+  PICKED_UP: { label: "Trung chuyển", targetTab: "IN_TRANSIT", run: shipperApi.startShipment },
+  IN_TRANSIT: { label: "Bắt đầu giao hàng", targetTab: "DELIVERING", run: shipperApi.markOutForDelivery },
+  REDELIVERY_REQUESTED: { label: "Bắt đầu giao lại", targetTab: "DELIVERING", run: shipperApi.markOutForDelivery },
 };
 
 const STATUS_TABS = [
   { label: "Tất cả", value: "ALL" },
-  { label: "Chờ phân công", value: "PENDING_ASSIGNMENT" },
-  { label: "Đã phân công", value: "ASSIGNED" },
-  { label: "Đang giao", value: "OUT_FOR_DELIVERY" },
+  { label: "Chờ lấy hàng", value: "AWAITING_PICKUP" },
+  { label: "Đang trung chuyển", value: "IN_TRANSIT" },
+  { label: "Đang giao", value: "DELIVERING" },
   { label: "Thành công", value: "DELIVERED" },
-  { label: "Thất bại / Hoàn", value: "DELIVERY_FAILED" },
+  { label: "Giao thất bại", value: "DELIVERY_FAILED" },
+  { label: "Đang chuyển hoàn", value: "RETURNING" },
+  { label: "Đã hoàn", value: "RETURNED" },
+  { label: "Đã hủy", value: "CANCELLED" },
 ];
 
 export const OrdersPage: React.FC = () => {
@@ -34,25 +40,26 @@ export const OrdersPage: React.FC = () => {
   const [selectedFailOrder, setSelectedFailOrder] = useState<ShopOrder | null>(null);
   const statusFilter = searchParams.get("status") || "ALL";
 
-  const loadOrders = async () => {
+  const loadOrders = async (targetStatus?: string, silent = false) => {
+    const activeStatus = targetStatus ?? statusFilter;
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError(null);
       const result = await shipperApi.getOrders({
         limit: 100,
-        status: statusFilter === "ALL" ? undefined : statusFilter,
+        status: activeStatus === "ALL" ? undefined : activeStatus,
       });
       setOrders(result.orders);
     } catch (loadError) {
       console.error("Failed to load assigned shipments", loadError);
       setError("Không thể tải vận đơn từ UTE Express. Vui lòng kiểm tra kết nối và thử lại.");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
-    void loadOrders();
+    void loadOrders(statusFilter, orders.length > 0);
   }, [statusFilter]);
 
   const handleTabChange = (value: string) => {
@@ -69,7 +76,11 @@ export const OrdersPage: React.FC = () => {
     try {
       setBusyShipmentId(shipmentId);
       await action.run(shipmentId);
-      await loadOrders();
+      if (statusFilter !== action.targetTab) {
+        handleTabChange(action.targetTab);
+      } else {
+        await loadOrders(action.targetTab, true);
+      }
     } catch (actionError: any) {
       alert(actionError.response?.data?.message || "Không thể cập nhật vận đơn.");
     } finally {
@@ -98,9 +109,9 @@ export const OrdersPage: React.FC = () => {
         <div>
           <span className="page-eyebrow">QUẢN LÝ VẬN HÀNH · UTE EXPRESS</span>
           <h1 className="page-title">Danh Sách Đơn Giao Hàng</h1>
-          <p className="page-desc">Các vận đơn được phân công cho tài khoản shipper của bạn.</p>
+          <p className="page-desc">Các vận đơn trên hệ thống UTE Express.</p>
         </div>
-        <button type="button" className="btn btn-outline" onClick={() => void loadOrders()} disabled={loading}>
+        <button type="button" className="btn btn-outline" onClick={() => void loadOrders(statusFilter, false)} disabled={loading}>
           <span>↻ Làm mới dữ liệu</span>
         </button>
       </div>
@@ -143,7 +154,7 @@ export const OrdersPage: React.FC = () => {
               <tr>
                 <th scope="col">Mã vận đơn</th>
                 <th scope="col">Mã đơn sàn</th>
-                <th scope="col">Khách hàng & Địa chỉ</th>
+                <th scope="col">Khách hàng &amp; Địa chỉ</th>
                 <th scope="col">Thu hộ (COD)</th>
                 <th scope="col">Trạng thái</th>
                 <th scope="col">Thời gian</th>
@@ -162,7 +173,7 @@ export const OrdersPage: React.FC = () => {
                 const recipient = typeof address === "object" && address ? address.recipient_name : "Khách hàng";
                 const addressLine = typeof address === "object" && address ? address.address_line : String(address || "");
                 const action = ACTIONS[order.status];
-                const isInProgress = order.status === "OUT_FOR_DELIVERY";
+                const isInProgress = order.status === "OUT_FOR_DELIVERY" || order.status === "DELIVERING";
                 return (
                   <tr key={order.id} className="table-data-row" onClick={() => setSelectedWaybill(order)}>
                     <td className="cell-tracking text-mono">{order.shipment?.tracking_number}</td>
@@ -190,13 +201,13 @@ export const OrdersPage: React.FC = () => {
                             disabled={busyShipmentId === order.shipment?.id}
                             onClick={() => void handleAdvance(order)}
                           >
-                            {busyShipmentId === order.shipment?.id ? "Đang cập nhật..." : action.label}
+                            {action.label}
                           </button>
                         )}
                         {isInProgress && (
                           <>
                             <button type="button" className="btn-table-action is-success" onClick={() => setSelectedProofOrder(order)}>Giao xong</button>
-                            <button type="button" className="btn-table-action" onClick={() => setSelectedFailOrder(order)}>Báo thất bại</button>
+                            <button type="button" className="btn-table-action is-danger" onClick={() => setSelectedFailOrder(order)}>Báo thất bại</button>
                           </>
                         )}
                       </div>
@@ -225,14 +236,20 @@ export const OrdersPage: React.FC = () => {
         <ProofModal
           order={selectedProofOrder}
           onClose={() => setSelectedProofOrder(null)}
-          onSuccess={() => void loadOrders()}
+          onSuccess={() => {
+            if (statusFilter !== "DELIVERED") handleTabChange("DELIVERED");
+            else void loadOrders("DELIVERED", true);
+          }}
         />
       )}
       {selectedFailOrder && (
         <FailModal
           order={selectedFailOrder}
           onClose={() => setSelectedFailOrder(null)}
-          onSuccess={() => void loadOrders()}
+          onSuccess={() => {
+            if (statusFilter !== "DELIVERY_FAILED") handleTabChange("DELIVERY_FAILED");
+            else void loadOrders("DELIVERY_FAILED", true);
+          }}
         />
       )}
     </div>

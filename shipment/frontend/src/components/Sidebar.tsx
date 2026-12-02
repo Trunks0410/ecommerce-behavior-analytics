@@ -9,7 +9,7 @@ interface SidebarProps {
 const navItems = [
   { to: "/", label: "Tổng quan" },
   { to: "/orders", label: "Vận đơn" },
-  { to: "/profile", label: "Cài đặt & Hồ sơ" },
+  { to: "/profile", label: "Cài đặt" },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {

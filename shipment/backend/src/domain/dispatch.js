@@ -1,4 +1,4 @@
-export const rankAgents = (agents, { pickupArea, excludedAgentIds = [], activeCountByAgent = new Map() } = {}) => {
+export const rankAgents = (agents, { pickupArea, excludedAgentIds = [], activeCountByAgent = new Map(), allowBusy = false } = {}) => {
   const excluded = new Set(excludedAgentIds.map(Number));
   const normalizedArea = pickupArea?.trim().toLocaleLowerCase();
 
@@ -6,7 +6,7 @@ export const rankAgents = (agents, { pickupArea, excludedAgentIds = [], activeCo
     .filter((agent) =>
       agent.role === "SHIPPER" &&
       agent.accountStatus === "ACTIVE" &&
-      agent.availability === "AVAILABLE" &&
+      (agent.availability === "AVAILABLE" || (allowBusy && agent.availability === "BUSY")) &&
       !excluded.has(Number(agent.id))
     )
     .map((agent) => {

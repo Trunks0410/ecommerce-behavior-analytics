@@ -21,9 +21,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     .slice(-2)
     .join("")
     .toUpperCase();
-  const roleLabel = user?.role === "SHIPPER"
-    ? "Nhân viên giao hàng"
-    : user?.role || "Tài khoản giao nhận";
+  const roleLabel = (user as any)?.role_label || "Quản trị viên vận hành";
 
   return (
     <header className="portal-topbar">
@@ -41,7 +39,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <div className="topbar-title-group">
           <h1 className="topbar-title">{title}</h1>
-          <span className="topbar-sub">UTE Express · Quản lý giao nhận</span>
+          <span className="topbar-sub">Trung tâm điều hành vận chuyển</span>
         </div>
       </div>
 

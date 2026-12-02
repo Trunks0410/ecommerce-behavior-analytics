@@ -54,7 +54,7 @@ export const LoginPage: React.FC = () => {
         <div className="login-card-head">
           <h1 className="login-heading" id="login-heading">Đăng nhập</h1>
           <p className="login-subheading">
-            Đăng nhập để quản lý đơn hàng và ca giao nhận của bạn.
+            Đăng nhập tài khoản Quản trị viên vận hành UTE Express.
           </p>
         </div>
 

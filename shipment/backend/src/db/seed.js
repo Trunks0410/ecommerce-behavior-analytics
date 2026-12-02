@@ -14,13 +14,23 @@ export async function seed() {
   const password = process.env.DEMO_SHIPPER_PASSWORD || "Shipper@123";
   const passwordHash = await bcrypt.hash(password, 12);
   const agents = [
-    { email: "shipper01@ute-express.local", phone: "0900000001", fullName: "Nguyễn Văn An", serviceAreas: ["Quận 1", "Quận 3"] },
-    { email: "shipper02@ute-express.local", phone: "0900000002", fullName: "Trần Văn Bình", serviceAreas: ["Bình Thạnh", "Quận 1"] },
-    { email: "shipper03@ute-express.local", phone: "0900000003", fullName: "Lê Minh Hoàng", serviceAreas: [] },
+    { email: "shipper01@ute-express.local", phone: "0900000001", fullName: "Nguyễn Văn An", serviceAreas: [] },
   ];
 
+  // Chỉ giữ 1 tài khoản demo duy nhất cho UTE Express
+  await Agent.destroy({
+    where: {
+      email: ["shipper02@ute-express.local", "shipper03@ute-express.local"],
+    },
+  }).catch(async () => {
+    await Agent.update(
+      { accountStatus: "INACTIVE", availability: "OFFLINE" },
+      { where: { email: ["shipper02@ute-express.local", "shipper03@ute-express.local"] } }
+    );
+  });
+
   for (const agent of agents) {
-    await Agent.findOrCreate({
+    const [record, created] = await Agent.findOrCreate({
       where: { email: agent.email },
       defaults: {
         ...agent,
@@ -30,8 +40,15 @@ export async function seed() {
         availability: "AVAILABLE",
       },
     });
+    if (!created) {
+      await record.update({
+        serviceAreas: agent.serviceAreas,
+        accountStatus: "ACTIVE",
+        availability: "AVAILABLE",
+      });
+    }
   }
-  console.log(`Seeded ${agents.length} UTE Express demo shipper accounts.`);
+  console.log(`Seeded ${agents.length} UTE Express demo shipper account.`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
