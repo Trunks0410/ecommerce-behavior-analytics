@@ -48,13 +48,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#1E293B] flex items-center justify-center p-4">
       <div className="w-full max-w-[420px]">
         <div className="flex flex-col items-center mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-sm mb-3">
+          <div className="w-12 h-12 rounded-2xl bg-[#F97316] text-white flex items-center justify-center shadow-sm mb-3">
             <BarChart3 size={22} />
           </div>
-          <h1 className="text-xl font-bold text-slate-900">MeeMart Behavior Analytics</h1>
+          <h1 className="text-xl font-bold text-[#1E293B]">MeeMart Behavior Analytics</h1>
           <p className="text-xs text-slate-500 mt-1">
             Cổng phân tích hành vi khách hàng &amp; chiến lược bán hàng
           </p>
@@ -78,7 +78,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="admin@meemart.com"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-10 py-2.5 text-sm focus:outline-none focus:bg-white focus:border-slate-900"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-10 py-2.5 text-sm focus:outline-none focus:bg-white focus:border-[#F97316]"
                   required
                 />
                 <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -92,7 +92,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-10 py-2.5 text-sm focus:outline-none focus:bg-white focus:border-slate-900"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-10 py-2.5 text-sm focus:outline-none focus:bg-white focus:border-[#F97316]"
                   required
                 />
                 <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -108,7 +108,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm rounded-xl cursor-pointer disabled:opacity-50"
+              className="w-full py-2.5 px-4 bg-[#F97316] hover:bg-[#EA580C] text-white font-semibold text-sm rounded-xl cursor-pointer disabled:opacity-50 transition-colors"
             >
               {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
             </button>

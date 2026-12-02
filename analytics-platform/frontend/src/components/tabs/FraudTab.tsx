@@ -50,7 +50,7 @@ export const FraudTab: React.FC<FraudTabProps> = ({
           type="button"
           onClick={onRefreshFraud}
           disabled={refreshingFraud}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
         >
           <RefreshCw size={14} className={refreshingFraud ? 'animate-spin' : ''} />
           {refreshingFraud ? 'Đang cập nhật...' : 'Cập nhật kết quả quét'}
@@ -165,7 +165,7 @@ export const FraudTab: React.FC<FraudTabProps> = ({
                 type="button"
                 onClick={() => setFraudFilter(st)}
                 className={`px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${
-                  fraudFilter === st ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
+                  fraudFilter === st ? 'bg-[#1E293B] text-white' : 'bg-slate-100 text-slate-600'
                 }`}
               >
                 {st === 'ALL' ? 'Tất cả' : st}

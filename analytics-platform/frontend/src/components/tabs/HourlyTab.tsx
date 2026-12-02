@@ -133,12 +133,12 @@ export const HourlyTab: React.FC<HourlyTabProps> = ({
                 <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} />
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Line type="monotone" dataKey="views" name="Lượt xem" stroke="#3b82f6" strokeWidth={2.5} dot={{ r: 2.5 }} />
+                <Line type="monotone" dataKey="views" name="Lượt xem" stroke="#1E293B" strokeWidth={2.5} dot={{ r: 2.5 }} />
                 <Line
                   type="monotone"
                   dataKey="checkouts"
                   name="Lượt mua (Đơn)"
-                  stroke="#10b981"
+                  stroke="#F97316"
                   strokeWidth={2.5}
                   dot={{ r: 2.5 }}
                 />
@@ -163,7 +163,7 @@ export const HourlyTab: React.FC<HourlyTabProps> = ({
                   type="monotone"
                   dataKey="weekdayOrders"
                   name="Đơn ngày thường"
-                  stroke="#6366f1"
+                  stroke="#1E293B"
                   strokeWidth={2.5}
                   dot={false}
                 />

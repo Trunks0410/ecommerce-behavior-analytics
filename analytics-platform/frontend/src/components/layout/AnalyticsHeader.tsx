@@ -117,7 +117,7 @@ export const AnalyticsHeader: React.FC<AnalyticsHeaderProps> = ({
                 type="button"
                 onClick={() => onChangeTimeRange(r)}
                 className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                  timeRange === r ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  timeRange === r ? 'bg-[#F97316] text-white shadow-xs' : 'text-slate-600 hover:text-[#1E293B]'
                 }`}
               >
                 {TIME_RANGE_LABELS[r]}
@@ -196,7 +196,7 @@ export const AnalyticsHeader: React.FC<AnalyticsHeaderProps> = ({
           <button
             type="button"
             onClick={onClearFilters}
-            className="px-2.5 py-1 rounded-full bg-slate-900 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+            className="px-2.5 py-1 rounded-full bg-[#1E293B] hover:bg-slate-800 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
           >
             Xóa bộ lọc <X size={12} />
           </button>

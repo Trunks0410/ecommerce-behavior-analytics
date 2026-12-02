@@ -35,8 +35,8 @@ export const RfmTab: React.FC<RfmTabProps> = ({ rfmSegments, rfmGrid, cohorts })
                 <YAxis type="category" dataKey="segment" width={150} tick={{ fontSize: 11 }} />
                 <Tooltip formatter={(val: any) => `${val}%`} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="percentage" name="% Số khách" fill="#3b82f6" radius={[0, 4, 4, 0]} />
-                <Bar dataKey="revenueSharePct" name="% Doanh thu" fill="#10b981" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="percentage" name="% Số khách" fill="#1E293B" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="revenueSharePct" name="% Doanh thu" fill="#F97316" radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

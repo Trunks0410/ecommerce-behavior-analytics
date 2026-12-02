@@ -53,14 +53,14 @@ export const AnalyticsSidebar: React.FC<AnalyticsSidebarProps> = ({
   onGoToMainAdmin,
 }) => (
   <>
-    <aside className="hidden lg:flex w-64 shrink-0 bg-white border-r border-slate-200 flex-col">
-      <div className="p-5 border-b border-slate-100 flex items-center gap-3">
-        <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center">
+    <aside className="hidden lg:flex w-64 shrink-0 bg-[#1E293B] text-white border-r border-slate-800 flex-col">
+      <div className="p-5 border-b border-slate-700/70 flex items-center gap-3">
+        <div className="w-9 h-9 rounded-xl bg-[#F97316] text-white flex items-center justify-center shadow-xs">
           <BarChart3 size={18} />
         </div>
         <div>
-          <div className="text-sm font-bold text-slate-900">MeeMart Insights</div>
-          <div className="text-[11px] text-slate-500">Hành vi &amp; Chiến lược</div>
+          <div className="text-sm font-bold text-white">MeeMart Analytics</div>
+          <div className="text-[11px] text-slate-300">Phân tích hành vi &amp; gợi ý</div>
         </div>
       </div>
       <nav className="p-3 space-y-1 flex-1">
@@ -71,8 +71,8 @@ export const AnalyticsSidebar: React.FC<AnalyticsSidebarProps> = ({
             onClick={() => onSelectTab(item.id)}
             className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
               activeTab === item.id
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                ? 'bg-[#F97316] text-white shadow-sm'
+                : 'text-slate-300 hover:bg-white/10 hover:text-white'
             }`}
           >
             <span className="flex items-center gap-2.5">
@@ -87,11 +87,11 @@ export const AnalyticsSidebar: React.FC<AnalyticsSidebarProps> = ({
           </button>
         ))}
       </nav>
-      <div className="p-3 border-t border-slate-100">
+      <div className="p-3 border-t border-slate-700/70">
         <button
           type="button"
           onClick={onGoToMainAdmin}
-          className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+          className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 bg-white/5 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer"
         >
           <span>Về trang Admin chính</span>
           <ExternalLink size={14} />
@@ -101,11 +101,11 @@ export const AnalyticsSidebar: React.FC<AnalyticsSidebarProps> = ({
 
     {isMobileOpen && (
       <div className="fixed inset-0 z-50 lg:hidden flex">
-        <div className="fixed inset-0 bg-slate-900/40" onClick={onCloseMobile} />
-        <div className="relative w-64 bg-white h-full p-4 flex flex-col">
-          <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-            <span className="font-bold text-sm">MeeMart Insights</span>
-            <button type="button" onClick={onCloseMobile} className="p-1 text-slate-500">
+        <div className="fixed inset-0 bg-slate-900/50" onClick={onCloseMobile} />
+        <div className="relative w-64 bg-[#1E293B] text-white h-full p-4 flex flex-col">
+          <div className="flex items-center justify-between pb-4 border-b border-slate-700/70">
+            <span className="font-bold text-sm text-white">MeeMart Analytics</span>
+            <button type="button" onClick={onCloseMobile} className="p-1 text-slate-300 hover:text-white">
               <X size={18} />
             </button>
           </div>
@@ -119,7 +119,7 @@ export const AnalyticsSidebar: React.FC<AnalyticsSidebarProps> = ({
                   onCloseMobile();
                 }}
                 className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold ${
-                  activeTab === item.id ? 'bg-slate-900 text-white' : 'text-slate-600'
+                  activeTab === item.id ? 'bg-[#F97316] text-white' : 'text-slate-300 hover:bg-white/10'
                 }`}
               >
                 {item.icon}

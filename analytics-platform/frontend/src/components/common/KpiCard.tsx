@@ -2,7 +2,7 @@ import React from 'react';
 
 export const MiniSparkline: React.FC<{ data?: number[]; color?: string }> = ({
   data,
-  color = '#3b82f6',
+  color = '#F97316',
 }) => {
   if (!data || data.length < 2) return null;
   const max = Math.max(...data, 1);
@@ -44,9 +44,9 @@ export const PrimaryKpiCard: React.FC<PrimaryKpiCardProps> = ({
   value,
   sub,
   delta = 0,
-  valueColor = 'text-slate-900',
+  valueColor = 'text-[#1E293B]',
   sparkData = [],
-  sparkColor = '#3b82f6',
+  sparkColor = '#F97316',
 }) => {
   const isUp = Number(delta) >= 0;
   return (

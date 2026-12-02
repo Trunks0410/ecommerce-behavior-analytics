@@ -72,7 +72,7 @@ export const FunnelTab: React.FC<FunnelTabProps> = ({
                   <div className="flex items-center gap-2.5">
                     <span
                       className={`w-7 h-7 rounded-full text-white text-xs font-bold flex items-center justify-center ${
-                        isBiggestDrop ? 'bg-rose-600' : 'bg-slate-900'
+                        isBiggestDrop ? 'bg-rose-600' : 'bg-[#F97316]'
                       }`}
                     >
                       {step.stepNumber}
@@ -102,7 +102,7 @@ export const FunnelTab: React.FC<FunnelTabProps> = ({
                 <div className="space-y-1">
                   <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
                     <div
-                      className={`h-full rounded-full ${isBiggestDrop ? 'bg-rose-600' : 'bg-slate-900'}`}
+                      className={`h-full rounded-full ${isBiggestDrop ? 'bg-rose-600' : 'bg-[#F97316]'}`}
                       style={{ width: `${Math.min(100, Math.max(2, Number(step.rate) || 0))}%` }}
                     />
                   </div>
@@ -150,7 +150,7 @@ export const FunnelTab: React.FC<FunnelTabProps> = ({
                 <XAxis dataKey="bucket" tick={{ fontSize: 11 }} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                 <Tooltip />
-                <Bar dataKey="count" name="Số đơn hàng" fill="#3b82f6" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="count" name="Số đơn hàng" fill="#F97316" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

@@ -38,7 +38,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({ productInsights }) => 
                 onClick={() => setProductPill(key)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
                   productPill === key
-                    ? 'bg-slate-900 text-white'
+                    ? 'bg-[#F97316] text-white'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >

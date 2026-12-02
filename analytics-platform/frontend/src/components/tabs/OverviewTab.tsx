@@ -71,8 +71,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       <PrimaryKpiCard
         label="Tổng lượt xem sản phẩm"
         value={Number(summary.totalViews || 0).toLocaleString('vi-VN')}
-        valueColor="text-slate-900"
-        sparkColor="#3b82f6"
+        valueColor="text-[#1E293B]"
+        sparkColor="#F97316"
         sparkData={summary.sparklines?.views || []}
         delta={summary.deltas?.viewsPct ?? 0}
         sub={`${summary.uniqueViewers || 0} người xem duy nhất`}
@@ -89,8 +89,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       <PrimaryKpiCard
         label="Khách có ý định mua (Giỏ / Thích)"
         value={Number(summary.cartAndWishlistUsers || 0).toLocaleString('vi-VN')}
-        valueColor="text-blue-600"
-        sparkColor="#2563eb"
+        valueColor="text-[#F97316]"
+        sparkColor="#F97316"
         sparkData={summary.sparklines?.orders || []}
         delta={summary.deltas?.intentUsersPct ?? 0}
         sub="Người dùng duy nhất trong kỳ"
@@ -138,8 +138,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} />
               <Tooltip />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Area type="monotone" dataKey="views" stackId="1" name="Lượt xem" stroke="#3b82f6" fill="#93c5fd" />
-              <Area type="monotone" dataKey="cartAdds" stackId="1" name="Thêm giỏ" stroke="#f59e0b" fill="#fcd34d" />
+              <Area type="monotone" dataKey="views" stackId="1" name="Lượt xem" stroke="#1E293B" fill="#CBD5E1" />
+              <Area type="monotone" dataKey="cartAdds" stackId="1" name="Thêm giỏ" stroke="#F97316" fill="#FDBA74" />
               <Area type="monotone" dataKey="orders" stackId="1" name="Đơn hàng" stroke="#10b981" fill="#6ee7b7" />
             </AreaChart>
           </ResponsiveContainer>
@@ -212,12 +212,12 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                       <div>
                         Xem: {d.views} • Bán: {d.itemsSold} • CR: {d.conversionRate}%
                       </div>
-                      <div className="text-blue-600 font-semibold">{d.quadrant}</div>
+                      <div className="text-[#F97316] font-semibold">{d.quadrant}</div>
                     </div>
                   );
                 }}
               />
-              <Scatter name="Danh mục" data={categoryBreakdown} fill="#3b82f6" />
+              <Scatter name="Danh mục" data={categoryBreakdown} fill="#F97316" />
             </ScatterChart>
           </ResponsiveContainer>
         </div>
