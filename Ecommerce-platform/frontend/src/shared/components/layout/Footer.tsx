@@ -1,6 +1,7 @@
 import { MapPin, Phone, Mail, HelpCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useLanguage } from "@/shared/context/LanguageContext";
+import { useWebsiteContent } from "@/hooks/useSystemSettings";
 
 const FacebookIcon = ({ size = 18 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
@@ -16,24 +17,13 @@ const InstagramIcon = ({ size = 18 }: { size?: number }) => (
   </svg>
 );
 
-const TwitterIcon = ({ size = 18 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-  </svg>
-);
-
-const YoutubeIcon = ({ size = 18 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
-    <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
-  </svg>
-);
-
 const Footer = () => {
   const { t } = useLanguage();
+  const websiteContent = useWebsiteContent();
+  const { footer, header } = websiteContent;
 
   return (
     <footer className="w-full bg-[#fbfbfb] dark:bg-slate-950 border-t border-gray-200 dark:border-slate-800 text-gray-600 dark:text-slate-400 text-xs">
-      {/* 4 Main Columns */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
           {/* Column 1: Chăm sóc khách hàng */}
@@ -42,31 +32,13 @@ const Footer = () => {
               {t("customer_care")}
             </h4>
             <ul className="space-y-2.5">
-              <li>
-                <Link to="/blogs" className="hover:text-[#ee4d2d] transition-colors">
-                  {t("help_center")}
-                </Link>
-              </li>
-              <li>
-                <Link to="/blogs" className="hover:text-[#ee4d2d] transition-colors">
-                  {t("meemart_blog")}
-                </Link>
-              </li>
-              <li>
-                <Link to="/blogs" className="hover:text-[#ee4d2d] transition-colors">
-                  {t("shopping_guide")}
-                </Link>
-              </li>
-              <li>
-                <Link to="/blogs" className="hover:text-[#ee4d2d] transition-colors">
-                  {t("payment_guide")}
-                </Link>
-              </li>
-              <li>
-                <Link to="/blogs" className="hover:text-[#ee4d2d] transition-colors">
-                  {t("shipping_guide")}
-                </Link>
-              </li>
+              {footer.customerCareLinks.map((item, idx) => (
+                <li key={`${item.path}-${idx}`}>
+                  <Link to={item.path} className="hover:text-[#ee4d2d] transition-colors">
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -76,31 +48,13 @@ const Footer = () => {
               {t("about_meemart")}
             </h4>
             <ul className="space-y-2.5">
-              <li>
-                <Link to="/blogs" className="hover:text-[#ee4d2d] transition-colors">
-                  {t("about_us")}
-                </Link>
-              </li>
-              <li>
-                <Link to="/blogs" className="hover:text-[#ee4d2d] transition-colors">
-                  {t("careers")}
-                </Link>
-              </li>
-              <li>
-                <Link to="/blogs" className="hover:text-[#ee4d2d] transition-colors">
-                  {t("terms")}
-                </Link>
-              </li>
-              <li>
-                <Link to="/blogs" className="hover:text-[#ee4d2d] transition-colors">
-                  {t("privacy")}
-                </Link>
-              </li>
-              <li>
-                <Link to="/blogs" className="hover:text-[#ee4d2d] transition-colors">
-                  {t("media_contact")}
-                </Link>
-              </li>
+              {footer.aboutLinks.map((item, idx) => (
+                <li key={`${item.path}-${idx}`}>
+                  <Link to={item.path} className="hover:text-[#ee4d2d] transition-colors">
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -112,17 +66,17 @@ const Footer = () => {
             <ul className="space-y-3">
               <li className="flex items-start gap-2">
                 <MapPin size={16} className="text-[#ee4d2d] shrink-0 mt-0.5" />
-                <span>{t("address_text")}</span>
+                <span>{footer.officeAddress}</span>
               </li>
               <li className="flex items-center gap-2">
                 <Phone size={16} className="text-[#ee4d2d] shrink-0" />
                 <span className="font-semibold text-gray-900 dark:text-slate-200">
-                  {t("hotline")}
+                  {footer.hotline}
                 </span>
               </li>
               <li className="flex items-center gap-2">
                 <Mail size={16} className="text-[#ee4d2d] shrink-0" />
-                <span>support@meemart.vn</span>
+                <span>{footer.supportEmail}</span>
               </li>
             </ul>
           </div>
@@ -134,7 +88,7 @@ const Footer = () => {
             </h4>
             <div className="flex items-center space-x-3 mb-4">
               <a
-                href="https://facebook.com"
+                href={header.facebookUrl || "https://facebook.com"}
                 target="_blank"
                 rel="noreferrer"
                 className="w-8 h-8 rounded-full bg-gray-100 dark:bg-slate-800 hover:bg-[#ee4d2d] hover:text-white flex items-center justify-center transition-colors text-gray-700 dark:text-slate-200"
@@ -143,7 +97,7 @@ const Footer = () => {
                 <FacebookIcon size={16} />
               </a>
               <a
-                href="https://instagram.com"
+                href={header.instagramUrl || "https://instagram.com"}
                 target="_blank"
                 rel="noreferrer"
                 className="w-8 h-8 rounded-full bg-gray-100 dark:bg-slate-800 hover:bg-[#ee4d2d] hover:text-white flex items-center justify-center transition-colors text-gray-700 dark:text-slate-200"
@@ -151,40 +105,22 @@ const Footer = () => {
               >
                 <InstagramIcon size={16} />
               </a>
-              <a
-                href="https://twitter.com"
-                target="_blank"
-                rel="noreferrer"
-                className="w-8 h-8 rounded-full bg-gray-100 dark:bg-slate-800 hover:bg-[#ee4d2d] hover:text-white flex items-center justify-center transition-colors text-gray-700 dark:text-slate-200"
-                title="Twitter / X"
-              >
-                <TwitterIcon size={15} />
-              </a>
-              <a
-                href="https://youtube.com"
-                target="_blank"
-                rel="noreferrer"
-                className="w-8 h-8 rounded-full bg-gray-100 dark:bg-slate-800 hover:bg-[#ee4d2d] hover:text-white flex items-center justify-center transition-colors text-gray-700 dark:text-slate-200"
-                title="YouTube"
-              >
-                <YoutubeIcon size={16} />
-              </a>
             </div>
 
             <Link
-              to="/blogs"
+              to={footer.faqPath || "/faq"}
               className="inline-flex items-center gap-1.5 text-[#ee4d2d] hover:underline font-medium mt-2"
             >
               <HelpCircle size={15} />
-              <span>{t("faq")}</span>
+              <span>{footer.faqLabel || t("faq")}</span>
             </Link>
           </div>
         </div>
 
         {/* Bottom Copyright Notice */}
         <div className="border-t border-gray-200 dark:border-slate-800 mt-10 pt-6 text-center space-y-1 text-gray-500 dark:text-slate-500 text-xs">
-          <p>{t("copyright")}</p>
-          <p>{t("office_address")}</p>
+          <p>{footer.copyright}</p>
+          <p>Địa chỉ văn phòng: {footer.officeAddress}.</p>
         </div>
       </div>
     </footer>

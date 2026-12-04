@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useRoutes } from "react-router-dom";
+import { useLocation, useRoutes } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { getRoutes } from "./routes";
 import { initAuthThunk, logout, setToken, setUser } from "@/app/stores/slices/authSlice";
@@ -78,7 +78,12 @@ function App() {
       : user.role?.role_name?.toUpperCase() || "GUEST";
   }
 
+  const { pathname } = useLocation();
   const routing = useRoutes(getRoutes(roleName));
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+  }, [pathname]);
   const [ssoExchanging, setSsoExchanging] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     return new URLSearchParams(window.location.search).has("sso_code");

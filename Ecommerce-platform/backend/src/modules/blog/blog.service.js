@@ -58,7 +58,10 @@ const getBlogs = async (query = {}) => {
         model: db.User,
         as: "author",
         attributes: ["id", "email"],
-        include: [{ model: db.UserProfile, as: "profile", attributes: ["full_name"] }],
+        include: [
+          { model: db.UserProfile, as: "profile", attributes: ["full_name"] },
+          { model: db.Role, as: "role", attributes: ["role_name"] },
+        ],
       },
     ],
     order: [["created_at", "DESC"]],
@@ -73,7 +76,10 @@ const getBlogBySlug = async (slug) => {
         model: db.User,
         as: "author",
         attributes: ["id", "email"],
-        include: [{ model: db.UserProfile, as: "profile", attributes: ["full_name"] }],
+        include: [
+          { model: db.UserProfile, as: "profile", attributes: ["full_name"] },
+          { model: db.Role, as: "role", attributes: ["role_name"] },
+        ],
       },
     ],
   });
@@ -93,7 +99,10 @@ const getManagerBlogs = async () => {
         model: db.User,
         as: "author",
         attributes: ["id", "email"],
-        include: [{ model: db.UserProfile, as: "profile", attributes: ["full_name"] }],
+        include: [
+          { model: db.UserProfile, as: "profile", attributes: ["full_name"] },
+          { model: db.Role, as: "role", attributes: ["role_name"] },
+        ],
       },
     ],
     order: [["created_at", "DESC"]],

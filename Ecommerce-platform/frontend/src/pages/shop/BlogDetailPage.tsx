@@ -1,8 +1,19 @@
 import { useState, useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
-import { Calendar, Eye, User, ArrowLeft, Loader2 } from "lucide-react";
+import { useParams } from "react-router-dom";
+import { Calendar, Eye, User, Loader2 } from "lucide-react";
 import managerService from "@/services/managerService";
 import { useLanguage } from "@/shared/context/LanguageContext";
+
+const formatDetailAuthor = (author: any) => {
+  const role = String(author?.role?.role_name || "").toLowerCase();
+  if (role === "admin" || role.startsWith("staff")) return "Quản trị viên";
+  if (role === "vendor") {
+    const name = author?.profile?.full_name;
+    return name && !/vendor/i.test(name) ? `${name} (Nhà bán hàng)` : "Nhà bán hàng";
+  }
+  const name = author?.profile?.full_name;
+  return name && !/super\s*admin|admin/i.test(name) ? `${name} (Khách)` : "Khách";
+};
 
 export const BlogDetailPage = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -48,12 +59,6 @@ export const BlogDetailPage = () => {
         <div className="w-full max-w-md rounded-[2rem] border-2 border-black bg-white p-8 text-center shadow-brutal dark:border-slate-700 dark:bg-slate-900">
           <h3 className="mb-2 font-serif text-xl font-black uppercase text-red-600">{t("blog_detail_error_title")}</h3>
           <p className="mb-6 text-xs font-bold text-gray-500 dark:text-slate-400">{t("blog_detail_unavailable")}</p>
-          <Link
-            to="/blogs"
-            className="inline-flex items-center gap-2 rounded-xl border-2 border-black bg-black px-6 py-3 text-xs font-black uppercase text-white transition-all hover:bg-primary hover:text-black active:translate-y-0.5 dark:border-primary dark:bg-primary dark:text-black"
-          >
-            <ArrowLeft size={14} /> {t("blog_back_to_list")}
-          </Link>
         </div>
       </div>
     );
@@ -79,16 +84,8 @@ export const BlogDetailPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F4F0] px-6 pt-12 pb-24 text-slate-900 animate-in fade-in duration-300 dark:bg-slate-950 dark:text-slate-100 md:px-12">
-      <div className="max-w-3xl mx-auto space-y-8">
-        {/* Back navigation */}
-        <Link
-          to="/blogs"
-          className="inline-flex items-center gap-2 rounded-xl border-2 border-black bg-white px-4 py-2 text-xs font-black uppercase tracking-wider text-black shadow-subtle transition-all hover:bg-gray-50 active:translate-y-[2px] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
-        >
-          <ArrowLeft size={12} /> {t("blog_back_to_blog")}
-        </Link>
-
+    <div className="min-h-screen bg-[#F4F4F0] px-4 pt-10 pb-20 text-slate-900 animate-in fade-in duration-300 dark:bg-slate-950 dark:text-slate-100 md:px-8">
+      <div className="max-w-3xl mx-auto">
         {/* Article Container */}
         <article className="space-y-6 rounded-[2.5rem] border-2 border-black bg-white p-8 shadow-brutal dark:border-slate-700 dark:bg-slate-900 md:p-12">
           {/* Metadata */}
@@ -188,8 +185,8 @@ export const BlogDetailPage = () => {
             <span className="flex items-center gap-2">
               <User size={14} className="text-gray-400" />
               {t("blog_posted_by")}{" "}
-              <span className="font-black uppercase text-black dark:text-slate-100">
-                {blog.author?.profile?.full_name || blog.author?.email || t("blog_manager")}
+              <span className="font-bold text-black dark:text-slate-100">
+                {formatDetailAuthor(blog.author)}
               </span>
             </span>
           </div>

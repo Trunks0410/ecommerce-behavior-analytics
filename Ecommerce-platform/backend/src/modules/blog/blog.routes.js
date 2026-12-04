@@ -5,9 +5,29 @@ import upload from "../../core/middleware/upload.js";
 
 const router = express.Router();
 
-// ---- 1. Public Blog Routes ----
+// ---- 1. Public & Community Blog Routes ----
 router.get("/blogs", blogController.getBlogs);
 router.get("/blogs/:slug", blogController.getBlogBySlug);
+router.post("/blogs", verifyToken, blogController.createCommunityBlog);
+router.post(
+  "/blogs/upload",
+  verifyToken,
+  upload.single("image"),
+  (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ message: "Vui lòng chọn ảnh để tải lên" });
+      }
+      return res.status(200).json({
+        message: "Tải ảnh lên thành công",
+        url: req.file.path,
+      });
+    } catch (error) {
+      console.error("Error uploading community blog image:", error);
+      return res.status(500).json({ message: error.message });
+    }
+  }
+);
 
 // ---- 2. Manager Blog Routes ----
 // Đăng ký middleware bảo vệ quyền Manager

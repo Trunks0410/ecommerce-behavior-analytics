@@ -41,6 +41,17 @@ const createBlog = async (req, res) => {
   }
 };
 
+const createCommunityBlog = async (req, res) => {
+  try {
+    const authorId = req.user.id;
+    const data = await blogService.createBlog({ ...req.body, status: "PUBLISHED" }, authorId);
+    return res.status(201).json({ message: "Đăng bài viết thành công", data });
+  } catch (error) {
+    console.error("Error creating community blog:", error);
+    return res.status(400).json({ message: error.message || "Lỗi đăng bài viết" });
+  }
+};
+
 const updateBlog = async (req, res) => {
   try {
     const data = await blogService.updateBlog(req.params.id, req.body);
@@ -66,6 +77,7 @@ export default {
   getBlogBySlug,
   getManagerBlogs,
   createBlog,
+  createCommunityBlog,
   updateBlog,
   deleteBlog,
 };

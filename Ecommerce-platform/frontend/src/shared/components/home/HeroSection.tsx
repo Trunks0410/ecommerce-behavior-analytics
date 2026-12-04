@@ -2,44 +2,14 @@ import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight, ArrowRight, Tag, Sparkles } from "lucide-react";
 import { useLanguage } from "@/shared/context/LanguageContext";
-
-const heroBanners = [
-  {
-    tagKey: "hero_slide1_tag",
-    titleKey: "hero_slide1_title",
-    subtitleKey: "hero_slide1_subtitle",
-    saleBadgeKey: "hero_slide1_badge",
-    buttonTextKey: "hero_slide1_btn",
-    link: "/products",
-    bgGradient: "from-red-600 via-rose-500 to-amber-500",
-    image: "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?q=80&w=1200",
-  },
-  {
-    tagKey: "hero_slide2_tag",
-    titleKey: "hero_slide2_title",
-    subtitleKey: "hero_slide2_subtitle",
-    saleBadgeKey: "hero_slide2_badge",
-    buttonTextKey: "hero_slide2_btn",
-    link: "/products?category=nam",
-    bgGradient: "from-blue-600 via-indigo-600 to-purple-600",
-    image: "https://images.unsplash.com/photo-1550009158-9ebf69173e03?q=80&w=1200",
-  },
-  {
-    tagKey: "hero_slide3_tag",
-    titleKey: "hero_slide3_title",
-    subtitleKey: "hero_slide3_subtitle",
-    saleBadgeKey: "hero_slide3_badge",
-    buttonTextKey: "hero_slide3_btn",
-    link: "/products?category=nu",
-    bgGradient: "from-amber-600 via-orange-500 to-rose-500",
-    image: "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=1200",
-  },
-];
+import { useWebsiteContent } from "@/hooks/useSystemSettings";
 
 const HeroSection = () => {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const { t } = useLanguage();
+  const websiteContent = useWebsiteContent();
+  const heroBanners = websiteContent.banners;
 
   const nextSlide = useCallback(() => {
     setCurrentSlide((prev) => (prev + 1) % heroBanners.length);
@@ -74,7 +44,7 @@ const HeroSection = () => {
               {/* Background Image with Dark Gradient Overlay */}
               <img
                 src={banner.image}
-                alt={t(banner.titleKey as any)}
+                alt={banner.title}
                 className={`w-full h-full object-cover transition-transform duration-[4500ms] ease-out ${
                   index === currentSlide ? "scale-100" : "scale-110"
                 }`}
@@ -86,7 +56,7 @@ const HeroSection = () => {
                     index === currentSlide ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
                   }`}
                 >
-                  {t(banner.tagKey as any)}
+                  {banner.tag}
                 </span>
 
                 {/* Main Headline */}
@@ -95,7 +65,7 @@ const HeroSection = () => {
                     index === currentSlide ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
                   }`}
                 >
-                  {t(banner.titleKey as any)}
+                  {banner.title}
                 </h1>
 
                 {/* Subtitle */}
@@ -104,7 +74,7 @@ const HeroSection = () => {
                     index === currentSlide ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
                   }`}
                 >
-                  {t(banner.subtitleKey as any)}
+                  {banner.subtitle}
                 </p>
 
                 {/* Big Sale & CTA */}
@@ -117,12 +87,12 @@ const HeroSection = () => {
                     to={banner.link}
                     className="animate-shimmer bg-[#ee4d2d] hover:bg-[#d03e1e] text-white px-6 py-2.5 rounded-md font-bold text-xs uppercase tracking-wider transition-all shadow-md hover:-translate-y-0.5 active:scale-95 flex items-center gap-2 cursor-pointer"
                   >
-                    <span>{t(banner.buttonTextKey as any)}</span>
+                    <span>{banner.buttonText}</span>
                     <ArrowRight size={14} />
                   </Link>
 
                   <div className="bg-white/20 backdrop-blur-md px-3.5 py-1.5 rounded-lg border border-white/30 text-white font-black text-sm tracking-wider">
-                    {t(banner.saleBadgeKey as any)}
+                    {banner.badge}
                   </div>
                 </div>
               </div>

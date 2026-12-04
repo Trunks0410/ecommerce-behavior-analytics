@@ -1,9 +1,11 @@
-import { Navigate, RouteObject } from "react-router-dom";
+import { Navigate, RouteObject, useLocation } from "react-router-dom";
 import { lazy, Suspense } from "react";
 import MainLayout from "@/shared/components/layout/MainLayout";
 import AuthLayout from "@/shared/components/layout/AuthLayout";
 import AuthGuard from "@/hocs/AuthGuard";
 import NotFound from "@/pages/NotFound";
+import { useWebsiteContent } from "@/hooks/useSystemSettings";
+import { normalizePagePath } from "@/shared/config/websiteContent";
 import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
 import VerifyOTP from "@/pages/auth/VerifyOTP";
@@ -43,6 +45,29 @@ const VoucherWalletPage = lazy(() => import("@/pages/user/VoucherWalletPage"));
 const RegisterShopPage = lazy(() => import("@/pages/shop/RegisterShopPage"));
 const BlogListPage = lazy(() => import("@/pages/shop/BlogListPage").then((m) => ({ default: m.BlogListPage })));
 const BlogDetailPage = lazy(() => import("@/pages/shop/BlogDetailPage").then((m) => ({ default: m.BlogDetailPage })));
+const InfoPage = lazy(() => import("@/pages/shop/InfoPage"));
+
+const DynamicInfoRoute = () => {
+  const location = useLocation();
+  const websiteContent = useWebsiteContent();
+  const normalized = normalizePagePath(location.pathname);
+
+  const hasInfoPage = Boolean(websiteContent.infoPages[normalized]);
+  const hasFooterLink = [
+    ...websiteContent.footer.customerCareLinks,
+    ...websiteContent.footer.aboutLinks,
+    ...(websiteContent.footer.faqPath ? [{ path: websiteContent.footer.faqPath }] : []),
+  ].some((link) => normalizePagePath(link.path) === normalized);
+
+  if (hasInfoPage || hasFooterLink) {
+    return (
+      <Suspense fallback={<PageFallback />}>
+        <InfoPage pagePath={normalized} />
+      </Suspense>
+    );
+  }
+  return <NotFound />;
+};
 const VendorDashboard = lazy(() => import("@/pages/vendor/VendorDashboard"));
 const AdminDashboard = lazy(() => import("@/pages/admin/AdminDashboard"));
 const AdminLoginPage = lazy(() => import("@/pages/admin/AdminLoginPage"));
@@ -168,6 +193,42 @@ export const getRoutes = (role: string = "GUEST"): RouteObject[] => {
         {
           path: "blogs/:slug",
           element: withSuspense(BlogDetailPage),
+        },
+        {
+          path: "help",
+          element: <Suspense fallback={<PageFallback />}><InfoPage pagePath="/help" /></Suspense>,
+        },
+        {
+          path: "guide/shopping",
+          element: <Suspense fallback={<PageFallback />}><InfoPage pagePath="/guide/shopping" /></Suspense>,
+        },
+        {
+          path: "guide/payment",
+          element: <Suspense fallback={<PageFallback />}><InfoPage pagePath="/guide/payment" /></Suspense>,
+        },
+        {
+          path: "guide/shipping",
+          element: <Suspense fallback={<PageFallback />}><InfoPage pagePath="/guide/shipping" /></Suspense>,
+        },
+        {
+          path: "about",
+          element: <Suspense fallback={<PageFallback />}><InfoPage pagePath="/about" /></Suspense>,
+        },
+        {
+          path: "terms",
+          element: <Suspense fallback={<PageFallback />}><InfoPage pagePath="/terms" /></Suspense>,
+        },
+        {
+          path: "privacy",
+          element: <Suspense fallback={<PageFallback />}><InfoPage pagePath="/privacy" /></Suspense>,
+        },
+        {
+          path: "faq",
+          element: <Suspense fallback={<PageFallback />}><InfoPage pagePath="/faq" /></Suspense>,
+        },
+        {
+          path: "*",
+          element: <DynamicInfoRoute />,
         },
       ],
     },

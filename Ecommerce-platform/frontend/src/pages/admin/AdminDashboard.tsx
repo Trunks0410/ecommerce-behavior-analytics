@@ -20,7 +20,9 @@ import {
    Truck,
    Shield,
    LogOut,
-   ChevronDown
+   ChevronDown,
+   Globe,
+   BookOpen
 } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -46,6 +48,8 @@ import { ShopWalletTab } from './components/ShopWalletTab';
 import { MarketingTab } from '../manager/components/MarketingTab';
 import { ShippingPartnersTab } from './components/ShippingPartnersTab';
 import { IamTab } from './components/IamTab';
+import { WebsiteContentTab } from './components/WebsiteContentTab';
+import { AdminBlogsTab } from './components/AdminBlogsTab';
 
 // ============================================================
 // ADMIN DASHBOARD (Chuẩn mực Operate Mode theo AGENTS.md)
@@ -250,6 +254,8 @@ export const AdminDashboard = () => {
       { id: "reconciliation", label: "Đối soát thanh toán", icon: <Landmark size={18} /> },
       { id: "withdrawal_logs", label: "Lịch sử rút tiền", icon: <Activity size={18} /> },
       { id: "marketing", label: "Chiến dịch Marketing", icon: <Ticket size={18} /> },
+      { id: "blogs", label: "Quản lý Diễn đàn", icon: <BookOpen size={18} /> },
+      { id: "website_content", label: "Quản lý nội dung Website", icon: <Globe size={18} /> },
       { id: "settings", label: "Cấu hình hệ thống", icon: <Settings size={18} /> },
    ];
 
@@ -258,7 +264,7 @@ export const AdminDashboard = () => {
 
          {/* Backdrop trên màn hình di động */}
          {isSidebarOpen && (
-            <div 
+            <div
                className="fixed inset-0 bg-[#1E293B]/50 backdrop-blur-sm z-50 lg:hidden"
                onClick={() => setIsSidebarOpen(false)}
             />
@@ -288,7 +294,7 @@ export const AdminDashboard = () => {
                </Link>
 
                {/* Nút đóng menu trên mobile */}
-               <button 
+               <button
                   onClick={() => setIsSidebarOpen(false)}
                   className="lg:hidden p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
                   aria-label="Đóng menu"
@@ -305,11 +311,10 @@ export const AdminDashboard = () => {
                      <button
                         key={item.id}
                         onClick={() => handleSelectTab(item.id)}
-                        className={`w-full flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                           isActive
+                        className={`w-full flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold transition-all cursor-pointer ${isActive
                               ? 'bg-[#F97316] text-white shadow-xs'
                               : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                        }`}
+                           }`}
                      >
                         <span className={isActive ? 'text-white' : 'text-slate-400'}>
                            {item.icon}
@@ -328,7 +333,7 @@ export const AdminDashboard = () => {
 
             {/* TOPBAR TRÊN CÙNG: MENU MOBILE + PHÂN HỆ + ADMIN DROPDOWN */}
             <header className="sticky top-0 z-30 h-16 px-6 md:px-8 bg-[#FFFFFF] border-b border-slate-200 flex items-center justify-between shadow-xs">
-               
+
                {/* Khu vực trái: Mobile menu toggle */}
                <div className="flex items-center gap-3 min-w-0">
                   <button
@@ -362,8 +367,8 @@ export const AdminDashboard = () => {
                   </form>
 
                   {/* Nút xem Website khách hàng */}
-                  <Link 
-                     to="/" 
+                  <Link
+                     to="/"
                      target="_blank"
                      className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors shadow-2xs"
                   >
@@ -382,11 +387,10 @@ export const AdminDashboard = () => {
                      <button
                         type="button"
                         onClick={() => setShowUserDropdown(!showUserDropdown)}
-                        className={`flex items-center gap-2.5 p-1.5 pr-2.5 rounded-xl border transition-all cursor-pointer ${
-                           showUserDropdown
+                        className={`flex items-center gap-2.5 p-1.5 pr-2.5 rounded-xl border transition-all cursor-pointer ${showUserDropdown
                               ? 'border-slate-900 ring-2 ring-slate-900/10 bg-slate-50'
                               : 'border-slate-200 bg-white hover:bg-slate-50 shadow-2xs'
-                        }`}
+                           }`}
                         title="Tài khoản Quản trị viên"
                      >
                         <div className="w-7 h-7 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-xs overflow-hidden shrink-0">
@@ -407,9 +411,8 @@ export const AdminDashboard = () => {
                         </div>
                         <ChevronDown
                            size={14}
-                           className={`text-slate-400 transition-transform duration-200 ${
-                              showUserDropdown ? 'rotate-180 text-slate-900' : ''
-                           }`}
+                           className={`text-slate-400 transition-transform duration-200 ${showUserDropdown ? 'rotate-180 text-slate-900' : ''
+                              }`}
                         />
                      </button>
 
@@ -484,6 +487,8 @@ export const AdminDashboard = () => {
                {activeTab === "withdrawal_logs" && <WithdrawalLogTab showToast={showToast} showConfirm={showConfirm} />}
                {activeTab === "disputes" && <DisputeTab addNotification={(msg) => showToast(msg, "success")} />}
                {activeTab === "marketing" && <MarketingTab addNotification={(msg) => showToast(msg, "success")} />}
+               {activeTab === "blogs" && <AdminBlogsTab showToast={showToast} showConfirm={showConfirm} />}
+               {activeTab === "website_content" && <WebsiteContentTab showToast={showToast} showConfirm={showConfirm} />}
                {activeTab === "shop_wallets" && <ShopWalletTab showToast={showToast} showConfirm={showConfirm} />}
 
             </div>
@@ -495,8 +500,8 @@ export const AdminDashboard = () => {
          {showAdminProfileModal && (
             <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150" onClick={() => setShowAdminProfileModal(false)}>
                <div className="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-2xl relative space-y-6 text-slate-900" onClick={e => e.stopPropagation()}>
-                  <button 
-                     onClick={() => setShowAdminProfileModal(false)} 
+                  <button
+                     onClick={() => setShowAdminProfileModal(false)}
                      className="absolute top-5 right-5 p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
                   >
                      <X size={18} />
@@ -652,23 +657,21 @@ export const AdminDashboard = () => {
             ===================================================================== */}
          {toast && (
             <div className="fixed top-6 right-6 z-[9999] animate-in fade-in slide-in-from-top-3 duration-200">
-               <div className={`p-4 rounded-2xl border shadow-xl flex items-center gap-3 text-xs font-semibold backdrop-blur-md ${
-                  toast.type === 'success'
+               <div className={`p-4 rounded-2xl border shadow-xl flex items-center gap-3 text-xs font-semibold backdrop-blur-md ${toast.type === 'success'
                      ? 'bg-emerald-50/95 border-emerald-200 text-emerald-900 shadow-emerald-500/10'
                      : toast.type === 'error'
-                     ? 'bg-rose-50/95 border-rose-200 text-rose-900 shadow-rose-500/10'
-                     : 'bg-blue-50/95 border-blue-200 text-blue-900 shadow-blue-500/10'
-               }`}>
-                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                     toast.type === 'success' ? 'bg-emerald-600 text-white' : toast.type === 'error' ? 'bg-rose-600 text-white' : 'bg-blue-600 text-white'
+                        ? 'bg-rose-50/95 border-rose-200 text-rose-900 shadow-rose-500/10'
+                        : 'bg-blue-50/95 border-blue-200 text-blue-900 shadow-blue-500/10'
                   }`}>
+                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${toast.type === 'success' ? 'bg-emerald-600 text-white' : toast.type === 'error' ? 'bg-rose-600 text-white' : 'bg-blue-600 text-white'
+                     }`}>
                      {toast.type === 'success' && <Check size={14} />}
                      {toast.type === 'error' && <X size={14} />}
                      {toast.type === 'info' && <Bell size={14} />}
                   </div>
                   <span className="font-medium text-slate-800">{toast.message}</span>
-                  <button 
-                     onClick={() => setToast(null)} 
+                  <button
+                     onClick={() => setToast(null)}
                      className="ml-2 p-1 text-slate-400 hover:text-slate-700 rounded-lg transition-colors cursor-pointer"
                      aria-label="Đóng thông báo"
                   >

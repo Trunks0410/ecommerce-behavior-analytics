@@ -50,22 +50,12 @@ const ProductListPage = () => {
 
   // Trạng thái đóng/mở Accordion cho từng khối Sidebar
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
-    categories: true,
     price: true,
     quick: true,
-    collection: false,
   });
 
   const toggleSection = (section: string) => {
     setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }));
-  };
-
-  // Trạng thái danh mục: mở rộng xem thêm danh mục và danh mục con
-  const [showAllCategories, setShowAllCategories] = useState(false);
-  const [expandedParents, setExpandedParents] = useState<Record<number, boolean>>({});
-
-  const toggleParentCategory = (id: number) => {
-    setExpandedParents((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
   // Visual Search state (Shopee & TikTok Shop)
@@ -287,14 +277,14 @@ const ProductListPage = () => {
         <aside className="lg:w-64 shrink-0 lg:sticky lg:top-20 self-start space-y-3.5">
           <div className="bg-white dark:bg-slate-800 border border-black/[0.06] dark:border-slate-700/60 rounded-xl p-3.5 shadow-xs space-y-3.5">
             {/* Header bộ lọc */}
-            <div className="flex justify-between items-center pb-2.5 border-b border-gray-100 dark:border-slate-700/70">
-              <h2 className="font-bold text-xs sm:text-sm uppercase tracking-tight flex items-center gap-1.5 text-gray-900 dark:text-slate-100">
-                <SlidersHorizontal size={14} className="text-[#ee4d2d]" />
-                {t("filter_title")}
+            <div className="flex justify-between items-center gap-3 pb-2.5 border-b border-gray-100 dark:border-slate-700/70">
+              <h2 className="font-bold text-xs uppercase tracking-tight flex items-center gap-1.5 text-gray-900 dark:text-slate-100 min-w-0">
+                <SlidersHorizontal size={14} className="text-[#ee4d2d] shrink-0" />
+                <span className="truncate">{t("filter_title")}</span>
               </h2>
               <button
                 onClick={handleClearFilters}
-                className="text-xs text-gray-400 hover:text-[#ee4d2d] transition-colors flex items-center gap-1 cursor-pointer font-medium"
+                className="shrink-0 whitespace-nowrap text-xs text-gray-500 dark:text-slate-400 hover:text-[#ee4d2d] bg-gray-50 dark:bg-slate-900/60 hover:bg-orange-50 dark:hover:bg-slate-700/60 px-2 py-1 rounded-md transition-colors flex items-center gap-1 cursor-pointer font-medium"
                 title={t("filter_clear")}
               >
                 <RotateCcw size={12} />
@@ -323,133 +313,6 @@ const ProductListPage = () => {
                 </button>
               </div>
             </form>
-
-            {/* Khối 1: Danh mục sản phẩm (Collapsible + Scrollable + Hierarchical) */}
-            <div className="rounded-xl border border-[#f5e6e1] bg-[#fffaf8] dark:bg-slate-900/40 p-3 shadow-2xs">
-              <button
-                type="button"
-                onClick={() => toggleSection("categories")}
-                className="w-full flex items-center justify-between text-left cursor-pointer select-none group"
-              >
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#ee4d2d]">
-                    {t("filter_category")}
-                  </p>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 group-hover:text-[#ee4d2d] transition-colors">
-                    {t("filter_category_explore")}
-                  </h3>
-                </div>
-                <div className="p-1 text-gray-400 group-hover:text-gray-600">
-                  {openSections.categories ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-                </div>
-              </button>
-
-              {openSections.categories && (
-                <div className="mt-2.5 space-y-2 animate-in fade-in duration-200">
-                  <button
-                    onClick={() => updateFilters({ category: "" })}
-                    className={`group flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-[13px] font-semibold transition-all ${
-                      !categorySlug
-                        ? "border-[#ee4d2d] bg-[#ee4d2d] text-white shadow-2xs"
-                        : "border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#ee4d2d]/40 hover:text-[#ee4d2d]"
-                    }`}
-                  >
-                    <span>{t("filter_all_categories")}</span>
-                    <span
-                      className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-xs ${
-                        !categorySlug ? "bg-white/20 text-white" : "bg-[#fff1ee] text-[#ee4d2d]"
-                      }`}
-                    >
-                      {!categorySlug ? "✓" : "•"}
-                    </span>
-                  </button>
-
-                  {/* Thanh cuộn tối đa 260px giúp Sidebar không bao giờ bị dài quá đà */}
-                  <div className="max-h-64 overflow-y-auto pr-1 space-y-2 scrollbar-thin">
-                    {categories &&
-                      (() => {
-                        const roots = categories.filter((c) => c.parent_id === null || c.parent_id === undefined);
-                        const displayedRoots = showAllCategories ? roots : roots.slice(0, 5);
-
-                        return (
-                          <>
-                            {displayedRoots.map((root) => {
-                              const children = categories.filter((c) => c.parent_id === root.id);
-                              const isRootActive = categorySlug === root.slug;
-                              const hasActiveChild = children.some((c) => c.slug === categorySlug);
-                              const isExpanded = expandedParents[root.id] ?? (isRootActive || hasActiveChild);
-
-                              return (
-                                <div key={root.id} className="rounded-lg border border-[#f5e6e1] dark:border-slate-700/60 bg-white dark:bg-slate-800 p-2 shadow-2xs">
-                                  <div className="flex items-center justify-between gap-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => updateFilters({ category: root.slug })}
-                                      className={`flex-1 text-left px-2 py-1 rounded-md text-[13px] font-bold transition-all truncate ${
-                                        isRootActive
-                                          ? "bg-[#fff2ee] dark:bg-red-950/40 text-[#ee4d2d]"
-                                          : "text-slate-700 dark:text-slate-200 hover:text-[#ee4d2d]"
-                                      }`}
-                                    >
-                                      <span className="truncate">{root.name}</span>
-                                    </button>
-                                    {children.length > 0 && (
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          toggleParentCategory(root.id);
-                                        }}
-                                        className="p-1 text-gray-400 hover:text-gray-700 dark:hover:text-slate-200 transition-transform cursor-pointer"
-                                        title={isExpanded ? "Thu gọn danh mục con" : "Xem danh mục con"}
-                                      >
-                                        <ChevronDown size={14} className={`transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`} />
-                                      </button>
-                                    )}
-                                  </div>
-
-                                  {children.length > 0 && isExpanded && (
-                                    <div className="mt-1.5 pl-1.5 pt-1.5 border-t border-gray-100 dark:border-slate-700/50 flex flex-wrap gap-1.5 animate-in fade-in duration-150">
-                                      {children.map((child) => {
-                                        const isChildActive = categorySlug === child.slug;
-                                        return (
-                                          <button
-                                            key={child.id}
-                                            type="button"
-                                            onClick={() => updateFilters({ category: child.slug })}
-                                            className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-all ${
-                                              isChildActive
-                                                ? "border-[#ee4d2d] bg-[#fff1ee] text-[#ee4d2d] font-bold shadow-2xs"
-                                                : "border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-[#ee4d2d]/40 hover:text-[#ee4d2d]"
-                                            }`}
-                                          >
-                                            {child.name}
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
-
-                            {roots.length > 5 && (
-                              <button
-                                type="button"
-                                onClick={() => setShowAllCategories(!showAllCategories)}
-                                className="w-full py-1.5 text-center text-xs font-bold text-[#ee4d2d] hover:underline flex items-center justify-center gap-1 cursor-pointer"
-                              >
-                                <span>{showAllCategories ? "Thu gọn danh mục" : `Xem thêm (${roots.length - 5} danh mục)`}</span>
-                                <ChevronDown size={13} className={`transition-transform ${showAllCategories ? "rotate-180" : ""}`} />
-                              </button>
-                            )}
-                          </>
-                        );
-                      })()}
-                  </div>
-                </div>
-              )}
-            </div>
 
             {/* Khối 2: Lọc khoảng giá (Collapsible) */}
             <div className="rounded-xl border border-gray-100 dark:border-slate-700/80 bg-white dark:bg-slate-800/60 p-3 shadow-2xs">
@@ -528,56 +391,43 @@ const ProductListPage = () => {
               )}
             </div>
 
-            {/* Khối 3: Bộ sưu tập & Nổi bật (Collapsible) */}
+            {/* Khối 3: Bộ sưu tập & Nổi bật */}
             <div className="rounded-xl border border-gray-100 dark:border-slate-700/80 bg-white dark:bg-slate-800/60 p-3 shadow-2xs">
-              <button
-                type="button"
-                onClick={() => toggleSection("collection")}
-                className="w-full flex items-center justify-between text-left cursor-pointer select-none group"
-              >
-                <h3 className="text-[13px] font-bold uppercase tracking-wider text-gray-800 dark:text-slate-200 group-hover:text-[#ee4d2d] transition-colors">
-                  {t("filter_collection")}
-                </h3>
-                <div className="p-1 text-gray-400 group-hover:text-gray-600">
-                  {openSections.collection ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-                </div>
-              </button>
+              <h3 className="text-[13px] font-bold uppercase tracking-wider text-gray-800 dark:text-slate-200">
+                {t("filter_collection")}
+              </h3>
 
-              {openSections.collection && (
-                <div className="mt-2.5 space-y-1.5 animate-in fade-in duration-200">
-                  {[
-                    { id: "featured", name: t("collection_featured"), param: "isFeatured", value: "true" },
-                    { id: "new", name: t("collection_new"), param: "isNew", value: "true" },
-                    { id: "most_viewed", name: t("collection_most_viewed"), param: "sort", value: "most_viewed" },
-                  ].map((item) => {
-                    let isChecked = false;
-                    if (item.param === "isFeatured") isChecked = isFeatured === "true";
-                    if (item.param === "isNew") isChecked = isNew === "true";
-                    if (item.param === "sort") isChecked = sortBy === "most_viewed";
+              <div className="mt-2.5 space-y-1.5">
+                {[
+                  { id: "featured", name: t("collection_featured"), param: "isFeatured", value: "true" },
+                  { id: "new", name: t("collection_new"), param: "isNew", value: "true" },
+                ].map((item) => {
+                  let isChecked = false;
+                  if (item.param === "isFeatured") isChecked = isFeatured === "true";
+                  if (item.param === "isNew") isChecked = isNew === "true";
 
-                    return (
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => updateFilters({ [item.param]: isChecked ? "" : item.value })}
+                      className="flex items-center gap-2.5 text-[13px] text-gray-700 dark:text-slate-300 cursor-pointer group py-1"
+                    >
                       <div
-                        key={item.id}
-                        onClick={() => updateFilters({ [item.param]: isChecked ? "" : item.value })}
-                        className="flex items-center gap-2.5 text-[13px] text-gray-700 dark:text-slate-300 cursor-pointer group py-1"
+                        className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+                          isChecked
+                            ? "bg-[#ee4d2d] border-[#ee4d2d] text-white"
+                            : "border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-900 group-hover:border-[#ee4d2d]"
+                        }`}
                       >
-                        <div
-                          className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
-                            isChecked
-                              ? "bg-[#ee4d2d] border-[#ee4d2d] text-white"
-                              : "border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-900 group-hover:border-[#ee4d2d]"
-                          }`}
-                        >
-                          {isChecked && <Check size={11} strokeWidth={3} />}
-                        </div>
-                        <span className={`group-hover:text-[#ee4d2d] transition-colors ${isChecked ? "text-[#ee4d2d] font-bold" : ""}`}>
-                          {item.name}
-                        </span>
+                        {isChecked && <Check size={11} strokeWidth={3} />}
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+                      <span className={`group-hover:text-[#ee4d2d] transition-colors ${isChecked ? "text-[#ee4d2d] font-bold" : ""}`}>
+                        {item.name}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Nút reset bộ lọc */}
@@ -749,18 +599,6 @@ const ProductListPage = () => {
                   }`}
                 >
                   {t("sort_best_sellers")}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => updateFilters({ sort: "most_viewed" })}
-                  className={`px-3.5 py-1.5 text-xs font-medium rounded-xs transition-colors cursor-pointer ${
-                    sortBy === "most_viewed"
-                      ? "bg-[#ee4d2d] text-white shadow-xs"
-                      : "bg-gray-100 dark:bg-slate-900 text-gray-700 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-700"
-                  }`}
-                >
-                  {t("sort_most_viewed")}
                 </button>
 
                 {/* Dropdown sắp xếp theo Giá */}

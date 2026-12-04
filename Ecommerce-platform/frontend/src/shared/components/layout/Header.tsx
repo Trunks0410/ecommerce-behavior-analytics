@@ -8,7 +8,6 @@ import {
   User,
   Heart,
   Bell,
-  HelpCircle,
   Store,
   Sun,
   Moon,
@@ -25,6 +24,7 @@ import {
   Package,
   Check,
   Camera,
+  MessageSquare,
 } from "lucide-react";
 import { useAppSelector } from "@/app/stores/hooks";
 import useAuth from "@/hooks/useAuth";
@@ -33,6 +33,7 @@ import { useCategories, useProductSuggestions } from "@/hooks/useProducts";
 import { NotificationDropdown } from "./NotificationDropdown";
 import { useTheme } from "@/shared/context/ThemeContext";
 import { useLanguage } from "@/shared/context/LanguageContext";
+import { useWebsiteContent } from "@/hooks/useSystemSettings";
 import { VisualSearchModal } from "@/shared/components/modals/VisualSearchModal";
 
 const API_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8088";
@@ -46,6 +47,7 @@ const Header = () => {
 
   const { toggleTheme, isDark } = useTheme();
   const { language, setLanguage, t } = useLanguage();
+  const websiteContent = useWebsiteContent();
 
   const isAdmin =
     (typeof user?.role === "string"
@@ -190,18 +192,10 @@ const Header = () => {
               <span>{t("seller_channel")}</span>
             </Link>
             <span className="text-gray-300 dark:text-slate-700">|</span>
-            <Link
-              to="/products"
-              className="hover:text-[#ee4d2d] transition-colors flex items-center gap-1 font-medium"
-            >
-              <Flame size={13} className="text-[#ee4d2d]" />
-              <span>{t("nav_flash_sale")}</span>
-            </Link>
-            <span className="text-gray-300 dark:text-slate-700">|</span>
             <div className="hidden sm:flex items-center space-x-1.5 font-medium">
               <span>{t("connect")}</span>
               <a
-                href="https://facebook.com"
+                href={websiteContent.header.facebookUrl || "https://facebook.com"}
                 target="_blank"
                 rel="noreferrer"
                 className="hover:text-[#ee4d2d] transition-colors ml-1"
@@ -212,7 +206,7 @@ const Header = () => {
                 </svg>
               </a>
               <a
-                href="https://instagram.com"
+                href={websiteContent.header.instagramUrl || "https://instagram.com"}
                 target="_blank"
                 rel="noreferrer"
                 className="hover:text-[#ee4d2d] transition-colors ml-1"
@@ -250,13 +244,13 @@ const Header = () => {
               </Link>
             )}
 
-            {/* Support */}
+            {/* Diễn đàn / Hỏi đáp (Blogs) */}
             <Link
               to="/blogs"
               className="flex items-center gap-1 hover:text-[#ee4d2d] transition-colors hidden sm:flex"
             >
-              <HelpCircle size={13} />
-              <span>{t("support")}</span>
+              <MessageSquare size={13} />
+              <span>Diễn đàn</span>
             </Link>
 
             {/* Language Selector Dropdown */}

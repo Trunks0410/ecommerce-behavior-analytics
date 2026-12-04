@@ -548,7 +548,7 @@ const HomePage = () => {
             </p>
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-2">
               <Link
-                to="/products"
+                to="/auth/register"
                 className="animate-shimmer inline-flex items-center gap-2 bg-white text-[#ee4d2d] hover:bg-white/95 px-6 py-3 rounded-xl text-xs sm:text-sm font-extrabold shadow-lg hover:shadow-xl transition-all cursor-pointer transform hover:-translate-y-0.5 active:scale-95"
               >
                 <span>{t("promo_banner_btn")}</span>
