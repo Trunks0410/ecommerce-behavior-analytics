@@ -88,9 +88,9 @@ export const buildCoPurchaseMatrixFromOrders = (rows = [], topK = 20) => {
 };
 
 /**
- * Cron job ban đêm (02:00 AM): Query đơn hàng thành công -> Tính ma trận Co-Purchase -> POST sang analyze-server
+ * Truy vấn đơn hàng hợp lệ trong lookbackDays và tính ma trận Co-Purchase chuẩn hóa [0, 1].
  */
-export const syncCoPurchaseMatrix = async (lookbackDays = 90) => {
+export const computeCoPurchaseMatrixFromDB = async (lookbackDays = 90) => {
   const since = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000);
 
   const items = await db.OrderItem.findAll({
@@ -130,19 +130,33 @@ export const syncCoPurchaseMatrix = async (lookbackDays = 90) => {
   }));
 
   const matrix = buildCoPurchaseMatrixFromOrders(rows, 20);
+  return {
+    lookbackDays,
+    orderItemsProcessed: rows.length,
+    sourceProducts: Object.keys(matrix).length,
+    matrix,
+  };
+};
+
+/**
+ * Push helper (tương thích ngược): Tính ma trận Co-Purchase và POST sang analyze-server
+ */
+export const syncCoPurchaseMatrix = async (lookbackDays = 90) => {
+  const { orderItemsProcessed, sourceProducts, matrix } = await computeCoPurchaseMatrixFromDB(lookbackDays);
   const syncRes = await vectorSearchService.syncCoPurchaseMatrix(matrix);
 
   console.log(
-    `🤝 [CO-PURCHASE CRON] Computed ${Object.keys(matrix).length} source products from ${rows.length} order items.`
+    `🤝 [CO-PURCHASE CRON] Computed ${sourceProducts} source products from ${orderItemsProcessed} order items.`
   );
   return {
-    orderItemsProcessed: rows.length,
-    sourceProducts: Object.keys(matrix).length,
+    orderItemsProcessed,
+    sourceProducts,
     syncResult: syncRes,
   };
 };
 
 export default {
   buildCoPurchaseMatrixFromOrders,
+  computeCoPurchaseMatrixFromDB,
   syncCoPurchaseMatrix,
 };

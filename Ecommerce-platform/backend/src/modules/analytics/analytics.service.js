@@ -282,6 +282,253 @@ const buildCohortRetention = (orders = []) => {
   });
 };
 
+const DAY_MS = 24 * 3600 * 1000;
+
+export const computeChurnDiagnostics = ({
+  allOrders = [],
+  shopOrders = [],
+  returnRequests = [],
+  lowReviews = [],
+  cartItems = [],
+  views = [],
+  loginLogs = [],
+  nowMs = Date.now(),
+} = {}) => {
+  const latestOrderByUser = new Map();
+  const latestPaidOrderByUser = new Map();
+  const unpaidUsers = new Set();
+  const userEmailById = new Map();
+
+  for (const o of allOrders) {
+    const uid = Number(o.user_id);
+    if (!uid) continue;
+    const ts = o.created_at ? new Date(o.created_at).getTime() : 0;
+    if (o.user?.email) userEmailById.set(uid, String(o.user.email).toLowerCase());
+    if (ts > (latestOrderByUser.get(uid) || 0)) latestOrderByUser.set(uid, ts);
+    if (o.payment_status === "PAID") {
+      if (ts > (latestPaidOrderByUser.get(uid) || 0)) latestPaidOrderByUser.set(uid, ts);
+    } else if (["FAILED", "UNPAID", "PENDING"].includes(String(o.payment_status || "").toUpperCase())) {
+      unpaidUsers.add(uid);
+    }
+  }
+
+  const latestLoginByEmail = new Map();
+  for (const l of loginLogs) {
+    const key = String(l.email_or_phone || "").trim().toLowerCase();
+    const ts = l.attempted_at ? new Date(l.attempted_at).getTime() : 0;
+    if (key && ts > (latestLoginByEmail.get(key) || 0)) latestLoginByEmail.set(key, ts);
+  }
+
+  const viewCountByUser = new Map();
+  const latestViewByUser = new Map();
+  for (const v of views) {
+    const uid = Number(v.user_id);
+    if (!uid) continue;
+    viewCountByUser.set(uid, (viewCountByUser.get(uid) || 0) + 1);
+    const ts = v.viewed_at ? new Date(v.viewed_at).getTime() : 0;
+    if (ts > (latestViewByUser.get(uid) || 0)) latestViewByUser.set(uid, ts);
+  }
+
+  let leftWebsiteCount = 0;
+  let activeButStoppedBuyingCount = 0;
+  const lapsedOrderUsers = new Set();
+
+  for (const [uid, lastOrderTs] of latestOrderByUser.entries()) {
+    const daysSinceOrder = (nowMs - lastOrderTs) / DAY_MS;
+    if (daysSinceOrder > 30) {
+      lapsedOrderUsers.add(uid);
+      const email = userEmailById.get(uid);
+      const lastVisitTs = Math.max(
+        latestViewByUser.get(uid) || 0,
+        email ? latestLoginByEmail.get(email) || 0 : 0
+      );
+      const daysSinceVisit = lastVisitTs > 0 ? (nowMs - lastVisitTs) / DAY_MS : daysSinceOrder;
+      if (daysSinceVisit > 30) leftWebsiteCount += 1;
+      else activeButStoppedBuyingCount += 1;
+    }
+  }
+
+  const cancelledUsers = new Set();
+  let cancelledOrderCount = 0;
+  const slowDeliveryUsers = new Set();
+  let slowDeliveryTotalDays = 0;
+  let slowDeliveryOrders = 0;
+
+  for (const so of shopOrders) {
+    const uid = Number(so.parentOrder?.user_id || so.user_id);
+    if (!uid) continue;
+    if (["CANCELLED", "FAILED", "CANCEL_REQUESTED"].includes(so.status)) {
+      cancelledOrderCount += 1;
+      cancelledUsers.add(uid);
+    }
+    if (so.delivered_at && so.created_at) {
+      const deliveryDays = (new Date(so.delivered_at).getTime() - new Date(so.created_at).getTime()) / DAY_MS;
+      if (deliveryDays > 5) {
+        slowDeliveryUsers.add(uid);
+        slowDeliveryTotalDays += deliveryDays;
+        slowDeliveryOrders += 1;
+      }
+    }
+  }
+
+  const returnUsers = new Set();
+  const reasonCounter = new Map();
+  for (const rr of returnRequests) {
+    const uid = Number(rr.user_id);
+    if (uid) returnUsers.add(uid);
+    const reasonText = String(rr.reason || "").trim();
+    if (reasonText) {
+      reasonCounter.set(reasonText, (reasonCounter.get(reasonText) || 0) + 1);
+    }
+  }
+  const topReturnReasons = Array.from(reasonCounter.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([reason, count]) => ({ reason, count }));
+
+  const paymentFrictionUsers = new Set();
+  for (const uid of unpaidUsers) {
+    const paidTs = latestPaidOrderByUser.get(uid) || 0;
+    const orderTs = latestOrderByUser.get(uid) || 0;
+    if (paidTs < orderTs || paidTs === 0) {
+      paymentFrictionUsers.add(uid);
+    }
+  }
+
+  const lowRatingUsers = new Set();
+  for (const rev of lowReviews) {
+    const uid = Number(rev.user_id);
+    if (uid) lowRatingUsers.add(uid);
+  }
+
+  const cartDropUsers = new Set();
+  let outOfStockCartItems = 0;
+  for (const c of cartItems) {
+    const uid = Number(c.user_id);
+    if (!uid) continue;
+    const stock = Number(c.variant?.stock_quantity ?? 1);
+    if (stock <= 0) outOfStockCartItems += 1;
+    const lastOrderTs = latestOrderByUser.get(uid) || 0;
+    const addedTs = c.added_at ? new Date(c.added_at).getTime() : 0;
+    if (addedTs > lastOrderTs) {
+      cartDropUsers.add(uid);
+    }
+  }
+
+  const browseNoBuyUsers = new Set();
+  for (const [uid, cnt] of viewCountByUser.entries()) {
+    if (cnt >= 3 && !latestOrderByUser.has(uid) && !cartDropUsers.has(uid)) {
+      browseNoBuyUsers.add(uid);
+    }
+  }
+
+  const firstPurchaseDropoffSet = new Set([...browseNoBuyUsers]);
+  for (const uid of cartDropUsers) {
+    if (!latestOrderByUser.has(uid)) firstPurchaseDropoffSet.add(uid);
+  }
+
+  const rawCauses = [
+    {
+      id: "cancelled_orders",
+      cause: "Đơn bị hủy hoặc giao thất bại",
+      stage: "Sau đặt hàng",
+      affectedUsers: cancelledUsers.size,
+      evidence:
+        cancelledOrderCount > 0
+          ? `${cancelledOrderCount} đơn hủy/thất bại (${cancelledUsers.size} khách)`
+          : "Không ghi nhận đơn hủy",
+      action: "Rà soát shop có tỷ lệ hủy cao và đối soát lỗi giao vận.",
+    },
+    {
+      id: "return_requests",
+      cause: "Phát sinh trả hàng / hoàn tiền",
+      stage: "Sau nhận hàng",
+      affectedUsers: returnUsers.size,
+      evidence:
+        topReturnReasons.length > 0
+          ? `Lý do chính: "${topReturnReasons[0].reason}" (${topReturnReasons[0].count} lượt)`
+          : returnRequests.length > 0
+          ? `${returnRequests.length} yêu cầu trả hàng`
+          : "Không phát sinh yêu cầu trả hàng",
+      action: "Kiểm tra chất lượng hàng và độ chính xác mô tả của shop bị hoàn.",
+    },
+    {
+      id: "payment_friction",
+      cause: "Chưa hoàn tất hoặc lỗi thanh toán",
+      stage: "Thanh toán",
+      affectedUsers: paymentFrictionUsers.size,
+      evidence:
+        paymentFrictionUsers.size > 0
+          ? `${paymentFrictionUsers.size} khách có đơn gần nhất chưa thanh toán`
+          : "Không ghi nhận đơn kẹt thanh toán",
+      action: "Kiểm tra cổng thanh toán và bổ sung luồng thanh toán lại.",
+    },
+    {
+      id: "low_rating",
+      cause: "Đánh giá sản phẩm thấp (1–2 sao)",
+      stage: "Sau nhận hàng",
+      affectedUsers: lowRatingUsers.size,
+      evidence:
+        lowReviews.length > 0
+          ? `${lowReviews.length} đánh giá 1–2 sao từ ${lowRatingUsers.size} khách`
+          : "Không có đánh giá 1–2 sao",
+      action: "Xử lý phản hồi tiêu cực và giảm ưu tiên hiển thị sản phẩm điểm thấp.",
+    },
+    {
+      id: "slow_delivery",
+      cause: "Giao hàng chậm (> 5 ngày)",
+      stage: "Giao nhận",
+      affectedUsers: slowDeliveryUsers.size,
+      evidence:
+        slowDeliveryOrders > 0
+          ? `${slowDeliveryOrders} đơn giao chậm, trung bình ${(slowDeliveryTotalDays / slowDeliveryOrders).toFixed(1)} ngày`
+          : "Không có đơn giao quá 5 ngày",
+      action: "Cảnh báo thời gian chuẩn bị hàng và tối ưu phân tuyến giao vận.",
+    },
+    {
+      id: "cart_dropoff",
+      cause: "Bỏ giỏ hàng / Hết hàng trong giỏ",
+      stage: "Trước mua",
+      affectedUsers: cartDropUsers.size,
+      evidence:
+        cartDropUsers.size > 0
+          ? `${cartDropUsers.size} khách còn sản phẩm trong giỏ (${outOfStockCartItems} dòng hết hàng)`
+          : "Không có giỏ hàng tồn đọng",
+      action: "Kiểm tra phí vận chuyển, tồn kho biến thể và giá cuối lúc thanh toán.",
+    },
+    {
+      id: "browse_no_buy",
+      cause: "Xem nhiều nhưng không thêm giỏ",
+      stage: "Khám phá",
+      affectedUsers: browseNoBuyUsers.size,
+      evidence:
+        browseNoBuyUsers.size > 0
+          ? `${browseNoBuyUsers.size} khách xem từ 3 sản phẩm nhưng chưa thêm giỏ`
+          : "Không có nhóm xem nhiều chưa thêm giỏ",
+      action: "Tối ưu độ liên quan tìm kiếm/gợi ý, giá bán và thông tin sản phẩm.",
+    },
+  ];
+
+  const totalCauseHits = rawCauses.reduce((s, c) => s + c.affectedUsers, 0);
+  const causes = rawCauses
+    .map((c) => ({
+      ...c,
+      sharePct: totalCauseHits > 0 ? Number(((c.affectedUsers / totalCauseHits) * 100).toFixed(1)) : 0,
+    }))
+    .sort((a, b) => b.affectedUsers - a.affectedUsers);
+
+  return {
+    summary: {
+      leftWebsiteCount,
+      activeButStoppedBuyingCount,
+      firstPurchaseDropoffCount: firstPurchaseDropoffSet.size,
+      totalAtRiskOrDropped: lapsedOrderUsers.size + firstPurchaseDropoffSet.size,
+    },
+    causes,
+    topReturnReasons,
+  };
+};
+
 const computeDashboardData = async (range = "30d", filters = {}, excludedUserIds = []) => {
   const days = RANGE_DAYS[range] || 30;
   const categoryId = filters.categoryId ? Number(filters.categoryId) : null;
@@ -314,6 +561,10 @@ const computeDashboardData = async (range = "30d", filters = {}, excludedUserIds
     hotProductsRaw,
     wishlistCountsRaw,
     userCouponsRaw,
+    returnRequestsRaw,
+    lowReviewsRaw,
+    allShopOrdersDiag,
+    loginLogsRaw,
   ] = await Promise.all([
     db.Category.findAll({ attributes: ["id", "name"], order: [["name", "ASC"]], raw: true }),
     db.Shop.findAll({ where: { status: "ACTIVE" }, attributes: ["id", "shop_name"], order: [["shop_name", "ASC"]], limit: 100, raw: true }),
@@ -371,7 +622,7 @@ const computeDashboardData = async (range = "30d", filters = {}, excludedUserIds
       include: [{ model: db.ParentOrder, as: "parentOrder", attributes: ["user_id"], required: true }],
     }),
     db.ParentOrder.findAll({
-      attributes: ["user_id", "total_amount", "created_at"],
+      attributes: ["user_id", "total_amount", "payment_status", "created_at"],
       include: [{ model: db.User, as: "user", attributes: ["email"], required: false }],
       limit: 5000,
     }),
@@ -420,6 +671,15 @@ const computeDashboardData = async (range = "30d", filters = {}, excludedUserIds
     }),
     db.Wishlist.findAll({ attributes: ["product_id"], raw: true, limit: 10000 }).catch(() => []),
     db.UserCoupon ? db.UserCoupon.findAll({ attributes: ["user_id"], raw: true, limit: 5000 }).catch(() => []) : Promise.resolve([]),
+    db.ReturnRequest ? db.ReturnRequest.findAll({ attributes: ["user_id", "reason", "status", "created_at"], raw: true, limit: 5000 }).catch(() => []) : Promise.resolve([]),
+    db.ProductReview ? db.ProductReview.findAll({ where: { rating: { [Op.lte]: 2 } }, attributes: ["user_id", "rating", "comment", "created_at"], raw: true, limit: 5000 }).catch(() => []) : Promise.resolve([]),
+    db.ShopOrder.findAll({
+      attributes: ["status", "created_at", "delivered_at"],
+      ...(shopId ? { where: { shop_id: shopId } } : {}),
+      include: [{ model: db.ParentOrder, as: "parentOrder", attributes: ["user_id"], required: true }],
+      limit: 10000,
+    }).catch(() => []),
+    db.LoginLog ? db.LoginLog.findAll({ where: { status: "SUCCESS" }, attributes: ["email_or_phone", "attempted_at"], order: [["attempted_at", "DESC"]], raw: true, limit: 10000 }).catch(() => []) : Promise.resolve([]),
   ]);
 
   const startMs = startDate.getTime();
@@ -685,6 +945,7 @@ const computeDashboardData = async (range = "30d", filters = {}, excludedUserIds
   }
 
   const top3GoldenHours = [...hourlyMap]
+    .filter((h) => h.checkouts > 0 || h.cartAdds > 0 || h.views > 0)
     .sort((a, b) => b.checkouts * 4 + b.cartAdds * 2 + b.views - (a.checkouts * 4 + a.cartAdds * 2 + a.views))
     .slice(0, 3)
     .map((h) => h.hour);
@@ -851,7 +1112,7 @@ const computeDashboardData = async (range = "30d", filters = {}, excludedUserIds
       cartAndWishlistUsers: curUniqueIntent,
       cartAndWishlistCount: curCarts.length + curWishlists.length,
       promoSharePct: curPromoPct,
-      peakHour: top3GoldenHours[0] || "20:00",
+      peakHour: top3GoldenHours[0] || null,
       top3GoldenHours,
       sparklines: {
         views: timeseries.map((t) => t.views),
@@ -888,6 +1149,16 @@ const computeDashboardData = async (range = "30d", filters = {}, excludedUserIds
     rfm: computeRfmSegments(cleanAllOrders, nowMs, activeProspectIds, userEmailMap),
     rfmGrid: buildRfmGrid5x5(cleanAllOrders, nowMs),
     cohorts: buildCohortRetention(cleanAllOrders),
+    churnDiagnostics: computeChurnDiagnostics({
+      allOrders: cleanAllOrders,
+      shopOrders: allShopOrdersDiag.filter((so) => isCleanUser(so.parentOrder?.user_id)),
+      returnRequests: returnRequestsRaw.filter((rr) => isCleanUser(rr.user_id)),
+      lowReviews: lowReviewsRaw.filter((rev) => isCleanUser(rev.user_id)),
+      cartItems: cartsTwoPeriods.filter((c) => isCleanUser(c.user_id)),
+      views: viewsTwoPeriods.filter((v) => isCleanUser(v.user_id)),
+      loginLogs: loginLogsRaw,
+      nowMs,
+    }),
   };
 };
 
@@ -896,7 +1167,7 @@ const getDashboardData = async (range = "30d", filters = {}, excludedUserIds = [
   const ttlSeconds = safeRange === "today" ? 30 : 300;
   const catKey = filters?.categoryId || "all";
   const shopKey = filters?.shopId || "all";
-  const cacheKey = `analytics:dashboard:v3:${safeRange}:c${catKey}:s${shopKey}:${excludedUserIds.join(",")}`;
+  const cacheKey = `analytics:dashboard:v4:${safeRange}:c${catKey}:s${shopKey}:${excludedUserIds.join(",")}`;
   return getOrSetCache(cacheKey, () => computeDashboardData(safeRange, filters, excludedUserIds), ttlSeconds);
 };
 
@@ -904,5 +1175,6 @@ export default {
   getVietnamHour,
   calcDeltaPct,
   computeRfmSegments,
+  computeChurnDiagnostics,
   getDashboardData,
 };

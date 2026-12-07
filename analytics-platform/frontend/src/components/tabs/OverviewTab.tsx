@@ -1,5 +1,5 @@
 import React from 'react';
-import { BellRing, ChevronRight, Tag } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -17,7 +17,7 @@ import {
 } from 'recharts';
 import { PrimaryKpiCard, SecondaryKpiCard } from '../common/KpiCard';
 import { CsvExportButton, SectionCard } from '../common/AnalyticsPrimitives';
-import type { ActiveTab, DrillDownData } from '../../types/analytics.types';
+import type { ActiveTab } from '../../types/analytics.types';
 
 interface OverviewTabProps {
   summary: any;
@@ -26,7 +26,6 @@ interface OverviewTabProps {
   categoryBreakdown: any[];
   promoImpact: any;
   onSelectTab: (tab: ActiveTab) => void;
-  onDrillDown: (item: DrillDownData) => void;
 }
 
 export const OverviewTab: React.FC<OverviewTabProps> = ({
@@ -36,14 +35,12 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   categoryBreakdown,
   promoImpact,
   onSelectTab,
-  onDrillDown,
 }) => (
   <div className="space-y-6">
     {todos.length > 0 && (
       <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
-        <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-          <BellRing size={16} className="text-amber-600" />
-          <span>Việc cần làm hôm nay (Tự động phát hiện từ dữ liệu)</span>
+        <div className="text-sm font-bold text-slate-900">
+          Cảnh báo vận hành
         </div>
         <div className="space-y-2">
           {todos.map((t: any, idx: number) => (
@@ -69,66 +66,61 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <PrimaryKpiCard
-        label="Tổng lượt xem sản phẩm"
+        label="Lượt xem sản phẩm"
         value={Number(summary.totalViews || 0).toLocaleString('vi-VN')}
         valueColor="text-[#1E293B]"
         sparkColor="#F97316"
         sparkData={summary.sparklines?.views || []}
         delta={summary.deltas?.viewsPct ?? 0}
-        sub={`${summary.uniqueViewers || 0} người xem duy nhất`}
+        sub=""
       />
       <PrimaryKpiCard
-        label="Tỷ lệ chuyển đổi (Mua / Xem)"
+        label="Tỷ lệ chuyển đổi"
         value={`${summary.conversionRate || 0}%`}
         valueColor="text-emerald-600"
         sparkColor="#10b981"
         sparkData={summary.sparklines?.conversion || []}
         delta={summary.deltas?.conversionPct ?? 0}
-        sub={`${summary.uniqueBuyers || 0} người mua / ${summary.uniqueViewers || 0} người xem`}
+        sub={`${summary.uniqueBuyers || 0} người mua`}
       />
       <PrimaryKpiCard
-        label="Khách có ý định mua (Giỏ / Thích)"
+        label="Khách có ý định mua"
         value={Number(summary.cartAndWishlistUsers || 0).toLocaleString('vi-VN')}
         valueColor="text-[#F97316]"
         sparkColor="#F97316"
         sparkData={summary.sparklines?.orders || []}
         delta={summary.deltas?.intentUsersPct ?? 0}
-        sub="Người dùng duy nhất trong kỳ"
+        sub="Thêm giỏ hoặc yêu thích"
       />
       <PrimaryKpiCard
-        label="Tỷ trọng hàng Flash Sale / Sale"
-        value={`${summary.promoSharePct || 0}%`}
-        valueColor="text-amber-600"
+        label="Giá trị đơn trung bình"
+        value={`${Number(summary.aov || 0).toLocaleString('vi-VN')} ₫`}
+        valueColor="text-slate-900"
         sparkColor="#f59e0b"
-        delta={summary.deltas?.promoSharePct ?? 0}
-        sub={`Giờ vàng chốt đơn: ${summary.peakHour || '20:00'}`}
+        delta={summary.deltas?.aovPct ?? 0}
+        sub=""
       />
     </div>
 
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <SecondaryKpiCard label="Khách truy cập duy nhất" value={summary.uniqueViewers || 0} />
+      <SecondaryKpiCard label="Khách truy cập" value={summary.uniqueViewers || 0} />
       <SecondaryKpiCard
-        label="Giá trị đơn TB (AOV)"
-        value={`${Number(summary.aov || 0).toLocaleString('vi-VN')} ₫`}
-        delta={summary.deltas?.aovPct ?? 0}
-      />
-      <SecondaryKpiCard
-        label="Tỷ lệ khách mua lại"
+        label="Tỷ lệ mua lại"
         value={`${summary.repeatBuyerRate || 0}%`}
         valueColor="text-blue-600"
       />
       <SecondaryKpiCard
-        label="Tỷ lệ hủy / hoàn đơn"
+        label="Tỷ lệ hủy / hoàn"
         value={`${summary.cancelReturnRate || 0}%`}
         valueColor={(summary.cancelReturnRate || 0) > 15 ? 'text-rose-600' : 'text-slate-900'}
       />
+      <SecondaryKpiCard label="Khung giờ cao điểm" value={summary.peakHour || '—'} valueColor="text-amber-600" />
     </div>
 
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <SectionCard
         className="lg:col-span-2"
-        title="Phễu tương tác co giãn theo ngày thế nào?"
-        subtitle="Biểu đồ vùng chồng 3 lớp (Lượt xem → Thêm giỏ → Đặt đơn) trên cùng thước đo"
+        title="Xu hướng tương tác theo thời gian"
       >
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
@@ -147,8 +139,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       </SectionCard>
 
       <SectionCard
-        title="Tỷ lệ chuyển đổi (%) biến động ra sao?"
-        subtitle="Tách riêng trục % để quan sát rõ ngày rớt chuyển đổi"
+        title="Biến động tỷ lệ chuyển đổi (%)"
       >
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
@@ -174,12 +165,11 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <SectionCard
         className="lg:col-span-2"
-        title='Danh mục nào "xem nhiều nhưng ít mua"? (4 góc phần tư)'
-        subtitle="Trục ngang: Lượt xem • Trục dọc: Chuyển đổi (%) • Độ lớn bong bóng: SL bán"
+        title="Phân bố hiệu suất danh mục"
         rightSlot={
           <CsvExportButton
             filename="danh-muc-hanh-vi.csv"
-            headers={['Danh mục', 'Lượt xem', 'SL bán', 'Chuyển đổi (%)', 'Phân nhóm', 'Gợi ý']}
+            headers={['Danh mục', 'Lượt xem', 'SL bán', 'Chuyển đổi (%)', 'Phân nhóm']}
             getRows={() =>
               categoryBreakdown.map((c: any) => [
                 c.category,
@@ -187,7 +177,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 c.itemsSold,
                 c.conversionRate,
                 c.quadrant,
-                c.insight,
               ])
             }
           />
@@ -221,59 +210,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             </ScatterChart>
           </ResponsiveContainer>
         </div>
-
-        {categoryBreakdown.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-2 pr-3">Danh mục (bấm để xem chi tiết)</th>
-                  <th className="py-2 pr-3 text-right">Xem</th>
-                  <th className="py-2 pr-3 text-right">Bán</th>
-                  <th className="py-2 pr-3 text-right">Chuyển đổi</th>
-                  <th className="py-2">Gợi ý hành động</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {categoryBreakdown.map((c: any) => (
-                  <tr
-                    key={c.category}
-                    onClick={() =>
-                      onDrillDown({
-                        title: `Chi tiết danh mục: ${c.category}`,
-                        rows: [
-                          ['Lượt xem kỳ này', c.views],
-                          ['Lượt xem kỳ trước', c.prevViews],
-                          ['Số lượng bán', c.itemsSold],
-                          ['Tỷ lệ chuyển đổi kỳ này', `${c.conversionRate}%`],
-                          ['Tỷ lệ chuyển đổi kỳ trước', `${c.prevConversionRate}%`],
-                          ['Phân nhóm 4 góc phần tư', c.quadrant],
-                          ['Đề xuất hành động', c.insight],
-                        ],
-                      })
-                    }
-                    className="hover:bg-slate-50 cursor-pointer"
-                  >
-                    <td className="py-2 pr-3 font-semibold text-slate-900">{c.category}</td>
-                    <td className="py-2 pr-3 text-right font-mono">{c.views}</td>
-                    <td className="py-2 pr-3 text-right font-mono">{c.itemsSold}</td>
-                    <td className="py-2 pr-3 text-right font-mono font-bold text-emerald-600">
-                      {c.conversionRate}%
-                    </td>
-                    <td className="py-2 text-slate-600">{c.insight}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </SectionCard>
 
       <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-4">
-        <div className="flex items-center gap-2">
-          <Tag size={16} className="text-amber-600" />
-          <h2 className="text-sm font-bold text-slate-900">Khuyến mãi &amp; Flash Sale có hút đơn?</h2>
-        </div>
+        <h2 className="text-sm font-bold text-slate-900">Hiệu quả khuyến mãi &amp; Voucher</h2>
         <div className="space-y-3 text-xs">
           <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-100">
             <div className="text-amber-800 font-semibold">Sản phẩm bán có giảm giá</div>

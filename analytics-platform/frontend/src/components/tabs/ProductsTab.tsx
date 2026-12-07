@@ -20,16 +20,15 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({ productInsights }) => 
   return (
     <div className="space-y-6">
       <SectionCard
-        title="Sản phẩm nào cần tối ưu hoặc đẩy tồn kho?"
-        subtitle="Lọc nhanh nhóm sản phẩm cần sửa giá/ảnh, tặng voucher hoặc báo nhà bán nhập hàng"
+        title="Hiệu suất sản phẩm theo nhóm hành vi"
         rightSlot={
           <div className="flex flex-wrap gap-1.5">
             {(
               [
                 ['lowConversion', 'Xem nhiều ít mua'],
                 ['highWishlistNoBuy', 'Nhiều yêu thích'],
-                ['outOfStockHot', 'Hết hàng vẫn xem nhiều'],
-                ['allTop', 'Tất cả Top xem'],
+                ['outOfStockHot', 'Hết hàng, còn lượt xem'],
+                ['allTop', 'Xem nhiều nhất'],
               ] as [ProductFilterPill, string][]
             ).map(([key, label]) => (
               <button
@@ -92,7 +91,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({ productInsights }) => 
         )}
       </SectionCard>
 
-      <SectionCard title="Cặp sản phẩm hay được mua cùng nhau (Gợi ý tạo Combo)">
+      <SectionCard title="Cặp sản phẩm thường mua kèm">
         {coPurchasePairs.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {coPurchasePairs.map((pair: any, idx: number) => (
@@ -111,9 +110,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({ productInsights }) => 
             ))}
           </div>
         ) : (
-          <p className="text-xs text-slate-400">
-            Chưa có dữ liệu cặp sản phẩm mua kèm (đợi cron 02:00 AM tổng hợp đơn hàng).
-          </p>
+          <p className="text-xs text-slate-400">Chưa có dữ liệu mua kèm.</p>
         )}
       </SectionCard>
     </div>

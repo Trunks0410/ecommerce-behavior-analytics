@@ -37,8 +37,7 @@ export const FunnelTab: React.FC<FunnelTabProps> = ({
   return (
     <div className="space-y-6">
       <SectionCard
-        title="Khách hàng rớt ở bước nào nhiều nhất? (So sánh 2 kỳ)"
-        subtitle="Đếm theo Người dùng duy nhất trong cùng kỳ (thanh đen: kỳ này, thanh xám nhạt: kỳ trước)"
+        title="Phễu chuyển đổi"
         rightSlot={
           <CsvExportButton
             filename="pheu-chuyen-doi.csv"
@@ -121,8 +120,7 @@ export const FunnelTab: React.FC<FunnelTabProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <SectionCard
-          title="Cổng thanh toán nào tỷ lệ hoàn tất cao nhất?"
-          subtitle="So sánh số đơn khởi tạo với số đơn đã thanh toán theo từng phương thức"
+          title="Tỷ lệ hoàn tất theo phương thức thanh toán"
         >
           <div className="h-60">
             <ResponsiveContainer width="100%" height="100%">
@@ -140,8 +138,7 @@ export const FunnelTab: React.FC<FunnelTabProps> = ({
         </SectionCard>
 
         <SectionCard
-          title="Khách mất bao lâu từ lúc xem đến lúc mua?"
-          subtitle="Giúp hiểu chu kỳ cân nhắc mua sắm để lên lịch chiến dịch khuyến mãi toàn sàn"
+          title="Thời gian từ lúc xem đến lúc mua"
         >
           <div className="h-60">
             <ResponsiveContainer width="100%" height="100%">

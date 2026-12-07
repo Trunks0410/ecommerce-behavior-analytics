@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { TimeRange } from '../types/analytics.types';
+import type { CronHistoryConfig, TimeRange } from '../types/analytics.types';
 
 export const ANALYTICS_API_URL = (import.meta.env.VITE_ANALYTICS_API_URL || 'http://localhost:8088').replace(/\/+$/, '');
 export const ECOMMERCE_URL = (import.meta.env.VITE_ECOMMERCE_URL || 'http://localhost:5173').replace(/\/+$/, '');
@@ -58,4 +58,53 @@ export const analyticsService = {
 
   reloadFraudModel: () =>
     axios.post(`${ANALYTICS_API_URL}/api/v1/recommendations/gnn-reload`),
+
+  getCronJobs: (token: string, params?: { jobId?: string; status?: string }) =>
+    axios.get(`${ANALYTICS_API_URL}/api/v1/analytics/cron-jobs`, {
+      params,
+      headers: { Authorization: `Bearer ${token}` },
+      timeout: 10000,
+    }),
+
+  updateCronJob: (
+    token: string,
+    jobId: string,
+    payload: {
+      enabled?: boolean;
+      cronExpression?: string;
+      skipIfNoChange?: boolean;
+      minNewEvents?: number;
+    }
+  ) =>
+    axios.put(
+      `${ANALYTICS_API_URL}/api/v1/analytics/cron-jobs/${encodeURIComponent(jobId)}`,
+      payload,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 10000,
+      }
+    ),
+
+  runCronJob: (token: string, jobId: string, force = false) =>
+    axios.post(
+      `${ANALYTICS_API_URL}/api/v1/analytics/cron-jobs/${encodeURIComponent(jobId)}/run`,
+      { force },
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 60000,
+      }
+    ),
+
+  updateCronHistoryConfig: (token: string, config: Partial<CronHistoryConfig>) =>
+    axios.put(`${ANALYTICS_API_URL}/api/v1/analytics/cron-jobs/history-config`, config, {
+      headers: { Authorization: `Bearer ${token}` },
+      timeout: 10000,
+    }),
+
+  clearCronHistory: (token: string, params?: { jobId?: string; status?: string }) =>
+    axios.delete(`${ANALYTICS_API_URL}/api/v1/analytics/cron-jobs/history`, {
+      params,
+      headers: { Authorization: `Bearer ${token}` },
+      timeout: 10000,
+    }),
 };

@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Sparkles, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { SecondaryKpiCard } from '../common/KpiCard';
 import { SectionCard } from '../common/AnalyticsPrimitives';
 import type { FraudStatus } from '../../types/analytics.types';
@@ -35,16 +35,14 @@ export const FraudTab: React.FC<FraudTabProps> = ({
     <div className="space-y-6">
       <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <Sparkles size={18} className="text-rose-600" />
-            Cảnh báo Hành vi Bất thường &amp; Nghi vấn Seeding Đơn ảo
+          <h2 className="text-base font-bold text-slate-900">
+            Phát hiện cụm tài khoản bất thường
           </h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Rà soát các nhóm tài khoản tương tác &amp; mua lặp lại giống nhau bất thường trên cùng sản phẩm
-            {fraudData?.updatedAt
-              ? ` • Quét gần nhất: ${new Date(fraudData.updatedAt).toLocaleString('vi-VN')}`
-              : ''}
-          </p>
+          {fraudData?.updatedAt && (
+            <p className="text-xs text-slate-500 mt-1">
+              Quét gần nhất: {new Date(fraudData.updatedAt).toLocaleString('vi-VN')}
+            </p>
+          )}
         </div>
         <button
           type="button"
@@ -69,8 +67,8 @@ export const FraudTab: React.FC<FraudTabProps> = ({
 
       {Array.isArray(fraudData?.fraudClusters) && fraudData.fraudClusters.length > 0 && (
         <SectionCard
-          title="Sơ đồ kết nối nhóm tài khoản – sản phẩm nghi vấn"
-          subtitle="Nút đỏ: Tài khoản nghi vấn • Nút cam: Sản phẩm bị tác động (bấm nút để xem chi tiết)"
+          title="Biểu đồ liên kết tài khoản và sản phẩm nghi vấn"
+          subtitle="Đỏ: Tài khoản • Cam: Sản phẩm"
           rightSlot={
             selectedGraphNode ? (
               <span className="px-3 py-1 rounded-lg bg-slate-100 text-xs font-mono text-slate-800">
@@ -156,7 +154,7 @@ export const FraudTab: React.FC<FraudTabProps> = ({
       )}
 
       <SectionCard
-        title="Danh sách nhóm tài khoản nghi vấn &amp; Trạng thái xử lý"
+        title="Danh sách cụm tài khoản nghi vấn"
         rightSlot={
           <div className="flex items-center gap-1.5 text-xs">
             {(['ALL', 'Mới', 'Đang kiểm tra', 'Đã khóa', 'Báo nhầm'] as const).map((st) => (
@@ -179,12 +177,12 @@ export const FraudTab: React.FC<FraudTabProps> = ({
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-2 pr-4">Mã cảnh báo</th>
-                  <th className="py-2 pr-4">Số TK</th>
-                  <th className="py-2 pr-4">Mức nghi ngờ</th>
-                  <th className="py-2 pr-4">ID tài khoản liên quan</th>
-                  <th className="py-2 pr-4">ID sản phẩm bị tác động</th>
-                  <th className="py-2">Trạng thái xử lý</th>
+                  <th className="py-2 pr-4">Mã cụm</th>
+                  <th className="py-2 pr-4">Số tài khoản</th>
+                  <th className="py-2 pr-4">Mức rủi ro</th>
+                  <th className="py-2 pr-4">Tài khoản</th>
+                  <th className="py-2 pr-4">Sản phẩm</th>
+                  <th className="py-2">Trạng thái</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -202,7 +200,7 @@ export const FraudTab: React.FC<FraudTabProps> = ({
                               : 'bg-amber-100 text-amber-700'
                           }`}
                         >
-                          {c.riskLevel === 'HIGH' ? 'Rất cao' : 'Cần theo dõi'} ({c.riskScore}/100)
+                          {c.riskLevel === 'HIGH' ? 'Cao' : 'Trung bình'} ({c.riskScore}/100)
                         </span>
                       </td>
                       <td className="py-2.5 pr-4 font-mono text-slate-600">

@@ -7,7 +7,7 @@ import cors from "cors";
 import { connectDB } from "./core/config/DBConfig.js";
 import { initializeRedis } from "./core/cache/redis.js";
 import appRouter from "./app.routes.js";
-// Cron jobs moved to worker.js
+import { startCronJobs } from "./core/utils/scheduler.js";
 import morgan from "morgan";
 import { errorHandler } from "./core/middleware/errorHandler.js";
 import iamService from "./modules/iam/iam.service.js";
@@ -130,6 +130,11 @@ connectDB()
 
     // Kiểm tra kết nối tới Search & Analytics Microservice (Port 8088)
     vectorSearchService.checkServiceHealth();
+
+    // Khởi động bộ quản lý cronjob có thể bật/tắt động từ trang Analytics
+    if (process.env.DISABLE_IN_APP_CRON !== "true") {
+      startCronJobs();
+    }
     
     app.listen(port, () => {
       console.log("Backend nodejs is running on the port: " + port);

@@ -6,18 +6,13 @@ import {
   Mail,
   Eye,
   EyeOff,
-  ArrowRight,
   Shield,
   AlertCircle,
   ChevronLeft,
-  Store,
-  BarChart3,
-  CheckCircle2,
 } from 'lucide-react';
-import { loginThunk, logout } from '@/app/stores/slices/authSlice';
+import { loginThunk } from '@/app/stores/slices/authSlice';
 import type { AppDispatch } from '@/app/stores/store';
 import { store } from '@/app/stores/store';
-import { axiosClient } from '@/shared/api/axiosClient';
 import { sanitizeRedirectUrl } from '@/shared/utils/redirectUtils';
 
 export const AdminLoginPage: React.FC = () => {
@@ -31,11 +26,7 @@ export const AdminLoginPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Modal chọn không gian quản trị sau khi đăng nhập thành công
-  const [showWorkspaceModal, setShowWorkspaceModal] = useState(false);
-  const [savedToken, setSavedToken] = useState<string>('');
-
-  // Nếu đã đăng nhập với quyền Admin: có ?redirect= thì vào thẳng đích, không có mới hiện bảng chọn
+  // Nếu đã đăng nhập với quyền Admin thì vào thẳng trang quản trị đích
   useEffect(() => {
     const isAuth = store.getState().auth.isAuthenticated;
     if (isAuth) {
@@ -47,22 +38,11 @@ export const AdminLoginPage: React.FC = () => {
 
       if (roleName === 'admin') {
         const params = new URLSearchParams(location.search);
-        if (params.has('redirect')) {
-          const redirectUrl = sanitizeRedirectUrl(params.get('redirect'), '/admin');
-          navigate(redirectUrl, { replace: true });
-          return;
-        }
-        const token = store.getState().auth.accessToken || '';
-        setSavedToken(token);
-        setShowWorkspaceModal(true);
+        const redirectUrl = sanitizeRedirectUrl(params.get('redirect'), '/admin');
+        navigate(redirectUrl, { replace: true });
       }
     }
   }, [navigate, location.search]);
-
-  const handleLogoutAdmin = () => {
-    dispatch(logout());
-    setShowWorkspaceModal(false);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,15 +75,8 @@ export const AdminLoginPage: React.FC = () => {
         }
 
         const params = new URLSearchParams(location.search);
-        if (params.has('redirect')) {
-          const redirectUrl = sanitizeRedirectUrl(params.get('redirect'), '/admin');
-          navigate(redirectUrl, { replace: true });
-          return;
-        }
-
-        const token = result.payload.accessToken || '';
-        setSavedToken(token);
-        setShowWorkspaceModal(true);
+        const redirectUrl = sanitizeRedirectUrl(params.get('redirect'), '/admin');
+        navigate(redirectUrl, { replace: true });
       } else {
         setErrorMsg((result.payload as string) || 'Email hoặc mật khẩu không chính xác.');
       }
@@ -112,31 +85,6 @@ export const AdminLoginPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleGoToEcommerceAdmin = () => {
-    const params = new URLSearchParams(location.search);
-    const redirectUrl = sanitizeRedirectUrl(params.get('redirect'), '/admin');
-    navigate(redirectUrl, { replace: true });
-  };
-
-  const handleGoToAnalyticsDashboard = async () => {
-    const analyticsUrl = import.meta.env.VITE_ANALYTICS_URL || 'http://localhost:5175';
-    try {
-      const res = await axiosClient.post(
-        '/auth/sso-code',
-        {},
-        savedToken ? { headers: { Authorization: `Bearer ${savedToken}` } } : undefined
-      );
-      const code = res.data?.data?.code;
-      if (code) {
-        window.location.href = `${analyticsUrl}?sso_code=${encodeURIComponent(code)}`;
-        return;
-      }
-    } catch (err) {
-      console.error('Failed to issue SSO code:', err);
-    }
-    window.location.href = analyticsUrl;
   };
 
   return (
@@ -253,81 +201,6 @@ export const AdminLoginPage: React.FC = () => {
           </div>
         </div>
       </main>
-
-      {/* MODAL LỰA CHỌN KHÔNG GIAN QUẢN TRỊ (WORKSPACE SELECTOR) */}
-      {showWorkspaceModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 md:p-8 max-w-lg w-full shadow-xl space-y-6 text-slate-900">
-            <div className="space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">
-                <CheckCircle2 size={14} className="text-emerald-600" />
-                <span>Xác thực thành công</span>
-              </div>
-              <h2 className="text-xl font-bold tracking-tight text-slate-900">
-                Lựa chọn không gian quản trị
-              </h2>
-              <p className="text-xs text-slate-500">
-                Tài khoản <span className="font-semibold text-slate-900">admin@meemart.com</span> có toàn quyền quản trị. Vui lòng chọn bảng điều khiển bạn muốn làm việc:
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              {/* Option 1: E-Commerce Admin */}
-              <div
-                onClick={handleGoToEcommerceAdmin}
-                className="group p-4 rounded-xl border border-slate-200 hover:border-slate-900 hover:bg-slate-50 transition-all cursor-pointer flex items-center justify-between gap-4"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-900 flex items-center justify-center shrink-0 group-hover:bg-slate-900 group-hover:text-white transition-colors">
-                    <Store size={20} />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">
-                      Quản Trị Sàn Thương Mại Điện Tử MeeMart
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Quản lý người dùng, duyệt gian hàng, đối soát đơn hàng và đối tác vận chuyển UTE Express
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight size={18} className="text-slate-400 group-hover:text-slate-900 group-hover:translate-x-1 transition-transform shrink-0" />
-              </div>
-
-              {/* Option 2: Behavior Analytics & AI Platform */}
-              <div
-                onClick={handleGoToAnalyticsDashboard}
-                className="group p-4 rounded-xl border border-slate-200 hover:border-slate-900 hover:bg-slate-50 transition-all cursor-pointer flex items-center justify-between gap-4"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-900 flex items-center justify-center shrink-0 group-hover:bg-slate-900 group-hover:text-white transition-colors">
-                    <BarChart3 size={20} />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">
-                      Phân Tích Hành Vi & Gợi Ý Sản Phẩm
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Giám sát luồng sự kiện realtime, phễu chuyển đổi và cấu hình thuật toán gợi ý
-                    </p>
-                  </div>
-                </div>
-                <ArrowRight size={18} className="text-slate-400 group-hover:text-slate-900 group-hover:translate-x-1 transition-transform shrink-0" />
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-400">
-              <span>Bạn có thể chuyển đổi linh hoạt bất kỳ lúc nào</span>
-              <button
-                type="button"
-                onClick={handleLogoutAdmin}
-                className="text-slate-600 hover:text-slate-900 font-medium transition-colors cursor-pointer"
-              >
-                Đăng xuất
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

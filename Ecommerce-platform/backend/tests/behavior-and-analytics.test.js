@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { BehaviorBufferService } from "../src/modules/product/behaviorBuffer.service.js";
 import { buildCoPurchaseMatrixFromOrders } from "../src/modules/product/coPurchase.service.js";
-import { computeRfmSegments, getVietnamHour, calcDeltaPct } from "../src/modules/analytics/analytics.service.js";
+import { computeRfmSegments, computeChurnDiagnostics, getVietnamHour, calcDeltaPct } from "../src/modules/analytics/analytics.service.js";
 
 test("Ưu tiên 1: BehaviorBufferService buffers events in RAM, serves immediately, and flushes batch to DB + EMA", async () => {
   const dbFlushes = [];
@@ -93,4 +93,51 @@ test("Ưu tiên 2: computeRfmSegments (R+F+M + Khách mới chưa mua), VN timez
   assert.equal(getVietnamHour("2026-11-29T13:00:00.000Z"), 20);
   assert.equal(calcDeltaPct(120, 100), 20);
   assert.equal(calcDeltaPct(80, 100), -20);
+});
+
+test("Churn Diagnostics: phân loại rời bỏ website và chẩn đoán đúng 7 nhóm nguyên nhân gốc", () => {
+  const now = new Date("2026-12-06T10:00:00.000Z").getTime();
+  const day = 24 * 3600 * 1000;
+  const diag = computeChurnDiagnostics({
+    nowMs: now,
+    allOrders: [
+      { user_id: 1, payment_status: "PAID", created_at: now - 45 * day, user: { email: "u1@test.com" } },
+      { user_id: 2, payment_status: "UNPAID", created_at: now - 40 * day, user: { email: "u2@test.com" } },
+    ],
+    shopOrders: [
+      { status: "CANCELLED", created_at: now - 10 * day, parentOrder: { user_id: 1 } },
+      { status: "DELIVERED", created_at: now - 20 * day, delivered_at: now - 12 * day, parentOrder: { user_id: 2 } },
+    ],
+    returnRequests: [
+      { user_id: 1, reason: "Sản phẩm không đúng mô tả", status: "PENDING" },
+    ],
+    lowReviews: [{ user_id: 1, rating: 1 }],
+    cartItems: [
+      { user_id: 3, added_at: now - 2 * day, variant: { stock_quantity: 0 } },
+    ],
+    views: [
+      { user_id: 2, viewed_at: now - 3 * day },
+      { user_id: 4, viewed_at: now - 2 * day },
+      { user_id: 4, viewed_at: now - 1 * day },
+      { user_id: 4, viewed_at: now - 1 * day },
+    ],
+    loginLogs: [
+      { email_or_phone: "u1@test.com", attempted_at: now - 50 * day },
+      { email_or_phone: "u2@test.com", attempted_at: now - 2 * day },
+    ],
+  });
+
+  assert.equal(diag.summary.leftWebsiteCount, 1); // u1
+  assert.equal(diag.summary.activeButStoppedBuyingCount, 1); // u2
+  assert.equal(diag.summary.firstPurchaseDropoffCount, 2); // u3 (cart), u4 (browse >= 3)
+  assert.equal(diag.topReturnReasons[0].reason, "Sản phẩm không đúng mô tả");
+
+  const byId = Object.fromEntries(diag.causes.map((c) => [c.id, c]));
+  assert.equal(byId.cancelled_orders.affectedUsers, 1);
+  assert.equal(byId.return_requests.affectedUsers, 1);
+  assert.equal(byId.payment_friction.affectedUsers, 1);
+  assert.equal(byId.low_rating.affectedUsers, 1);
+  assert.equal(byId.slow_delivery.affectedUsers, 1);
+  assert.equal(byId.cart_dropoff.affectedUsers, 1);
+  assert.equal(byId.browse_no_buy.affectedUsers, 1);
 });

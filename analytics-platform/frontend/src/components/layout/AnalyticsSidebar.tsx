@@ -6,6 +6,7 @@ import {
   Clock,
   ShoppingBag,
   ShieldAlert,
+  CalendarClock,
   BarChart3,
   ExternalLink,
   X,
@@ -19,11 +20,11 @@ export interface NavItem {
   badge?: number;
 }
 
-export function buildNavItems(fraudAlertCount = 0): NavItem[] {
+export function buildNavItems(fraudAlertCount = 0, failedCronCount = 0): NavItem[] {
   return [
     { id: 'overview', label: 'Tổng quan hành vi', icon: <LayoutDashboard size={18} /> },
     { id: 'funnel', label: 'Hành trình chuyển đổi', icon: <Filter size={18} /> },
-    { id: 'rfm', label: 'Phân khúc & Giữ chân', icon: <Users size={18} /> },
+    { id: 'rfm', label: 'Giữ chân & Rời bỏ', icon: <Users size={18} /> },
     { id: 'hourly', label: 'Khung giờ vàng', icon: <Clock size={18} /> },
     { id: 'products', label: 'Sản phẩm & Combo', icon: <ShoppingBag size={18} /> },
     {
@@ -31,6 +32,12 @@ export function buildNavItems(fraudAlertCount = 0): NavItem[] {
       label: 'Cảnh báo gian lận',
       icon: <ShieldAlert size={18} />,
       badge: fraudAlertCount,
+    },
+    {
+      id: 'scheduler',
+      label: 'Lịch chạy tác vụ',
+      icon: <CalendarClock size={18} />,
+      badge: failedCronCount,
     },
   ];
 }

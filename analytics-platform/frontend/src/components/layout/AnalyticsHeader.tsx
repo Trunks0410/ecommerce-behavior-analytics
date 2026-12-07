@@ -1,18 +1,14 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Menu,
-  ChevronRight,
   ChevronDown,
   ExternalLink,
   LogOut,
-  Filter,
-  X,
   RefreshCw,
 } from 'lucide-react';
 import {
   TIME_RANGE_LABELS,
   type AdminUserInfo,
-  type FilterOptionItem,
   type TimeRange,
 } from '../../types/analytics.types';
 
@@ -27,15 +23,9 @@ interface AnalyticsHeaderProps {
   onGoToMainAdmin: () => void;
   onLogout: () => void;
   onOpenMobileMenu: () => void;
-  categories: FilterOptionItem[];
-  shops: FilterOptionItem[];
-  selectedCategoryId: string;
-  selectedShopId: string;
-  onChangeCategory: (id: string) => void;
-  onChangeShop: (id: string) => void;
-  onClearFilters: () => void;
   loadingData: boolean;
   onRefresh: () => void;
+  showTimeRange?: boolean;
 }
 
 export const AnalyticsHeader: React.FC<AnalyticsHeaderProps> = ({
@@ -49,15 +39,9 @@ export const AnalyticsHeader: React.FC<AnalyticsHeaderProps> = ({
   onGoToMainAdmin,
   onLogout,
   onOpenMobileMenu,
-  categories,
-  shops,
-  selectedCategoryId,
-  selectedShopId,
-  onChangeCategory,
-  onChangeShop,
-  onClearFilters,
   loadingData,
   onRefresh,
+  showTimeRange = true,
 }) => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -73,7 +57,7 @@ export const AnalyticsHeader: React.FC<AnalyticsHeaderProps> = ({
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs border-b border-slate-200 px-4 lg:px-7 py-3 space-y-2.5">
+    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-xs border-b border-slate-200 px-4 lg:px-7 py-3">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
@@ -83,14 +67,7 @@ export const AnalyticsHeader: React.FC<AnalyticsHeaderProps> = ({
           >
             <Menu size={18} />
           </button>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-              <span>Phân tích hành vi</span>
-              <ChevronRight size={12} />
-              <span className="font-semibold text-slate-700 truncate">{tabTitle}</span>
-            </div>
-            <h1 className="text-sm font-bold text-slate-900 truncate">{tabTitle}</h1>
-          </div>
+          <h1 className="text-sm font-bold text-slate-900 truncate">{tabTitle}</h1>
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -107,23 +84,36 @@ export const AnalyticsHeader: React.FC<AnalyticsHeaderProps> = ({
                 isLiveConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
               }`}
             />
-            {isLiveConnected ? `Cập nhật ${freshnessTime} (UTC+7)` : 'Chưa kết nối DB'}
+            {isLiveConnected ? freshnessTime : 'Mất kết nối'}
           </span>
 
-          <div className="p-1 rounded-xl border border-slate-200 bg-slate-100 flex items-center text-xs font-semibold">
-            {(['today', '7d', '30d', '90d'] as TimeRange[]).map((r) => (
+          {showTimeRange && (
+            <>
+              <div className="p-1 rounded-xl border border-slate-200 bg-slate-100 flex items-center text-xs font-semibold">
+                {(['today', '7d', '30d', '90d'] as TimeRange[]).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => onChangeTimeRange(r)}
+                    className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                      timeRange === r ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {TIME_RANGE_LABELS[r]}
+                  </button>
+                ))}
+              </div>
+
               <button
-                key={r}
                 type="button"
-                onClick={() => onChangeTimeRange(r)}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-                  timeRange === r ? 'bg-[#F97316] text-white shadow-xs' : 'text-slate-600 hover:text-[#1E293B]'
-                }`}
+                onClick={onRefresh}
+                title="Làm mới dữ liệu"
+                className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
               >
-                {TIME_RANGE_LABELS[r]}
+                <RefreshCw size={14} className={loadingData ? 'animate-spin' : ''} />
               </button>
-            ))}
-          </div>
+            </>
+          )}
 
           <div className="relative" ref={dropdownRef}>
             <button
@@ -160,55 +150,6 @@ export const AnalyticsHeader: React.FC<AnalyticsHeaderProps> = ({
             )}
           </div>
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 text-xs">
-        <span className="inline-flex items-center gap-1 text-slate-500 font-semibold">
-          <Filter size={13} /> Bộ lọc toàn cục:
-        </span>
-        <select
-          value={selectedCategoryId}
-          onChange={(e) => onChangeCategory(e.target.value)}
-          className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-700"
-        >
-          <option value="">Tất cả danh mục</option>
-          {categories.map((c) => (
-            <option key={c.id} value={String(c.id)}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={selectedShopId}
-          onChange={(e) => onChangeShop(e.target.value)}
-          className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-700"
-        >
-          <option value="">Tất cả gian hàng</option>
-          {shops.map((s) => (
-            <option key={s.id} value={String(s.id)}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-
-        {(selectedCategoryId || selectedShopId) && (
-          <button
-            type="button"
-            onClick={onClearFilters}
-            className="px-2.5 py-1 rounded-full bg-[#1E293B] hover:bg-slate-800 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
-          >
-            Xóa bộ lọc <X size={12} />
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={onRefresh}
-          className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 cursor-pointer"
-        >
-          <RefreshCw size={12} className={loadingData ? 'animate-spin' : ''} /> Làm mới
-        </button>
       </div>
     </header>
   );

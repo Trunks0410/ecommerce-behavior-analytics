@@ -29,7 +29,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           return;
         }
         onLoginSuccess(resData.data.accessToken, {
-          email: resData.data.user?.email || 'admin@meemart.com',
+          email: resData.data.user?.email || '',
           role: 'Quản trị viên',
         });
       } else {

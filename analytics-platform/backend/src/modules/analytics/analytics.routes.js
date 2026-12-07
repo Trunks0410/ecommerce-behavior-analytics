@@ -1,5 +1,13 @@
 import express from "express";
-import { getDashboardAnalytics, getGnnAnalyticsInsights } from "./analytics.controller.js";
+import {
+  getDashboardAnalytics,
+  getGnnAnalyticsInsights,
+  getCronJobs,
+  updateCronJob,
+  runCronJob,
+  updateCronHistoryConfig,
+  clearCronHistory,
+} from "./analytics.controller.js";
 
 const router = express.Router();
 
@@ -14,5 +22,12 @@ router.use((req, res, next) => {
 
 router.get("/dashboard", getDashboardAnalytics);
 router.get("/gnn-insights", getGnnAnalyticsInsights);
+
+// Cronjob scheduler & history management proxy
+router.get("/cron-jobs", getCronJobs);
+router.put("/cron-jobs/history-config", updateCronHistoryConfig);
+router.delete("/cron-jobs/history", clearCronHistory);
+router.put("/cron-jobs/:jobId", updateCronJob);
+router.post("/cron-jobs/:jobId/run", runCronJob);
 
 export default router;

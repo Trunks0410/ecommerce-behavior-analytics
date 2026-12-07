@@ -41,12 +41,16 @@ export const HourlyTab: React.FC<HourlyTabProps> = ({
   return (
     <div className="space-y-6">
       <SectionCard
-        title="Bản đồ nhiệt Thứ × Giờ: Khung giờ nào chốt đơn mạnh nhất?"
+        title="Phân bố hoạt động theo Thứ và Giờ"
         subtitle={
-          <>
-            Gợi ý đặt Flash Sale (Top 3 giờ vàng UTC+7):{' '}
-            <strong className="text-amber-700">{(top3GoldenHours || ['20:00']).join(' • ')}</strong>
-          </>
+          top3GoldenHours.length > 0 ? (
+            <>
+              Khung giờ cao điểm (UTC+7):{' '}
+              <strong className="text-amber-700">{top3GoldenHours.join(' • ')}</strong>
+            </>
+          ) : (
+            'Chưa có dữ liệu hoạt động trong kỳ'
+          )
         }
         rightSlot={
           <div className="p-1 rounded-xl border border-slate-200 bg-slate-100 flex items-center text-xs font-semibold">
@@ -122,8 +126,7 @@ export const HourlyTab: React.FC<HourlyTabProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <SectionCard
-          title="Lượt xem và Lượt mua chênh nhau theo giờ ra sao?"
-          subtitle="Cùng 1 trục tung — giờ có đường xanh dương cao mà xanh lá thấp là giờ nên đẩy voucher"
+          title="Tương quan lượt xem và đơn hàng theo giờ"
         >
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
@@ -137,8 +140,8 @@ export const HourlyTab: React.FC<HourlyTabProps> = ({
                 <Line
                   type="monotone"
                   dataKey="checkouts"
-                  name="Lượt mua (Đơn)"
-                  stroke="#F97316"
+                  name="Đơn hàng"
+                  stroke="#10b981"
                   strokeWidth={2.5}
                   dot={{ r: 2.5 }}
                 />
@@ -148,8 +151,7 @@ export const HourlyTab: React.FC<HourlyTabProps> = ({
         </SectionCard>
 
         <SectionCard
-          title="Ngày thường và Cuối tuần mua sắm khác nhau thế nào?"
-          subtitle="So sánh số đơn đặt hàng giữa Thứ 2–6 và Thứ 7–CN"
+          title="So sánh đơn hàng ngày thường và cuối tuần"
         >
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">

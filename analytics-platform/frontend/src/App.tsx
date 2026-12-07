@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { AlertCircle } from 'lucide-react';
 import { analyticsService, ECOMMERCE_URL } from './services/analyticsService';
 import { DrillDownModal } from './components/common/AnalyticsPrimitives';
 import { LoginScreen } from './components/layout/LoginScreen';
@@ -11,7 +10,14 @@ import { RfmTab } from './components/tabs/RfmTab';
 import { HourlyTab } from './components/tabs/HourlyTab';
 import { ProductsTab } from './components/tabs/ProductsTab';
 import { FraudTab } from './components/tabs/FraudTab';
-import type { ActiveTab, AdminUserInfo, DrillDownData, TimeRange } from './types/analytics.types';
+import { SchedulerTab } from './components/tabs/SchedulerTab';
+import type {
+  ActiveTab,
+  AdminUserInfo,
+  CronSchedulerSnapshot,
+  DrillDownData,
+  TimeRange,
+} from './types/analytics.types';
 
 export const App: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -22,14 +28,14 @@ export const App: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [timeRange, setTimeRange] = useState<TimeRange>('30d');
-  const [selectedCategoryId, setSelectedCategoryId] = useState('');
-  const [selectedShopId, setSelectedShopId] = useState('');
 
   const [dashboard, setDashboard] = useState<any | null>(null);
   const [loadingData, setLoadingData] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
   const [fraudData, setFraudData] = useState<any | null>(null);
   const [refreshingFraud, setRefreshingFraud] = useState(false);
+  const [cronSnapshot, setCronSnapshot] = useState<CronSchedulerSnapshot | null>(null);
+  const [loadingCron, setLoadingCron] = useState(false);
 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [drillDownItem, setDrillDownItem] = useState<DrillDownData | null>(null);
@@ -57,7 +63,7 @@ export const App: React.FC = () => {
           sessionStorage.setItem('analytics_session_token', token);
           setAuthToken(token);
           setAdminUser({
-            email: user.email || 'admin@meemart.com',
+            email: user.email || '',
             role: user.role === 'admin' ? 'Quản trị viên' : 'Nhân sự vận hành',
           });
           setIsAuthenticated(true);
@@ -133,8 +139,6 @@ export const App: React.FC = () => {
       try {
         const res = await analyticsService.getDashboard(authToken, {
           range: timeRange,
-          categoryId: selectedCategoryId,
-          shopId: selectedShopId,
         });
         if (res.data?.data) {
           setDashboard(res.data.data);
@@ -147,7 +151,7 @@ export const App: React.FC = () => {
         if (!silent) setLoadingData(false);
       }
     },
-    [authToken, timeRange, selectedCategoryId, selectedShopId]
+    [authToken, timeRange]
   );
 
   const fetchFraudInsights = useCallback(async () => {
@@ -159,15 +163,29 @@ export const App: React.FC = () => {
     }
   }, []);
 
+  const fetchCronJobs = useCallback(async () => {
+    if (!authToken) return;
+    setLoadingCron(true);
+    try {
+      const res = await analyticsService.getCronJobs(authToken);
+      if (res.data?.data) setCronSnapshot(res.data.data);
+    } catch {
+      // ignore
+    } finally {
+      setLoadingCron(false);
+    }
+  }, [authToken]);
+
   useEffect(() => {
     if (!isAuthenticated || !authToken) return;
     fetchDashboard(false);
     fetchFraudInsights();
+    fetchCronJobs();
     const poll = timeRange === 'today' ? setInterval(() => fetchDashboard(true), 30000) : null;
     return () => {
       if (poll) clearInterval(poll);
     };
-  }, [isAuthenticated, authToken, timeRange, fetchDashboard, fetchFraudInsights]);
+  }, [isAuthenticated, authToken, timeRange, fetchDashboard, fetchFraudInsights, fetchCronJobs]);
 
   const handleLoginSuccess = (token: string, user: AdminUserInfo) => {
     sessionStorage.setItem('analytics_session_token', token);
@@ -207,9 +225,14 @@ export const App: React.FC = () => {
     }
   };
 
+  const failedCronCount = useMemo(
+    () => (cronSnapshot?.jobs || []).filter((j) => j.lastStatus === 'failed').length,
+    [cronSnapshot]
+  );
+
   const navItems = useMemo(
-    () => buildNavItems(fraudData?.fraudClusters?.length || 0),
-    [fraudData]
+    () => buildNavItems(fraudData?.fraudClusters?.length || 0, failedCronCount),
+    [fraudData, failedCronCount]
   );
 
   const tabTitle = navItems.find((n) => n.id === activeTab)?.label || 'Phân tích hành vi';
@@ -233,7 +256,6 @@ export const App: React.FC = () => {
   }
 
   const summary = dashboard?.summary || {};
-  const filterOptions = dashboard?.filterOptions || { categories: [], shops: [] };
   const promoImpact = dashboard?.promoImpact || {
     promoItemsSold: 0,
     regularItemsSold: 0,
@@ -274,22 +296,13 @@ export const App: React.FC = () => {
           onGoToMainAdmin={handleGoToMainAdmin}
           onLogout={clearSession}
           onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
-          categories={filterOptions.categories || []}
-          shops={filterOptions.shops || []}
-          selectedCategoryId={selectedCategoryId}
-          selectedShopId={selectedShopId}
-          onChangeCategory={setSelectedCategoryId}
-          onChangeShop={setSelectedShopId}
-          onClearFilters={() => {
-            setSelectedCategoryId('');
-            setSelectedShopId('');
-          }}
           loadingData={loadingData}
           onRefresh={() => fetchDashboard(false)}
+          showTimeRange={activeTab !== 'scheduler' && activeTab !== 'fraud'}
         />
 
         <div className="p-4 lg:p-7 space-y-6 max-w-7xl w-full mx-auto">
-          {dataError && (
+          {dataError && activeTab !== 'scheduler' && (
             <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center justify-between">
               <span>
                 Không tải được dữ liệu thực ({dataError}). Kiểm tra Ecommerce Backend (:8080) đang chạy.
@@ -301,16 +314,6 @@ export const App: React.FC = () => {
               >
                 Thử lại
               </button>
-            </div>
-          )}
-
-          {dashboard && Number(summary.totalOrders || 0) < 30 && (
-            <div className="px-4 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 text-xs flex items-center gap-2">
-              <AlertCircle size={14} className="shrink-0 text-slate-500" />
-              <span>
-                Lưu ý thống kê: Kỳ đang chọn mới ghi nhận{' '}
-                <strong>{summary.totalOrders || 0} đơn hàng</strong> (mẫu dưới 30 đơn), tỷ lệ phần trăm chỉ mang tính tham khảo.
-              </span>
             </div>
           )}
 
@@ -330,7 +333,6 @@ export const App: React.FC = () => {
               categoryBreakdown={dashboard?.categoryBreakdown || []}
               promoImpact={promoImpact}
               onSelectTab={setActiveTab}
-              onDrillDown={setDrillDownItem}
             />
           )}
 
@@ -345,15 +347,14 @@ export const App: React.FC = () => {
 
           {activeTab === 'rfm' && (
             <RfmTab
-              rfmSegments={dashboard?.rfm || []}
-              rfmGrid={dashboard?.rfmGrid || []}
+              churnDiagnostics={dashboard?.churnDiagnostics}
               cohorts={dashboard?.cohorts || []}
             />
           )}
 
           {activeTab === 'hourly' && (
             <HourlyTab
-              top3GoldenHours={summary.top3GoldenHours || ['20:00']}
+              top3GoldenHours={summary.top3GoldenHours || []}
               heatmapGrid={dashboard?.weekdayHourHeatmap || []}
               hourlyBreakdown={dashboard?.hourlyBreakdown || []}
               onDrillDown={setDrillDownItem}
@@ -369,6 +370,18 @@ export const App: React.FC = () => {
               fraudData={fraudData}
               refreshingFraud={refreshingFraud}
               onRefreshFraud={handleRefreshFraud}
+              onNotify={notify}
+            />
+          )}
+
+          {activeTab === 'scheduler' && authToken && (
+            <SchedulerTab
+              authToken={authToken}
+              snapshot={cronSnapshot}
+              loading={loadingCron}
+              onRefresh={fetchCronJobs}
+              onSnapshotChange={setCronSnapshot}
+              onGnnSynced={fetchFraudInsights}
               onNotify={notify}
             />
           )}

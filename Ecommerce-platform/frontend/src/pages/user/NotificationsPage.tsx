@@ -210,13 +210,13 @@ export const NotificationsPage = () => {
     label: string;
     count: number;
   }> = [
-    { key: "all", label: "Tất cả", count: summary.total },
-    { key: "order", label: "Đơn hàng & Giao nhận", count: summary.byCategory.order },
-    { key: "return", label: "Hoàn / Trả hàng", count: summary.byCategory.return },
-    { key: "social", label: "Tin nhắn & Đánh giá", count: summary.byCategory.social },
-    { key: "shop", label: "Gian hàng & Sản phẩm", count: summary.byCategory.shop },
-    { key: "system", label: "Hệ thống & Khác", count: summary.byCategory.system },
-  ];
+      { key: "all", label: "Tất cả", count: summary.total },
+      { key: "order", label: "Đơn hàng & Giao nhận", count: summary.byCategory.order },
+      { key: "return", label: "Hoàn / Trả hàng", count: summary.byCategory.return },
+      { key: "social", label: "Tin nhắn & Đánh giá", count: summary.byCategory.social },
+      { key: "shop", label: "Gian hàng & Sản phẩm", count: summary.byCategory.shop },
+      { key: "system", label: "Hệ thống & Khác", count: summary.byCategory.system },
+    ];
 
   const getVisiblePages = (): (number | "ellipsis-start" | "ellipsis-end")[] => {
     const totalPages = pagination.totalPages || 1;
@@ -286,11 +286,10 @@ export const NotificationsPage = () => {
                   setStatusFilter(tab.key);
                   setPage(1);
                 }}
-                className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                  statusFilter === tab.key
-                    ? "bg-white dark:bg-slate-700 text-[#ee4d2d] shadow-xs"
-                    : "text-gray-600 dark:text-slate-400 hover:text-gray-900"
-                }`}
+                className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${statusFilter === tab.key
+                  ? "bg-white dark:bg-slate-700 text-[#ee4d2d] shadow-xs"
+                  : "text-gray-600 dark:text-slate-400 hover:text-gray-900"
+                  }`}
               >
                 {tab.label}
               </button>
@@ -331,11 +330,10 @@ export const NotificationsPage = () => {
                 setCategoryFilter(chip.key);
                 setPage(1);
               }}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
-                categoryFilter === chip.key
-                  ? "bg-[#ee4d2d] text-white border-[#ee4d2d]"
-                  : "bg-gray-50 dark:bg-slate-900 text-gray-700 dark:text-slate-300 border-gray-200 dark:border-slate-700 hover:border-[#ee4d2d]"
-              }`}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${categoryFilter === chip.key
+                ? "bg-[#ee4d2d] text-white border-[#ee4d2d]"
+                : "bg-gray-50 dark:bg-slate-900 text-gray-700 dark:text-slate-300 border-gray-200 dark:border-slate-700 hover:border-[#ee4d2d]"
+                }`}
             >
               {chip.label} ({chip.count})
             </button>
@@ -378,11 +376,10 @@ export const NotificationsPage = () => {
             return (
               <div
                 key={notif.id}
-                className={`p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4 transition-colors ${
-                  notif.is_read
-                    ? "bg-white dark:bg-slate-800 hover:bg-gray-50/70 dark:hover:bg-slate-700/30"
-                    : "bg-[#fef0ed]/45 dark:bg-slate-700/35 hover:bg-[#fde6e0]/50"
-                }`}
+                className={`p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4 transition-colors ${notif.is_read
+                  ? "bg-white dark:bg-slate-800 hover:bg-gray-50/70 dark:hover:bg-slate-700/30"
+                  : "bg-[#fef0ed]/45 dark:bg-slate-700/35 hover:bg-[#fde6e0]/50"
+                  }`}
               >
                 <div
                   onClick={() => handleItemClick(notif)}
@@ -473,11 +470,10 @@ export const NotificationsPage = () => {
                   key={item}
                   type="button"
                   onClick={() => setPage(item)}
-                  className={`h-9 min-w-[2.25rem] px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
-                    page === item
-                      ? "bg-[#ee4d2d] text-white border-[#ee4d2d]"
-                      : "bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 hover:border-[#ee4d2d]"
-                  }`}
+                  className={`h-9 min-w-[2.25rem] px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${page === item
+                    ? "bg-[#ee4d2d] text-white border-[#ee4d2d]"
+                    : "bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-200 hover:border-[#ee4d2d]"
+                    }`}
                 >
                   {item}
                 </button>

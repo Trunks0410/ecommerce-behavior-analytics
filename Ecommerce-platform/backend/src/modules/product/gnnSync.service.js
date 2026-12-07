@@ -10,10 +10,9 @@ const getAnalyticsUrl = () =>
   ).replace(/\/+$/, "");
 
 /**
- * Cron job ban đêm (02:30 AM): Trích xuất đồ thị cạnh tương tác có trọng số (User <-> Product)
- * từ MySQL và gửi sang analyze-server để chạy LightGCN 2 tầng + phát hiện cụm Spam/Seeding + Hot-Reload.
+ * Trích xuất danh sách cạnh tương tác có trọng số (User <-> Product) trong lookbackDays từ MySQL.
  */
-export const syncGnnGraph = async (lookbackDays = 90) => {
+export const extractGnnEdgesFromDB = async (lookbackDays = 90) => {
   const since = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000);
 
   const [views, wishlists, carts, orderItems] = await Promise.all([
@@ -89,6 +88,19 @@ export const syncGnnGraph = async (lookbackDays = 90) => {
     }
   }
 
+  return {
+    lookbackDays,
+    edgeCount: edges.length,
+    edges,
+  };
+};
+
+/**
+ * Push helper (tương thích ngược): Trích xuất cạnh và POST sang analyze-server
+ */
+export const syncGnnGraph = async (lookbackDays = 90) => {
+  const { edges } = await extractGnnEdgesFromDB(lookbackDays);
+
   if (edges.length === 0) {
     return { synced: false, edgeCount: 0 };
   }
@@ -108,5 +120,6 @@ export const syncGnnGraph = async (lookbackDays = 90) => {
 };
 
 export default {
+  extractGnnEdgesFromDB,
   syncGnnGraph,
 };

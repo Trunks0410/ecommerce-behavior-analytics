@@ -48,25 +48,27 @@ export const PrimaryKpiCard: React.FC<PrimaryKpiCardProps> = ({
   sparkData = [],
   sparkColor = '#F97316',
 }) => {
-  const isUp = Number(delta) >= 0;
+  const numDelta = Number(delta) || 0;
+  const isUp = numDelta > 0;
+  const isDown = numDelta < 0;
+  const badgeClass = isUp
+    ? 'bg-emerald-50 text-emerald-700'
+    : isDown
+    ? 'bg-rose-50 text-rose-700'
+    : 'bg-slate-100 text-slate-500';
   return (
     <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
       <div className="flex items-center justify-between gap-2">
         <div className="text-xs font-semibold text-slate-500">{label}</div>
-        <span
-          className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold font-mono shrink-0 ${
-            isUp ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
-          }`}
-        >
-          {isUp ? '▲' : '▼'} {isUp ? '+' : ''}
-          {delta}%
+        <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold font-mono shrink-0 ${badgeClass}`}>
+          {isUp ? `▲ +${numDelta}%` : isDown ? `▼ ${numDelta}%` : '0%'}
         </span>
       </div>
       <div className="mt-2 flex items-end justify-between gap-2">
         <div className={`text-2xl font-bold font-mono ${valueColor}`}>{value}</div>
         <MiniSparkline data={sparkData} color={sparkColor} />
       </div>
-      <div className="text-[11px] text-slate-500 mt-1.5">{sub}</div>
+      {sub && <div className="text-[11px] text-slate-500 mt-1.5">{sub}</div>}
     </div>
   );
 };
@@ -85,14 +87,17 @@ export const SecondaryKpiCard: React.FC<SecondaryKpiCardProps> = ({
   valueColor = 'text-slate-900',
 }) => {
   const hasDelta = typeof delta === 'number';
-  const isUp = Number(delta ?? 0) >= 0;
+  const numDelta = Number(delta ?? 0);
+  const isUp = numDelta > 0;
+  const isDown = numDelta < 0;
+  const deltaColor = isUp ? 'text-emerald-600' : isDown ? 'text-rose-600' : 'text-slate-400';
   return (
     <div className="p-4 rounded-xl bg-white border border-slate-200">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] text-slate-500 font-semibold">{label}</span>
         {hasDelta && (
-          <span className={`text-[10px] font-mono font-bold ${isUp ? 'text-emerald-600' : 'text-rose-600'}`}>
-            {isUp ? '▲' : '▼'} {delta}%
+          <span className={`text-[10px] font-mono font-bold ${deltaColor}`}>
+            {isUp ? `▲ +${numDelta}%` : isDown ? `▼ ${numDelta}%` : '0%'}
           </span>
         )}
       </div>
