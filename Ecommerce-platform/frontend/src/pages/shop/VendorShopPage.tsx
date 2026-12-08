@@ -113,7 +113,7 @@ const VendorShopPage: React.FC = () => {
 
   // 2. Lấy danh sách mã giảm giá của Shop
   const { data: shopVouchersRes } = useQuery({
-    queryKey: ["shop-vouchers", id],
+    queryKey: ["shop-vouchers", id, isAuthenticated],
     queryFn: () => vendorService.getShopVouchers(id!),
     enabled: !!id,
   });
@@ -368,10 +368,12 @@ const VendorShopPage: React.FC = () => {
                 >
                   <div className="space-y-0.5">
                     <span className="text-xs font-extrabold text-[#ee4d2d] block">
-                      {v.discount_type === "PERCENTAGE" ? `Giảm ${v.discount_value}%` : `Giảm ${formatPrice(v.discount_value)}`}
+                      {v.discount_type === "PERCENTAGE" || v.discount_type === "PERCENT"
+                        ? `Giảm ${Number(v.discount_value)}%`
+                        : `Giảm ${formatPrice(Number(v.discount_value || 0))}`}
                     </span>
                     <span className="text-xs text-gray-500 dark:text-slate-400 block">
-                      Đơn tối thiểu {formatPrice(v.min_order_value || 0)}
+                      Đơn tối thiểu {formatPrice(Number(v.min_order_amount ?? v.min_order_value ?? 0))}
                     </span>
                   </div>
                   <button
@@ -383,7 +385,19 @@ const VendorShopPage: React.FC = () => {
                         return;
                       }
                       saveCoupon(v.id, {
-                        onSuccess: () => toast.success("Đã lưu mã giảm giá thành công!"),
+                        onSuccess: () => {
+                          queryClient.setQueryData(["shop-vouchers", id, isAuthenticated], (old: any) => {
+                            if (!old?.data) return old;
+                            return {
+                              ...old,
+                              data: old.data.map((item: any) =>
+                                Number(item.id) === Number(v.id) ? { ...item, isSaved: true } : item
+                              ),
+                            };
+                          });
+                          queryClient.invalidateQueries({ queryKey: ["shop-vouchers", id] });
+                          toast.success("Đã lưu mã giảm giá thành công!");
+                        },
                       });
                     }}
                     className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${

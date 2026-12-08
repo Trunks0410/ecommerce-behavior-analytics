@@ -161,6 +161,51 @@ const rejectShop = async (req, res) => {
   }
 };
 
+const lockShop = async (req, res) => {
+  try {
+    const adminId = req.user.id;
+    const { id } = req.params;
+    const { reason } = req.body;
+    const shop = await adminService.lockShop(adminId, id, reason);
+
+    await activityLogService.logActivity({
+      actionType: "SHOP_LOCK",
+      entityType: "SHOP",
+      entityId: id,
+      description: `Khóa gian hàng: "${shop?.shop_name || "N/A"}" (ID: ${id}). Lý do: ${reason || "Không có lý do cụ thể"}`,
+      details: { shop_name: shop?.shop_name, vendor_id: shop?.vendor_id, reason },
+      req,
+    });
+
+    return res.status(200).json({ message: "Khóa gian hàng thành công", data: shop });
+  } catch (error) {
+    console.error("Error locking shop:", error);
+    return res.status(400).json({ message: error.message || "Lỗi khóa gian hàng" });
+  }
+};
+
+const unlockShop = async (req, res) => {
+  try {
+    const adminId = req.user.id;
+    const { id } = req.params;
+    const shop = await adminService.unlockShop(adminId, id);
+
+    await activityLogService.logActivity({
+      actionType: "SHOP_UNLOCK",
+      entityType: "SHOP",
+      entityId: id,
+      description: `Mở khóa gian hàng: "${shop?.shop_name || "N/A"}" (ID: ${id})`,
+      details: { shop_name: shop?.shop_name, vendor_id: shop?.vendor_id },
+      req,
+    });
+
+    return res.status(200).json({ message: "Mở khóa gian hàng thành công", data: shop });
+  } catch (error) {
+    console.error("Error unlocking shop:", error);
+    return res.status(400).json({ message: error.message || "Lỗi mở khóa gian hàng" });
+  }
+};
+
 
 // ============================================================
 // 3. CẤU HÌNH HỆ THỐNG
@@ -486,6 +531,8 @@ export default {
   getPendingShops,
   approveShop,
   rejectShop,
+  lockShop,
+  unlockShop,
   getSystemSettings,
   updateSystemSetting,
   getCategories,

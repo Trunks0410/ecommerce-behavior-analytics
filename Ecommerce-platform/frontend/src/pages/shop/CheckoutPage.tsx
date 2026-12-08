@@ -26,7 +26,7 @@ import { useAddresses, useCreateAddress, useUpdateAddress, useDeleteAddress } fr
 import { useCalculateCheckout, useCreateOrder } from "@/hooks/useOrders";
 import { useSystemSettings } from "@/hooks/useSystemSettings";
 import { useProfile } from "@/hooks/useUser";
-import { useMySavedCoupons } from "@/hooks/useCoupons";
+import { useMySavedCoupons, useSaveCoupon, useValidCoupons } from "@/hooks/useCoupons";
 import { submitSepayCheckoutForm } from "@/shared/utils/paymentRedirect";
 import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
@@ -84,6 +84,8 @@ const CheckoutPage = () => {
   const { data: addresses, isLoading: isAddressesLoading } = useAddresses();
   const { data: profile } = useProfile();
   const { data: validCoupons } = useMySavedCoupons();
+  const { data: allValidCoupons } = useValidCoupons();
+  const saveCouponMutation = useSaveCoupon();
 
   const createOrderMutation = useCreateOrder();
   const createAddressMutation = useCreateAddress();
@@ -113,8 +115,88 @@ const CheckoutPage = () => {
   const [expectedDeliveryTime, setExpectedDeliveryTime] = useState<string | null>(null);
   const [shippingFeeWarning, setShippingFeeWarning] = useState<string | null>(null);
 
-  const platformCoupons = validCoupons?.filter((c: any) => !c.shop_id) || [];
-  const availableShopCoupons = validCoupons?.filter((c: any) => c.shop_id) || [];
+  const platformCoupons = validCoupons?.filter((c: any) => !c.shop_id && !c.isUsed && !c.is_used) || [];
+  const availableShopCoupons = validCoupons?.filter((c: any) => c.shop_id && !c.isUsed && !c.is_used) || [];
+  const savedCouponIdSet = new Set((validCoupons || []).map((c: any) => Number(c.id)));
+
+  const getSuggestedShopVouchers = (shopId: number | string) => {
+    const sid = String(shopId);
+    const shopItems = cartItems.filter((item: any) => {
+      const itemShopId = item.shop?.id || item.variant?.product?.shop?.id || item.product?.shop_id;
+      return String(itemShopId) === sid;
+    });
+
+    const shopSubtotal = shopItems.reduce((sum: number, item: any) => {
+      const unitPrice = Number(
+        item.variant?.sale_price || item.product?.sale_price || item.variant?.price || item.unit_price || 0,
+      );
+      return sum + unitPrice * Number(item.quantity || 1);
+    }, 0);
+
+    const shopCategoryIds = new Set(
+      shopItems
+        .map((item: any) => Number(item.variant?.product?.category_id || item.product?.category_id || 0))
+        .filter((id: number) => id > 0),
+    );
+
+    const byId = new Map<number, any>();
+    [...(availableShopCoupons || []), ...(allValidCoupons || [])].forEach((c: any) => {
+      if (String(c.shop_id) === sid && !byId.has(Number(c.id))) {
+        byId.set(Number(c.id), c);
+      }
+    });
+
+    const now = Date.now();
+    return Array.from(byId.values())
+      .filter((c: any) => {
+        if (c.isUsed || c.is_used) return false;
+        if (c.start_date && new Date(c.start_date).getTime() > now) return false;
+        if (c.end_date && new Date(c.end_date).getTime() < now) return false;
+        if (c.usage_limit && Number(c.used_count || 0) >= Number(c.usage_limit)) return false;
+        if (shopSubtotal < Number(c.min_order_amount || 0)) return false;
+        if (c.category_id && shopCategoryIds.size > 0 && !shopCategoryIds.has(Number(c.category_id))) {
+          return false;
+        }
+        return true;
+      })
+      .map((c: any) => {
+        const raw =
+          c.discount_type === "PERCENT"
+            ? (shopSubtotal * Number(c.discount_value || 0)) / 100
+            : Number(c.discount_value || 0);
+        const maxD = c.max_discount ? Number(c.max_discount) : raw;
+        const estimatedDiscount = Math.min(raw, maxD, shopSubtotal);
+        return {
+          ...c,
+          estimatedDiscount,
+          isSavedInWallet: savedCouponIdSet.has(Number(c.id)) || Boolean(c.isSaved),
+        };
+      })
+      .sort((a: any, b: any) => b.estimatedDiscount - a.estimatedDiscount);
+  };
+
+  const handleSelectShopVoucher = async (shopId: number | string, coupon: any) => {
+    const sid = String(shopId);
+    const isSelected = shopCoupons[sid] === coupon.code;
+    if (isSelected) {
+      setShopCoupons((prev) => ({ ...prev, [sid]: "" }));
+      return;
+    }
+
+    if (!coupon.isSavedInWallet && !savedCouponIdSet.has(Number(coupon.id))) {
+      try {
+        await saveCouponMutation.mutateAsync(Number(coupon.id));
+      } catch (err: any) {
+        const msg = err?.response?.data?.message || "";
+        if (!msg.includes("đã lưu")) {
+          alert(msg || "Không thể lưu mã giảm giá của shop");
+          return;
+        }
+      }
+    }
+
+    setShopCoupons((prev) => ({ ...prev, [sid]: coupon.code }));
+  };
   const hasAutoAppliedVouchersRef = useRef(false);
 
   const {
@@ -576,7 +658,28 @@ const CheckoutPage = () => {
           onError: (error: any) => {
             const errMsg = error.response?.data?.message || "Lỗi khi áp dụng mã giảm giá";
             alert(errMsg);
-            if (couponCode) {
+            const hasActiveShopCoupon = Object.values(shopCoupons).some((v) => Boolean(v && String(v).trim()));
+            if (hasActiveShopCoupon) {
+              setShopCoupons((prev) => {
+                const next: Record<string, string> = {};
+                let changed = false;
+                for (const [sid, code] of Object.entries(prev)) {
+                  if (code && errMsg.toLowerCase().includes(String(code).toLowerCase())) {
+                    next[sid] = "";
+                    changed = true;
+                  } else {
+                    next[sid] = code;
+                  }
+                }
+                if (!changed) {
+                  Object.keys(prev).forEach((sid) => {
+                    next[sid] = "";
+                  });
+                }
+                return next;
+              });
+            }
+            if (couponCode && (!hasActiveShopCoupon || errMsg.toLowerCase().includes(couponCode.toLowerCase()) || errMsg.toLowerCase().includes("sàn"))) {
               setCouponCode("");
               setInputCoupon("");
             }
@@ -998,6 +1101,7 @@ const CheckoutPage = () => {
                               <p className="font-bold text-xs uppercase">{coupon.code}</p>
                               <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                                 Giảm {coupon.discount_type === "PERCENT" ? `${coupon.discount_value}%` : `${Number(coupon.discount_value).toLocaleString()}₫`}
+                                {coupon.code === "MEEMART50K" ? " · Đơn đầu tiên" : ""}
                               </p>
                             </button>
                           ))}
@@ -1011,15 +1115,24 @@ const CheckoutPage = () => {
                         </p>
                       )}
 
-                      {/* Chọn nhanh Mã giảm giá của Shop ngay tại Bước 2 */}
+                      {/* Chọn nhanh & Gợi ý Mã giảm giá của Shop ngay tại Bước 2 */}
                       {(() => {
                         const shopsInCheckout = Array.from(
                           new Map(
                             cartItems
                               .map((item: any) => {
-                                const shop = item.shop || item.variant?.product?.shop;
+                                const shop = item.shop || item.variant?.product?.shop || item.product?.shop;
                                 const sid = shop?.id || item.product?.shop_id;
-                                return sid ? [String(sid), { id: sid, name: shop?.shop_name || shop?.name || `Shop #${sid}` }] : null;
+                                const calcShop = calculatedData?.shops?.find(
+                                  (s: any) => String(s.shop_id) === String(sid),
+                                );
+                                const resolvedName =
+                                  shop?.shop_name ||
+                                  shop?.name ||
+                                  item.shop_name ||
+                                  calcShop?.shop_name ||
+                                  "Cửa hàng MeeMart";
+                                return sid ? [String(sid), { id: sid, name: resolvedName }] : null;
                               })
                               .filter(Boolean) as [string, { id: number; name: string }][]
                           ).values()
@@ -1032,14 +1145,15 @@ const CheckoutPage = () => {
                               Mã giảm giá của Shop
                             </label>
                             {shopsInCheckout.map((shopItem) => {
-                              const shopVoucherList = availableShopCoupons.filter(
-                                (c: any) => String(c.shop_id) === String(shopItem.id)
-                              );
+                              const shopVoucherList = getSuggestedShopVouchers(shopItem.id);
                               const activeShopCode = shopCoupons[String(shopItem.id)] || "";
                               return (
                                 <div key={shopItem.id} className="space-y-1.5">
                                   <div className="flex items-center justify-between text-xs">
-                                    <span className="font-semibold text-gray-700 dark:text-slate-300">{shopItem.name}</span>
+                                    <span className="font-semibold text-gray-700 dark:text-slate-300 flex items-center gap-1.5">
+                                      <Store size={13} className="text-[#ee4d2d]" />
+                                      {shopItem.name}
+                                    </span>
                                     {activeShopCode && (
                                       <button
                                         type="button"
@@ -1054,38 +1168,46 @@ const CheckoutPage = () => {
                                   </div>
                                   {shopVoucherList.length > 0 ? (
                                     <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-                                      {shopVoucherList.map((c: any) => {
+                                      {shopVoucherList.map((c: any, idx: number) => {
                                         const isSelected = activeShopCode === c.code;
                                         return (
                                           <button
                                             key={c.id}
                                             type="button"
-                                            onClick={() =>
-                                              setShopCoupons((prev) => ({
-                                                ...prev,
-                                                [String(shopItem.id)]: isSelected ? "" : c.code,
-                                              }))
-                                            }
+                                            disabled={saveCouponMutation.isPending}
+                                            onClick={() => handleSelectShopVoucher(shopItem.id, c)}
                                             className={`shrink-0 border rounded-xs p-2.5 text-left transition-colors cursor-pointer ${
                                               isSelected
                                                 ? "border-[#ee4d2d] bg-[#fef0ed]/50 text-[#ee4d2d]"
                                                 : "border-gray-200 dark:border-slate-700 bg-gray-50/50 dark:bg-slate-900 hover:border-gray-300"
                                             }`}
                                           >
-                                            <p className="font-bold text-xs uppercase">{c.code}</p>
+                                            <div className="flex items-center gap-1.5">
+                                              <p className="font-bold text-xs uppercase">{c.code}</p>
+                                              {idx === 0 && (
+                                                <span className="text-[10px] font-bold bg-[#ee4d2d] text-white px-1.5 py-0.5 rounded-xs">
+                                                  Tối ưu nhất
+                                                </span>
+                                              )}
+                                            </div>
                                             <p className="text-xs text-gray-500 dark:text-slate-400 mt-0.5">
                                               Giảm {c.discount_type === "PERCENT" ? `${c.discount_value}%` : `${Number(c.discount_value).toLocaleString()}₫`}
                                               {Number(c.min_order_amount) > 0
                                                 ? ` · Đơn từ ${Number(c.min_order_amount).toLocaleString()}₫`
-                                                : ""}
+                                                : " · Không tối thiểu"}
                                             </p>
+                                            {!c.isSavedInWallet && (
+                                              <p className="text-[10px] font-semibold text-[#ee4d2d] mt-0.5">
+                                                Nhấn để lưu & áp dụng ngay
+                                              </p>
+                                            )}
                                           </button>
                                         );
                                       })}
                                     </div>
                                   ) : (
                                     <p className="text-xs text-gray-400">
-                                      Chưa có mã giảm giá nào cho shop này trong ví.
+                                      Hiện chưa có mã giảm giá khả dụng cho đơn hàng của shop này.
                                     </p>
                                   )}
                                 </div>
@@ -1186,16 +1308,24 @@ const CheckoutPage = () => {
 
                 <div className="space-y-5">
                   {shopGroups.map((group) => {
-                    const shopCouponsList = availableShopCoupons.filter((c: any) => c.shop_id === group.shop?.id);
+                    const shopCouponsList = getSuggestedShopVouchers(group.shop?.id);
                     const currentCouponCode = shopCoupons[group.shop?.id] || "";
                     const selectedCoupon = shopCouponsList.find((c: any) => c.code === currentCouponCode);
+                    const calcShop = calculatedData?.shops?.find(
+                      (s: any) => String(s.shop_id) === String(group.shop?.id),
+                    );
+                    const resolvedShopName =
+                      group.shop?.shop_name ||
+                      group.shop?.name ||
+                      calcShop?.shop_name ||
+                      "Cửa hàng MeeMart";
 
                     return (
                       <div key={group.shop?.id || "unknown"} className="space-y-3 pb-3 border-b border-gray-100 dark:border-slate-700/60 last:border-0 last:pb-0">
                         <div className="flex items-center gap-1.5 pb-1">
                           <Store className="text-[#ee4d2d] w-4 h-4 shrink-0" />
                           <h4 className="text-xs font-bold uppercase tracking-tight text-[#ee4d2d] truncate">
-                            {group.shop?.shop_name || group.shop?.name || "MeeMart Official"}
+                            {resolvedShopName}
                           </h4>
                         </div>
                         {group.items.map((item: any) => {
@@ -1256,7 +1386,7 @@ const CheckoutPage = () => {
                                   {shopCouponsList.map((c: any) => (
                                     <li
                                       key={c.id}
-                                      onClick={() => { setShopCoupons(prev => ({ ...prev, [group.shop?.id]: c.code })); setOpenShopCouponDropdownId(null); }}
+                                      onClick={() => { handleSelectShopVoucher(group.shop?.id, c); setOpenShopCouponDropdownId(null); }}
                                       className={`px-3 py-2 rounded-xs cursor-pointer flex flex-col transition-colors mt-0.5 ${c.code === currentCouponCode ? 'bg-[#fef0ed] text-[#ee4d2d] font-semibold' : 'hover:bg-gray-50 dark:hover:bg-slate-700/60 text-gray-700 dark:text-slate-200'}`}
                                     >
                                       <span className="font-bold uppercase tracking-wider">{c.code}</span>

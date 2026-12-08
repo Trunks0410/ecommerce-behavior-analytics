@@ -104,7 +104,11 @@ const VoucherCenterPage: React.FC = () => {
             {v.max_discount ? ` (${t("voucher_maximum")} ${formatPrice(v.max_discount)})` : ""}
           </div>
           <div className="text-xs mt-2 font-bold opacity-75">
-            {t("voucher_minimum_order")} {formatPrice(v.min_order_amount)}
+            {v.code === "MEEMART50K"
+              ? "Đơn đầu tiên · Không yêu cầu đơn tối thiểu"
+              : Number(v.min_order_amount) > 0
+                ? `${t("voucher_minimum_order")} ${formatPrice(v.min_order_amount)}`
+                : "Không yêu cầu đơn tối thiểu"}
           </div>
           {v.usage_limit && (
             <div className="text-xs mt-1 font-semibold opacity-60 flex items-center gap-1">

@@ -40,7 +40,7 @@ const API_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8088";
 
 const Header = () => {
   const user = useAppSelector((state) => state.auth.user);
-  const itemCount = useAppSelector((state) => state.cart.itemCount);
+  const reduxItemCount = useAppSelector((state) => state.cart.itemCount);
   const { isAuthenticated, handleLogout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -106,6 +106,10 @@ const Header = () => {
   };
 
   const { data: cartData } = useCart();
+  const cartItemsCount = cartData?.items
+    ? cartData.items.reduce((sum: number, item: any) => sum + Number(item.quantity || 1), 0)
+    : 0;
+  const itemCount = cartData?.items ? cartItemsCount : reduxItemCount;
   const latestCartItems = cartData?.items
     ? [...cartData.items].reverse().slice(0, 5)
     : [];

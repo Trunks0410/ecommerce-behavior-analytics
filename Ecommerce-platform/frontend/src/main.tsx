@@ -1,6 +1,12 @@
 import { createRoot } from "react-dom/client";
 import "@/app/styles/style.css";
 
+// Tự động reload khi gặp lỗi tải chunk cũ sau khi deploy bản build mới
+window.addEventListener("vite:preloadError", (event) => {
+  event.preventDefault();
+  window.location.reload();
+});
+
 import App from "./app/App";
 
 import { BrowserRouter } from "react-router-dom";

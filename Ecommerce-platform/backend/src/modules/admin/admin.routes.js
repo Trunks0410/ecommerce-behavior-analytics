@@ -1,7 +1,7 @@
 import express from "express";
 import adminController from "./admin.controller.js";
 import iamRouter from "../iam/iam.routes.js";
-import { verifyToken, requirePermission } from "../../core/middleware/auth.js";
+import { verifyToken, requirePermission, requireAnyPermission } from "../../core/middleware/auth.js";
 import upload from "../../core/middleware/upload.js";
 
 const router = express.Router();
@@ -24,6 +24,8 @@ router.get("/shops", requirePermission("shop:read"), adminController.getAllShops
 router.get("/shops/pending", requirePermission("shop:read"), adminController.getPendingShops);
 router.put("/shops/:id/approve", requirePermission("shop:approve"), adminController.approveShop);
 router.put("/shops/:id/reject", requirePermission("shop:reject"), adminController.rejectShop);
+router.put("/shops/:id/lock", requireAnyPermission(["shop:lock", "shop:approve"]), adminController.lockShop);
+router.put("/shops/:id/unlock", requireAnyPermission(["shop:unlock", "shop:approve"]), adminController.unlockShop);
 
 // ---- 3. Cấu hình hệ thống & Danh mục ----
 router.get("/settings", requirePermission("system:settings:read"), adminController.getSystemSettings);

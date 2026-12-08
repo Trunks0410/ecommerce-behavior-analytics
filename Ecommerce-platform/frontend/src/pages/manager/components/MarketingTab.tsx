@@ -13,6 +13,7 @@ import {
   useCreateCampaign,
   useCategories,
 } from "@/hooks/useManager";
+import { CurrencyInput } from "@/shared/components/ui/CurrencyInput";
 
 interface MarketingTabProps {
   addNotification: (msg: string) => void;
@@ -266,14 +267,14 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
                 <label className="text-xs font-black uppercase tracking-wider block mb-2">
                   {newVoucher.discount_type === "PERCENT" ? "Mức giảm (%)" : "Mức giảm (VNĐ)"}
                 </label>
-                <input
-                  type="number"
-                  placeholder={newVoucher.discount_type === "PERCENT" ? "Ví dụ: 10" : "Ví dụ: 50000"}
+                <CurrencyInput
+                  formatCurrency={newVoucher.discount_type !== "PERCENT"}
+                  placeholder={newVoucher.discount_type === "PERCENT" ? "Ví dụ: 10" : "Ví dụ: 50.000"}
                   value={newVoucher.discount_value}
-                  onChange={(e) =>
+                  onValueChange={(val) =>
                     setNewVoucher({
                       ...newVoucher,
-                      discount_value: e.target.value,
+                      discount_value: val,
                     })
                   }
                   className="w-full bg-gray-50 border-2 border-black rounded-xl p-3 text-xs font-bold"
@@ -283,15 +284,14 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
                 <label className="text-xs font-black uppercase tracking-wider block mb-2">
                   Giảm tối đa (VNĐ)
                 </label>
-                <input
-                  type="number"
-                  placeholder="Chỉ dùng cho % (Ví dụ: 50000)"
+                <CurrencyInput
+                  placeholder="Chỉ dùng cho % (Ví dụ: 50.000)"
                   disabled={newVoucher.discount_type !== "PERCENT"}
                   value={newVoucher.max_discount}
-                  onChange={(e) =>
+                  onValueChange={(val) =>
                     setNewVoucher({
                       ...newVoucher,
-                      max_discount: e.target.value,
+                      max_discount: val,
                     })
                   }
                   className="w-full bg-gray-50 border-2 border-black rounded-xl p-3 text-xs font-bold disabled:opacity-50 disabled:bg-gray-200"
@@ -304,14 +304,13 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
                 <label className="text-xs font-black uppercase tracking-wider block mb-2">
                   Đơn tối thiểu (VNĐ)
                 </label>
-                <input
-                  type="number"
-                  placeholder="Ví dụ: 100000"
+                <CurrencyInput
+                  placeholder="Ví dụ: 100.000"
                   value={newVoucher.min_order_amount}
-                  onChange={(e) =>
+                  onValueChange={(val) =>
                     setNewVoucher({
                       ...newVoucher,
-                      min_order_amount: e.target.value,
+                      min_order_amount: val,
                     })
                   }
                   className="w-full bg-gray-50 border-2 border-black rounded-xl p-3 text-xs font-bold"
@@ -406,7 +405,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
 
           <div className="pt-6 border-t border-dashed border-gray-200 flex-grow animate-in fade-in">
             <h4 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-3">
-              Vouchers toàn sàn từ Database
+              Vouchers toàn sàn
             </h4>
             {isVouchersLoading ? (
               <div className="flex justify-center py-6">

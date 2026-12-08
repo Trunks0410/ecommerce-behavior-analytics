@@ -10,6 +10,10 @@ import {
    Check,
    Trash2,
    Loader2,
+   Edit3,
+   Eye,
+   EyeOff,
+   X,
 } from 'lucide-react';
 import { adminService } from '@/services/adminService';
 
@@ -25,7 +29,13 @@ export const SettingsTab = ({ showToast, showConfirm }: SettingsTabProps) => {
    const [editValues, setEditValues] = useState<Record<string, string>>({});
    const [savingKey, setSavingKey] = useState<string | null>(null);
    const [showCatForm, setShowCatForm] = useState(false);
-   const [catForm, setCatForm] = useState({ name: '', description: '' });
+   const [editingCatId, setEditingCatId] = useState<number | null>(null);
+   const [catForm, setCatForm] = useState<{ name: string; description: string; parent_id: string; is_active: boolean }>({
+      name: '',
+      description: '',
+      parent_id: '',
+      is_active: true,
+   });
 
    const fetchAll = useCallback(async () => {
       setLoading(true);
@@ -62,16 +72,54 @@ export const SettingsTab = ({ showToast, showConfirm }: SettingsTabProps) => {
       }
    };
 
-   const handleCreateCategory = async () => {
-      if (!catForm.name) return showToast("Tên danh mục là bắt buộc", "error");
+   const resetCatForm = () => {
+      setCatForm({ name: '', description: '', parent_id: '', is_active: true });
+      setEditingCatId(null);
+      setShowCatForm(false);
+   };
+
+   const handleSaveCategory = async () => {
+      if (!catForm.name.trim()) return showToast("Tên danh mục là bắt buộc", "error");
       try {
-         await adminService.createCategory({ name: catForm.name, description: catForm.description });
-         setCatForm({ name: '', description: '' });
-         setShowCatForm(false);
-         showToast("Tạo danh mục thành công!", "success");
+         const payload = {
+            name: catForm.name.trim(),
+            description: catForm.description.trim(),
+            parent_id: catForm.parent_id ? Number(catForm.parent_id) : null,
+            is_active: catForm.is_active ? 1 : 0,
+         };
+         if (editingCatId) {
+            await adminService.updateCategory(editingCatId, payload);
+            showToast("Cập nhật danh mục thành công!", "success");
+         } else {
+            await adminService.createCategory(payload);
+            showToast("Tạo danh mục thành công!", "success");
+         }
+         resetCatForm();
          fetchAll();
       } catch (e: any) {
-         showToast(e.response?.data?.message || "Lỗi tạo danh mục", "error");
+         showToast(e.response?.data?.message || "Lỗi lưu danh mục", "error");
+      }
+   };
+
+   const handleEditCategory = (cat: any) => {
+      setEditingCatId(Number(cat.id));
+      setCatForm({
+         name: cat.name || '',
+         description: cat.description || '',
+         parent_id: cat.parent_id ? String(cat.parent_id) : '',
+         is_active: cat.is_active !== false && cat.is_active !== 0,
+      });
+      setShowCatForm(true);
+   };
+
+   const handleToggleCategoryActive = async (cat: any) => {
+      const nextActive = !(cat.is_active !== false && cat.is_active !== 0);
+      try {
+         await adminService.updateCategory(cat.id, { is_active: nextActive ? 1 : 0 });
+         showToast(nextActive ? "Đã kích hoạt danh mục!" : "Đã ẩn danh mục!", "success");
+         fetchAll();
+      } catch (e: any) {
+         showToast(e.response?.data?.message || "Lỗi cập nhật trạng thái danh mục", "error");
       }
    };
 
@@ -190,31 +238,69 @@ export const SettingsTab = ({ showToast, showConfirm }: SettingsTabProps) => {
             </div>
          </div>
 
-         {/* Danh mục sản phẩm */}
+         {/* Ngành hàng & Danh mục toàn sàn */}
          <div className="bg-white border-2 border-black rounded-[2rem] p-8 shadow-sm">
-            <div className="flex justify-between items-center mb-8">
-               <h3 className="text-lg font-black uppercase tracking-tighter flex items-center gap-3">
-                  <FolderTree size={20} /> Danh mục sản phẩm gốc
-               </h3>
+            <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
+               <div>
+                  <h3 className="text-lg font-black uppercase tracking-tighter flex items-center gap-3">
+                     <FolderTree size={20} /> Quản lý Ngành hàng & Danh mục toàn sàn
+                  </h3>
+                  <p className="text-xs font-bold text-gray-400 mt-1">
+                     Cấp 1 là Ngành hàng chính của Shop; các cấp con bên dưới là Danh mục sản phẩm.
+                  </p>
+               </div>
                <button
-                  onClick={() => setShowCatForm(!showCatForm)}
-                  className="px-6 py-3 border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest bg-black text-white hover:bg-red-600 transition-all shadow-subtle active:translate-x-[2px] active:translate-y-[2px] active:shadow-none flex items-center gap-2"
+                  onClick={() => {
+                     if (showCatForm && !editingCatId) {
+                        resetCatForm();
+                     } else {
+                        setEditingCatId(null);
+                        setCatForm({ name: '', description: '', parent_id: '', is_active: true });
+                        setShowCatForm(true);
+                     }
+                  }}
+                  className="px-6 py-3 border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest bg-black text-white hover:bg-red-600 transition-all shadow-subtle active:translate-x-[2px] active:translate-y-[2px] active:shadow-none flex items-center gap-2 whitespace-nowrap"
                >
-                  <Plus size={14} /> Thêm danh mục
+                  <Plus size={14} /> Thêm ngành hàng / danh mục
                </button>
             </div>
 
             {showCatForm && (
-               <div className="mb-8 p-6 bg-gray-50 border-2 border-black/10 rounded-2xl space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
+               <div className="mb-8 p-6 bg-gray-50 border-2 border-black rounded-2xl space-y-4">
+                  <div className="flex items-center justify-between">
+                     <h4 className="text-sm font-black uppercase">
+                        {editingCatId ? "Chỉnh sửa ngành hàng / danh mục" : "Thêm mới ngành hàng / danh mục"}
+                     </h4>
+                     <button onClick={resetCatForm} className="p-1.5 rounded-lg hover:bg-gray-200 text-gray-500">
+                        <X size={16} />
+                     </button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                      <div>
-                        <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">Tên danh mục *</label>
+                        <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">Tên *</label>
                         <input
                            type="text" value={catForm.name}
                            onChange={e => setCatForm({ ...catForm, name: e.target.value })}
-                           placeholder="VD: Áo, Quần, Đầm..."
-                           className="w-full border-2 border-black rounded-xl px-4 py-3 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-red-500/10"
+                           placeholder="VD: Thời trang Nam, Áo thun..."
+                           className="w-full border-2 border-black rounded-xl px-4 py-3 font-bold text-sm bg-white focus:outline-none focus:ring-4 focus:ring-red-500/10"
                         />
+                     </div>
+                     <div>
+                        <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">Thuộc ngành hàng / danh mục cha</label>
+                        <select
+                           value={catForm.parent_id}
+                           onChange={e => setCatForm({ ...catForm, parent_id: e.target.value })}
+                           className="w-full border-2 border-black rounded-xl px-4 py-3 font-bold text-sm bg-white focus:outline-none focus:ring-4 focus:ring-red-500/10"
+                        >
+                           <option value="">-- Ngành hàng gốc (Cấp 1) --</option>
+                           {categories
+                              .filter((c: any) => Number(c.id) !== Number(editingCatId))
+                              .map((c: any) => (
+                                 <option key={c.id} value={c.id}>
+                                    {c.parent_id ? `↳ ${c.name}` : `[Ngành hàng] ${c.name}`}
+                                 </option>
+                              ))}
+                        </select>
                      </div>
                      <div>
                         <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">Mô tả</label>
@@ -222,37 +308,143 @@ export const SettingsTab = ({ showToast, showConfirm }: SettingsTabProps) => {
                            type="text" value={catForm.description}
                            onChange={e => setCatForm({ ...catForm, description: e.target.value })}
                            placeholder="Mô tả ngắn"
-                           className="w-full border-2 border-black rounded-xl px-4 py-3 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-red-500/10"
+                           className="w-full border-2 border-black rounded-xl px-4 py-3 font-bold text-sm bg-white focus:outline-none focus:ring-4 focus:ring-red-500/10"
                         />
                      </div>
                   </div>
-                  <button onClick={handleCreateCategory} className="px-6 py-2.5 border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest bg-red-600 text-white hover:bg-red-700 transition-all flex items-center gap-2">
-                     <Check size={12} /> Tạo
-                  </button>
+                  <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
+                     <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
+                        <input
+                           type="checkbox"
+                           checked={catForm.is_active}
+                           onChange={e => setCatForm({ ...catForm, is_active: e.target.checked })}
+                           className="w-4 h-4 accent-black"
+                        />
+                        Đang kích hoạt (hiển thị toàn sàn)
+                     </label>
+                     <div className="flex gap-3">
+                        <button onClick={handleSaveCategory} className="px-6 py-2.5 border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest bg-red-600 text-white hover:bg-red-700 transition-all flex items-center gap-2 whitespace-nowrap">
+                           <Check size={12} /> {editingCatId ? "Lưu thay đổi" : "Tạo mới"}
+                        </button>
+                        <button onClick={resetCatForm} className="px-5 py-2.5 border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest bg-white hover:bg-gray-100 transition-all whitespace-nowrap">
+                           Hủy
+                        </button>
+                     </div>
+                  </div>
                </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-               {categories.filter((c: any) => !c.parent_id).map((cat: any) => (
-                  <div key={cat.id} className="border-2 border-black/10 rounded-2xl p-5 flex items-center justify-between hover:border-black transition-all group">
-                     <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center text-red-600 font-black border-2 border-black/5">
-                           {cat.name[0]}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+               {categories.filter((c: any) => !c.parent_id).map((root: any) => {
+                  const directChildren = categories.filter((c: any) => Number(c.parent_id) === Number(root.id));
+                  const rootActive = root.is_active !== false && root.is_active !== 0;
+                  return (
+                     <div key={root.id} className={`border-2 rounded-2xl p-5 transition-all ${rootActive ? 'border-black/20 hover:border-black bg-white' : 'border-dashed border-gray-300 bg-gray-50 opacity-75'}`}>
+                        <div className="flex items-center justify-between gap-3 pb-3 border-b border-black/10">
+                           <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center text-red-600 font-black border-2 border-black/10 shrink-0">
+                                 {root.name[0]}
+                              </div>
+                              <div className="min-w-0">
+                                 <div className="flex items-center gap-2 flex-wrap">
+                                    <p className="text-sm font-black truncate">{root.name}</p>
+                                    <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${rootActive ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'}`}>
+                                       {rootActive ? 'Ngành hàng' : 'Đang ẩn'}
+                                    </span>
+                                 </div>
+                                 <p className="text-xs text-gray-400 font-bold truncate">{root.slug}</p>
+                              </div>
+                           </div>
+                           <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                 onClick={() => {
+                                    setEditingCatId(null);
+                                    setCatForm({ name: '', description: '', parent_id: String(root.id), is_active: true });
+                                    setShowCatForm(true);
+                                 }}
+                                 className="p-2 rounded-xl text-gray-500 hover:text-black hover:bg-gray-100 transition-all"
+                                 title="Thêm danh mục con vào ngành hàng này"
+                              >
+                                 <Plus size={14} />
+                              </button>
+                              <button
+                                 onClick={() => handleEditCategory(root)}
+                                 className="p-2 rounded-xl text-gray-500 hover:text-blue-600 hover:bg-blue-50 transition-all"
+                                 title="Sửa ngành hàng"
+                              >
+                                 <Edit3 size={14} />
+                              </button>
+                              <button
+                                 onClick={() => handleToggleCategoryActive(root)}
+                                 className="p-2 rounded-xl text-gray-500 hover:text-amber-600 hover:bg-amber-50 transition-all"
+                                 title={rootActive ? "Ẩn ngành hàng" : "Kích hoạt ngành hàng"}
+                              >
+                                 {rootActive ? <Eye size={14} /> : <EyeOff size={14} />}
+                              </button>
+                              <button
+                                 onClick={() => handleDeleteCategory(root.id)}
+                                 className="p-2 rounded-xl text-gray-400 hover:text-red-600 hover:bg-red-50 transition-all"
+                                 title="Xóa ngành hàng"
+                              >
+                                 <Trash2 size={14} />
+                              </button>
+                           </div>
                         </div>
-                        <div>
-                           <p className="text-sm font-black">{cat.name}</p>
-                           <p className="text-xs text-gray-400 font-bold">{cat.slug}</p>
+
+                        <div className="mt-3 space-y-1.5">
+                           {directChildren.length === 0 ? (
+                              <p className="text-xs text-gray-400 italic">Chưa có danh mục con.</p>
+                           ) : (
+                              directChildren.map((child: any) => {
+                                 const grandChildren = categories.filter((gc: any) => Number(gc.parent_id) === Number(child.id));
+                                 const childActive = child.is_active !== false && child.is_active !== 0;
+                                 return (
+                                    <div key={child.id} className="space-y-1">
+                                       <div className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs ${childActive ? 'bg-gray-50' : 'bg-gray-100 opacity-60'}`}>
+                                          <span className="font-bold text-gray-800 truncate">
+                                             • {child.name} {!childActive && <em className="text-gray-400">(Ẩn)</em>}
+                                          </span>
+                                          <div className="flex items-center gap-1 shrink-0">
+                                             <button onClick={() => handleEditCategory(child)} className="p-1 text-gray-400 hover:text-blue-600" title="Sửa">
+                                                <Edit3 size={12} />
+                                             </button>
+                                             <button onClick={() => handleToggleCategoryActive(child)} className="p-1 text-gray-400 hover:text-amber-600" title={childActive ? "Ẩn" : "Hiện"}>
+                                                {childActive ? <Eye size={12} /> : <EyeOff size={12} />}
+                                             </button>
+                                             <button onClick={() => handleDeleteCategory(child.id)} className="p-1 text-gray-400 hover:text-red-600" title="Xóa">
+                                                <Trash2 size={12} />
+                                             </button>
+                                          </div>
+                                       </div>
+                                       {grandChildren.map((gc: any) => {
+                                          const gcActive = gc.is_active !== false && gc.is_active !== 0;
+                                          return (
+                                             <div key={gc.id} className={`ml-5 flex items-center justify-between px-3 py-1.5 rounded-lg text-[11px] ${gcActive ? 'bg-gray-50/70' : 'bg-gray-100 opacity-60'}`}>
+                                                <span className="font-semibold text-gray-600 truncate">
+                                                   ↳ {gc.name} {!gcActive && <em className="text-gray-400">(Ẩn)</em>}
+                                                </span>
+                                                <div className="flex items-center gap-1 shrink-0">
+                                                   <button onClick={() => handleEditCategory(gc)} className="p-1 text-gray-400 hover:text-blue-600" title="Sửa">
+                                                      <Edit3 size={11} />
+                                                   </button>
+                                                   <button onClick={() => handleToggleCategoryActive(gc)} className="p-1 text-gray-400 hover:text-amber-600" title={gcActive ? "Ẩn" : "Hiện"}>
+                                                      {gcActive ? <Eye size={11} /> : <EyeOff size={11} />}
+                                                   </button>
+                                                   <button onClick={() => handleDeleteCategory(gc.id)} className="p-1 text-gray-400 hover:text-red-600" title="Xóa">
+                                                      <Trash2 size={11} />
+                                                   </button>
+                                                </div>
+                                             </div>
+                                          );
+                                       })}
+                                    </div>
+                                 );
+                              })
+                           )}
                         </div>
                      </div>
-                     <button
-                        onClick={() => handleDeleteCategory(cat.id)}
-                        className="p-2 rounded-xl text-gray-300 hover:text-red-600 hover:bg-red-50 transition-all opacity-0 group-hover:opacity-100"
-                        title="Xóa danh mục"
-                     >
-                        <Trash2 size={14} />
-                     </button>
-                  </div>
-               ))}
+                  );
+               })}
             </div>
          </div>
       </div>

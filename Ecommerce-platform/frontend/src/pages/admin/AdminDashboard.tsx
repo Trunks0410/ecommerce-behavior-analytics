@@ -22,7 +22,8 @@ import {
    LogOut,
    ChevronDown,
    Globe,
-   BookOpen
+   BookOpen,
+   Package
 } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -50,15 +51,32 @@ import { ShippingPartnersTab } from './components/ShippingPartnersTab';
 import { IamTab } from './components/IamTab';
 import { WebsiteContentTab } from './components/WebsiteContentTab';
 import { AdminBlogsTab } from './components/AdminBlogsTab';
+import { ProductApprovalTab } from './components/ProductApprovalTab';
 
 // ============================================================
 // ADMIN DASHBOARD (Chuẩn mực Operate Mode theo AGENTS.md)
 // ============================================================
 
+const resolveAdminTab = (rawTab: string | null): string => {
+   const aliasMap: Record<string, string> = {
+      payouts: "withdrawal_logs",
+      shops: "vendors",
+      returns: "disputes",
+      orders: "reconciliation",
+   };
+   const key = rawTab || "users";
+   return aliasMap[key] || key;
+};
+
 export const AdminDashboard = () => {
    const [searchParams, setSearchParams] = useSearchParams();
-   const initialTab = searchParams.get('tab') || 'users';
+   const initialTab = resolveAdminTab(searchParams.get('tab'));
    const [activeTab, setActiveTab] = useState(initialTab);
+
+   useEffect(() => {
+      const nextTab = resolveAdminTab(searchParams.get('tab'));
+      setActiveTab((prev) => (prev !== nextTab ? nextTab : prev));
+   }, [searchParams]);
    const [showUserDropdown, setShowUserDropdown] = useState(false);
    const [showAdminProfileModal, setShowAdminProfileModal] = useState(false);
    const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -247,6 +265,7 @@ export const AdminDashboard = () => {
       { id: "users", label: "Quản lý Tài khoản", icon: <Users size={18} /> },
       { id: "iam", label: "Phân quyền IAM", icon: <Shield size={18} /> },
       { id: "vendors", label: "Duyệt gian hàng", icon: <Store size={18} /> },
+      { id: "products", label: "Phê duyệt sản phẩm", icon: <Package size={18} /> },
       { id: "shipping_partners", label: "Đối tác vận chuyển", icon: <Truck size={18} /> },
       { id: "disputes", label: "Giải quyết khiếu nại", icon: <AlertCircle size={18} /> },
       { id: "shop_wallets", label: "Quản lý ví Shop", icon: <Wallet size={18} /> },
@@ -279,7 +298,7 @@ export const AdminDashboard = () => {
          `}>
             {/* Header thương hiệu */}
             <div className="p-5 border-b border-slate-700/60 flex items-center justify-between">
-               <Link to="/admin" className="flex items-center gap-3 group" onClick={() => setIsSidebarOpen(false)}>
+               <a href="/admin" className="flex items-center gap-3 group" onClick={() => setIsSidebarOpen(false)}>
                   <div className="bg-white rounded-xl px-2 py-1 shadow-xs shrink-0 flex items-center justify-center">
                      <img src="/logo-meemart.png" alt="MeeMart" className="h-7 w-auto object-contain" />
                   </div>
@@ -291,7 +310,7 @@ export const AdminDashboard = () => {
                         Cổng quản trị sàn TMĐT
                      </span>
                   </div>
-               </Link>
+               </a>
 
                {/* Nút đóng menu trên mobile */}
                <button
@@ -480,6 +499,7 @@ export const AdminDashboard = () => {
                {activeTab === "users" && <UserTab showToast={showToast} showConfirm={showConfirm} />}
                {activeTab === "iam" && <IamTab showToast={showToast} showConfirm={showConfirm} />}
                {activeTab === "vendors" && <VendorTab showToast={showToast} showConfirm={showConfirm} />}
+               {activeTab === "products" && <ProductApprovalTab showToast={showToast} />}
                {activeTab === "settings" && <SettingsTab showToast={showToast} showConfirm={showConfirm} />}
                {activeTab === "shipping_partners" && <ShippingPartnersTab showToast={showToast} showConfirm={showConfirm} />}
                {activeTab === "finance" && <FinanceTab />}

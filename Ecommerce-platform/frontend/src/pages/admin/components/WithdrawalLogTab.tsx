@@ -240,12 +240,12 @@ export const WithdrawalLogTab = ({ showToast }: WithdrawalLogTabProps) => {
                <table className="w-full text-left border-collapse">
                   <thead>
                      <tr className="border-b-2 border-black bg-gray-50 text-xs font-black uppercase tracking-widest text-black">
-                        <th className="p-4 md:p-6 w-36">Thời gian yêu cầu</th>
-                        <th className="p-4 md:p-6 w-56">Gian hàng / Vendor</th>
-                        <th className="p-4 md:p-6 w-40">Số tiền rút</th>
-                        <th className="p-4 md:p-6">Thông tin ngân hàng</th>
-                        <th className="p-4 md:p-6 w-36">Trạng thái</th>
-                        <th className="p-4 md:p-6 w-24 text-center">Tác vụ</th>
+                        <th className="p-4 md:p-6 whitespace-nowrap">Thời gian yêu cầu</th>
+                        <th className="p-4 md:p-6 whitespace-nowrap">Gian hàng / Vendor</th>
+                        <th className="p-4 md:p-6 whitespace-nowrap">Số tiền rút</th>
+                        <th className="p-4 md:p-6 whitespace-nowrap">Thông tin ngân hàng</th>
+                        <th className="p-4 md:p-6 whitespace-nowrap">Trạng thái</th>
+                        <th className="p-4 md:p-6 whitespace-nowrap text-center">Tác vụ</th>
                      </tr>
                   </thead>
                   <tbody className="divide-y divide-black/5 text-xs text-black">
@@ -306,13 +306,14 @@ export const WithdrawalLogTab = ({ showToast }: WithdrawalLogTabProps) => {
                                        {status.label}
                                     </span>
                                  </td>
-                                 <td className="p-4 md:p-6 text-center">
+                                 <td className="p-4 md:p-6 text-center whitespace-nowrap">
                                     <button
                                        onClick={() => setSelectedPayout(log)}
-                                       className="inline-flex items-center gap-1 px-3 py-1.5 border-2 border-black rounded-lg font-black text-xs uppercase tracking-wider bg-white hover:bg-black hover:text-white transition-all shadow-subtle active:translate-y-[1px]"
+                                       className="inline-flex items-center gap-1.5 px-3 py-1.5 border-2 border-black rounded-lg font-black text-xs uppercase tracking-wider bg-white hover:bg-black hover:text-white transition-all shadow-subtle active:translate-y-[1px] whitespace-nowrap shrink-0 cursor-pointer"
                                        title="Xem chi tiết kỹ thuật"
                                     >
-                                       <Info size={12} /> Chi tiết
+                                       <Info size={12} className="shrink-0" />
+                                       <span>Chi tiết</span>
                                     </button>
                                  </td>
                               </tr>

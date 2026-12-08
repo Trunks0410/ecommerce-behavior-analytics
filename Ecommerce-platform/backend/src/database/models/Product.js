@@ -20,6 +20,7 @@ export default (sequelize, DataTypes) => {
       name: { type: DataTypes.STRING(300), allowNull: false },
       slug: { type: DataTypes.STRING(350), unique: true, allowNull: true },
       description: { type: DataTypes.TEXT, allowNull: true },
+      highlights: { type: DataTypes.TEXT, allowNull: true },
       price: { type: DataTypes.DECIMAL(15, 2), allowNull: false, defaultValue: 0 },
       sale_price: { type: DataTypes.DECIMAL(15, 2), allowNull: true },
       sold_count: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },

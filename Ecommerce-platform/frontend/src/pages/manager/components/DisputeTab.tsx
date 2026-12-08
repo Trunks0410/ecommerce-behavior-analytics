@@ -114,7 +114,7 @@ export const DisputeTab: React.FC<DisputeTabProps> = ({ addNotification }) => {
             Xử lý tranh chấp & khiếu nại
           </h2>
           <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mt-1">
-            Giải quyết yêu cầu hoàn tiền hoặc trả hàng từ Database
+            Giải quyết yêu cầu hoàn tiền hoặc trả hàng
           </p>
         </div>
         {/* Search bar */}

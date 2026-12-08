@@ -6,6 +6,10 @@ export interface ShopRegistrationData {
   phone: string;
   address: string;
   industry: string;
+  primary_industry_id?: number | null;
+  secondary_industry_ids?: number[];
+  allowed_industry_ids?: number[];
+  secondary_industries?: string[];
   description?: string;
   pickupProvince?: string;
   pickupDistrict?: string;
@@ -38,6 +42,7 @@ export interface ProductData {
   category_id: number;
   brand_id?: number;
   description?: string;
+  highlights?: string;
   price: number;
   sale_price?: number;
   gender?: string;
@@ -46,6 +51,7 @@ export interface ProductData {
   is_new?: boolean;
   is_featured?: boolean;
   variants?: Array<{
+    sku?: string;
     size: string;
     color: string;
     color_hex?: string;
@@ -112,6 +118,12 @@ export const vendorService = {
     return response.data;
   },
 
+  // Lấy danh sách sản phẩm được yêu thích nhất của shop
+  getMostFavoritedProducts: async () => {
+    const response = await axiosClient.get("/shops/my-shop/favorited-products");
+    return response.data;
+  },
+
   // Xác nhận đơn hàng (PENDING -> CONFIRMED)
   confirmOrder: async (orderId: number | string) => {
     const response = await axiosClient.patch(`/orders/${orderId}/status`, { status: "CONFIRMED" });
@@ -162,13 +174,18 @@ export const vendorService = {
     return response.data;
   },
 
+  updateVoucher: async (id: number | string, data: Partial<VoucherData>) => {
+    const response = await axiosClient.put(`/shops/my-shop/vouchers/${id}`, data);
+    return response.data;
+  },
+
   deleteVoucher: async (id: number | string) => {
     const response = await axiosClient.delete(`/shops/my-shop/vouchers/${id}`);
     return response.data;
   },
 
   getShopVouchers: async (shopId: number | string) => {
-    const response = await publicAxios.get(`/shops/${shopId}/vouchers`);
+    const response = await axiosClient.get(`/shops/${shopId}/vouchers`);
     return response.data;
   },
 
@@ -231,7 +248,7 @@ export const vendorService = {
   },
 
   // Tạo yêu cầu rút tiền
-  requestWithdrawal: async (data: { amount: number; bank_name: string; account_number: string; account_name: string }) => {
+  requestWithdrawal: async (data: { amount: number; bank_name: string; account_number: string; account_name: string; note?: string }) => {
     const response = await axiosClient.post("/shops/my-shop/withdraw", data);
     return response.data;
   },

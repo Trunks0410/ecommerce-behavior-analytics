@@ -9,6 +9,9 @@ const VerifyOTP = () => {
   const email = searchParams.get("email") || "";
   const [otpValues, setOtpValues] = useState(["", "", "", "", "", ""]);
   const [loading, setLoading] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendCountdown, setResendCountdown] = useState(0);
+  const [resendMessage, setResendMessage] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -18,6 +21,14 @@ const VerifyOTP = () => {
       navigate("/auth/register");
     }
   }, [email, navigate]);
+
+  useEffect(() => {
+    if (resendCountdown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCountdown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCountdown]);
 
   const handleInputChange = (index: number, value: string) => {
     if (value.length > 1) {
@@ -82,6 +93,32 @@ const VerifyOTP = () => {
     }
   };
 
+  const handleResendOtp = async () => {
+    if (!email || resendLoading || resendCountdown > 0) return;
+    setError("");
+    setResendMessage("");
+    setResendLoading(true);
+
+    try {
+      const response = await publicAxios.post("/auth/resend-otp", { email });
+      if (response.status === 200) {
+        setResendMessage(response.data?.message || "Mã OTP mới đã được gửi đến email của bạn.");
+        setResendCountdown(60);
+        setOtpValues(["", "", "", "", "", ""]);
+        inputRefs.current[0]?.focus();
+      } else {
+        setError(response.data?.message || "Không thể gửi lại mã OTP!");
+      }
+    } catch (err: any) {
+      setError(
+        err.response?.data?.message ||
+          "Không thể gửi lại mã OTP. Vui lòng thử lại sau!"
+      );
+    } finally {
+      setResendLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-[#faf9f6]">
       <main className="flex-grow flex flex-col items-center justify-center p-6">
@@ -104,6 +141,12 @@ const VerifyOTP = () => {
             {error && (
               <div className="mb-6 p-4 bg-red-50 border-2 border-red-600 text-red-700 text-sm font-bold shadow-[4px_4px_0px_0px_rgba(220,38,38,1)] rounded-xl">
                 {error}
+              </div>
+            )}
+
+            {resendMessage && (
+              <div className="mb-6 p-4 bg-emerald-50 border-2 border-emerald-600 text-emerald-700 text-sm font-bold rounded-xl">
+                {resendMessage}
               </div>
             )}
 
@@ -152,10 +195,19 @@ const VerifyOTP = () => {
                   </p>
                   <button
                     type="button"
-                    className="text-xs font-black text-black mt-2 hover:underline uppercase tracking-tighter"
-                    onClick={() => alert("Chức năng gửi lại mã đang phát triển")}
+                    disabled={resendLoading || resendCountdown > 0}
+                    className={`text-xs font-black mt-2 uppercase tracking-tighter transition-colors ${
+                      resendLoading || resendCountdown > 0
+                        ? "text-gray-400 cursor-not-allowed"
+                        : "text-black hover:underline cursor-pointer"
+                    }`}
+                    onClick={handleResendOtp}
                   >
-                    Gửi lại mã xác thực
+                    {resendLoading
+                      ? "Đang gửi lại mã..."
+                      : resendCountdown > 0
+                      ? `Gửi lại mã xác thực (${resendCountdown}s)`
+                      : "Gửi lại mã xác thực"}
                   </button>
                 </div>
               </form>

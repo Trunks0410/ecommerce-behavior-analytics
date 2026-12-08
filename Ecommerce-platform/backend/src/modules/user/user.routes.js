@@ -31,7 +31,10 @@ router.get("/profile", verifyToken, userController.getUserProfile);
 router.put(
   "/edit-profile",
   verifyToken,
-  upload.single("avatar"),
+  upload.fields([
+    { name: "avatar", maxCount: 1 },
+    { name: "cover", maxCount: 1 },
+  ]),
   editLimiter,
   editProfileRules,
   userController.updateUserProfile,

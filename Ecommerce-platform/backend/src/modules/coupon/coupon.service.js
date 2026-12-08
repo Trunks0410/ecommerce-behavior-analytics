@@ -25,17 +25,23 @@ const getValidCoupons = async (userId) => {
 
   if (!userId) return coupons;
 
-  // Lấy danh sách các ID mã đã lưu của user
-  const savedCoupons = await UserCoupon.findAll({
-    where: { user_id: userId, is_used: false },
-    attributes: ['coupon_id']
+  // Lấy danh sách mã đã lưu (chưa dùng) và mã đã sử dụng của user
+  const userCoupons = await UserCoupon.findAll({
+    where: { user_id: userId },
+    attributes: ['coupon_id', 'is_used']
   });
-  const savedCouponIds = savedCoupons.map(sc => sc.coupon_id.toString());
+  const savedCouponIds = userCoupons
+    .filter(uc => !uc.is_used)
+    .map(uc => uc.coupon_id.toString());
+  const usedCouponIds = userCoupons
+    .filter(uc => Boolean(uc.is_used))
+    .map(uc => uc.coupon_id.toString());
 
-  // Thêm thuộc tính isSaved
+  // Thêm thuộc tính isSaved và isUsed
   return coupons.map(c => {
     const data = c.toJSON();
     data.isSaved = savedCouponIds.includes(c.id.toString());
+    data.isUsed = usedCouponIds.includes(c.id.toString());
     return data;
   });
 };

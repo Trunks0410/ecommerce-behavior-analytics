@@ -58,11 +58,11 @@ export const resolveNotificationTarget = (
     case "NEW_ORDER":
     case "ORDER_UPDATE":
       if (inVendorPortal) return "/vendor?tab=orders";
-      if (inAdminPortal) return "/admin?tab=orders";
+      if (inAdminPortal) return "/admin?tab=reconciliation";
       return "/orders";
     case "RETURN_REQUEST":
       if (inVendorPortal) return "/vendor?tab=returns";
-      if (inAdminPortal) return "/admin?tab=returns";
+      if (inAdminPortal) return "/admin?tab=disputes";
       return "/orders";
     case "PRODUCT_STATUS":
       if (inVendorPortal) return "/vendor?tab=products";
@@ -70,11 +70,11 @@ export const resolveNotificationTarget = (
       return null;
     case "SHOP_STATUS":
       if (inVendorPortal) return "/vendor?tab=overview";
-      if (inAdminPortal) return "/admin?tab=shops";
+      if (inAdminPortal) return "/admin?tab=vendors";
       return null;
     case "PAYOUT_STATUS":
       if (inVendorPortal) return "/vendor?tab=finance";
-      if (inAdminPortal) return "/admin?tab=payouts";
+      if (inAdminPortal) return "/admin?tab=withdrawal_logs";
       return null;
     case "NEW_COMMENT":
       if (inVendorPortal) return "/vendor?tab=interactions";

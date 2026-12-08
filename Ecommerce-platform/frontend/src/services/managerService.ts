@@ -13,8 +13,8 @@ export const managerService = {
     const response = await axiosClient.get("/manager/products/active");
     return response.data.data;
   },
-  updateProductStatus: async (id: number, status: string) => {
-    const response = await axiosClient.put(`/manager/products/${id}/status`, { status });
+  updateProductStatus: async (id: number, status: string, reason?: string) => {
+    const response = await axiosClient.put(`/manager/products/${id}/status`, { status, reason });
     return response.data.data;
   },
   getDisputes: async () => {

@@ -145,21 +145,51 @@ export const getGhnWards = async (districtId) => {
 export const resolveGhnAddress = async ({ province, district, ward, strict = false } = {}) => {
   try {
     const provinces = await getGhnProvinces();
+    const activeProvinces = provinces.filter((p) => p.Status === undefined || p.Status === 1);
+    const provincePool = activeProvinces.length > 0 ? activeProvinces : provinces;
     const matchedProvince =
-      findBestMatch(provinces, province, ["ProvinceName", "NameExtension"]) ||
-      (strict ? null : findBestMatch(provinces, "Hồ Chí Minh", ["ProvinceName", "NameExtension"]));
+      findBestMatch(provincePool, province, ["ProvinceName", "NameExtension"]) ||
+      (strict ? null : findBestMatch(provincePool, "Hồ Chí Minh", ["ProvinceName", "NameExtension"]));
     if (!matchedProvince) return null;
 
     const districts = await getGhnDistricts(matchedProvince.ProvinceID);
-    const matchedDistrict =
-      findBestMatch(districts, district, ["DistrictName", "NameExtension"]) ||
-      (strict ? null : districts[0]);
+    const activeDistricts = districts.filter(
+      (d) => (d.Status === undefined || d.Status === 1) && d.SupportType !== 0,
+    );
+    const districtPool = activeDistricts.length > 0 ? activeDistricts : districts;
+
+    let matchedDistrict = findBestMatch(districtPool, district, ["DistrictName", "NameExtension"]);
+    let matchedWard = null;
+
+    // Nếu không có tên quận/huyện (mô hình 2 cấp: Tỉnh -> Phường/Xã) nhưng có tên phường/xã,
+    // thử tìm quận/huyện đang hoạt động chứa phường/xã đó trước khi fallback
+    if (!matchedDistrict && ward && !strict) {
+      for (const cand of districtPool.slice(0, 12)) {
+        const candWards = await getGhnWards(cand.DistrictID).catch(() => []);
+        const activeCandWards = candWards.filter((w) => w.Status === undefined || w.Status === 1);
+        const wardPool = activeCandWards.length > 0 ? activeCandWards : candWards;
+        const foundWard = findBestMatch(wardPool, ward, ["WardName", "NameExtension"]);
+        if (foundWard) {
+          matchedDistrict = cand;
+          matchedWard = foundWard;
+          break;
+        }
+      }
+    }
+
+    if (!matchedDistrict) {
+      matchedDistrict = strict ? null : districtPool[0];
+    }
     if (!matchedDistrict) return null;
 
-    const wards = await getGhnWards(matchedDistrict.DistrictID);
-    const matchedWard =
-      findBestMatch(wards, ward, ["WardName", "NameExtension"]) ||
-      (strict ? null : wards[0]);
+    if (!matchedWard) {
+      const wards = await getGhnWards(matchedDistrict.DistrictID);
+      const activeWards = wards.filter((w) => w.Status === undefined || w.Status === 1);
+      const wardPool = activeWards.length > 0 ? activeWards : wards;
+      matchedWard =
+        findBestMatch(wardPool, ward, ["WardName", "NameExtension"]) ||
+        (strict ? null : wardPool[0]);
+    }
     if (!matchedWard) return null;
 
     return {
@@ -190,11 +220,29 @@ export const calculateGhnFeeDetail = async ({
   serviceTypeId = 2,
   serviceId = undefined,
 } = {}) => {
+  const resolvedFromDistrictId = Number(fromDistrictId) || 1442;
+  const resolvedToDistrictId = Number(toDistrictId) || 1442;
+
+  let resolvedServiceId = serviceId ? Number(serviceId) : null;
+  if (!resolvedServiceId) {
+    const services = await getGhnAvailableServices({
+      fromDistrictId: resolvedFromDistrictId,
+      toDistrictId: resolvedToDistrictId,
+    }).catch(() => []);
+    if (Array.isArray(services) && services.length > 0) {
+      const preferred =
+        services.find((s) => Number(s.service_type_id) === Number(serviceTypeId || 2)) ||
+        services[0];
+      resolvedServiceId = Number(preferred.service_id);
+    }
+  }
+
   const body = {
+    service_id: resolvedServiceId || 53320,
     service_type_id: Number(serviceTypeId) || 2,
-    from_district_id: Number(fromDistrictId) || 1442,
+    from_district_id: resolvedFromDistrictId,
     from_ward_code: String(fromWardCode || "20101"),
-    to_district_id: Number(toDistrictId) || 1442,
+    to_district_id: resolvedToDistrictId,
     to_ward_code: String(toWardCode || "20101"),
     weight: Math.max(100, Math.round(Number(weight) || 500)),
     length: Math.max(1, Math.round(Number(length) || 20)),
@@ -204,9 +252,6 @@ export const calculateGhnFeeDetail = async ({
   };
   if (Number(codAmount) > 0) {
     body.cod_value = Math.min(50000000, Math.round(Number(codAmount)));
-  }
-  if (serviceId) {
-    body.service_id = Number(serviceId);
   }
 
   const data = await ghnRequest("POST", "/v2/shipping-order/fee", body);

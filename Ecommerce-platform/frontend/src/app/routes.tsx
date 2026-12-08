@@ -1,5 +1,5 @@
 import { Navigate, RouteObject, useLocation } from "react-router-dom";
-import { lazy, Suspense } from "react";
+import React, { Component, lazy, Suspense } from "react";
 import MainLayout from "@/shared/components/layout/MainLayout";
 import AuthLayout from "@/shared/components/layout/AuthLayout";
 import AuthGuard from "@/hocs/AuthGuard";
@@ -13,6 +13,56 @@ import ForgotPassword from "@/pages/auth/ForgotPassword";
 import HomePage from "@/pages/shop/HomePage";
 import ProductListPage from "@/pages/shop/ProductListPage";
 import ProductDetailPage from "@/pages/shop/ProductDetailPage";
+import Profile from "@/pages/user/Profile";
+
+class RouteErrorBoundary extends Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error) {
+    const msg = error?.message || "";
+    if (
+      msg.includes("Failed to fetch dynamically imported module") ||
+      msg.includes("Importing a module script failed") ||
+      msg.includes("ChunkLoadError")
+    ) {
+      const key = "route_chunk_reload";
+      if (!sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, "1");
+        window.location.reload();
+      }
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-[50vh] flex flex-col items-center justify-center gap-4 p-6 text-center">
+          <p className="text-sm font-bold text-slate-600">
+            Trang vừa được cập nhật phiên bản mới hoặc gặp lỗi tải dữ liệu.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-5 py-2.5 rounded-xl bg-[#ee4d2d] text-white text-xs font-black uppercase tracking-wider cursor-pointer"
+          >
+            Tải lại trang
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 // Loading Fallback spinner
 const PageFallback = () => (
@@ -22,13 +72,14 @@ const PageFallback = () => (
 );
 
 const withSuspense = (Component: React.ComponentType) => (
-  <Suspense fallback={<PageFallback />}>
-    <Component />
-  </Suspense>
+  <RouteErrorBoundary>
+    <Suspense fallback={<PageFallback />}>
+      <Component />
+    </Suspense>
+  </RouteErrorBoundary>
 );
 
 // Lazy-loaded secondary & heavy pages to optimize initial bundle size
-const Profile = lazy(() => import("@/pages/user/Profile"));
 const NotificationsPage = lazy(() => import("@/pages/user/NotificationsPage"));
 const VoucherCenterPage = lazy(() => import("@/pages/shop/VoucherCenterPage"));
 const CartPage = lazy(() => import("@/pages/shop/CartPage"));

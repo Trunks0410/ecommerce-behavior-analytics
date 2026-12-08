@@ -61,7 +61,7 @@ const login = async (req, res) => {
 
     // Thêm thông báo tiếng Việt và đếm số lần sai từ nhánh di
     if (response.status !== 200) {
-      const maxAttempts = req.rateLimit?.limit || 6;
+      const maxAttempts = req.rateLimit?.limit || 5;
       const currentAttempts = req.rateLimit?.current || 1;
 
       let vietnameseMessage = response.message;
@@ -196,6 +196,23 @@ const verifyOTP = async (req, res) => {
   }
 };
 
+// RESEND OTP
+const resendOTP = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({ message: "Thiếu địa chỉ email" });
+    }
+
+    const response = await authService.resendAccountOtp({ email });
+
+    return res.status(response.status).json(response);
+  } catch (error) {
+    return res.status(500).json({ message: "Internal server error" });
+  }
+};
+
 export default {
   register,
   login,
@@ -205,4 +222,5 @@ export default {
   exchangeSsoCode,
   googleLogin,
   verifyOTP,
+  resendOTP,
 };

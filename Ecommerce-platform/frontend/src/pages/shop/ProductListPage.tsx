@@ -1,5 +1,6 @@
 import ProductCard from "@/shared/components/ui/ProductCard";
 import { ShopeeSelect } from "@/shared/components/ui/Dropdown";
+import { CurrencyInput } from "@/shared/components/ui/CurrencyInput";
 import {
   ChevronDown,
   ChevronUp,
@@ -360,22 +361,20 @@ const ProductListPage = () => {
 
                   <div className="flex items-center gap-1.5">
                     <div className="relative flex-1">
-                      <input
-                        type="number"
+                      <CurrencyInput
                         placeholder={t("filter_price_from")}
                         value={localMinPrice}
-                        onChange={(e) => setLocalMinPrice(e.target.value)}
+                        onValueChange={(val) => setLocalMinPrice(val)}
                         className="w-full px-2.5 pr-6 py-1.5 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg text-[13px] text-gray-800 dark:text-slate-100 placeholder-gray-400 focus:outline-none focus:border-[#ee4d2d]"
                       />
                       <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-400">₫</span>
                     </div>
                     <span className="text-xs text-gray-400">—</span>
                     <div className="relative flex-1">
-                      <input
-                        type="number"
+                      <CurrencyInput
                         placeholder={t("filter_price_to")}
                         value={localMaxPrice}
-                        onChange={(e) => setLocalMaxPrice(e.target.value)}
+                        onValueChange={(val) => setLocalMaxPrice(val)}
                         className="w-full px-2.5 pr-6 py-1.5 bg-gray-50 dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg text-[13px] text-gray-800 dark:text-slate-100 placeholder-gray-400 focus:outline-none focus:border-[#ee4d2d]"
                       />
                       <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-gray-400">₫</span>

@@ -136,11 +136,28 @@ export const ShipmentDetailModal: React.FC<ShipmentDetailModalProps> = ({
   const trackingNumber = shipmentData?.tracking_number || order.shipment?.tracking_number || null;
   const ghnDetail: GhnDetailSummary | null = lookupDetail || shipmentData?.ghn_detail || null;
   const codInfo = shipmentData?.cod_info;
-  const codAmount =
-    codInfo?.cod_amount ??
-    shipmentData?.cod_amount ??
-    (order.parentOrder?.payment_method === "COD" ? Number(order.final_amount || 0) : 0);
-  const codStatus = shipmentData?.cod_status || order.cod_status || "NOT_COD";
+  const rawPaymentMethod = String(
+    order.parentOrder?.payment_method || order.payment_method || "COD",
+  ).toUpperCase();
+  const rawPaymentStatus = String(
+    order.parentOrder?.payment_status || order.payment_status || "UNPAID",
+  ).toUpperCase();
+  const isCodOrder = rawPaymentMethod === "COD";
+  const codAmount = isCodOrder
+    ? (codInfo?.cod_amount ?? shipmentData?.cod_amount ?? Number(order.final_amount || 0))
+    : 0;
+  const codStatus = shipmentData?.cod_status || order.cod_status || (isCodOrder ? "PENDING" : "NOT_COD");
+  const getCodStatusDisplay = () => {
+    if (!isCodOrder) {
+      if (rawPaymentStatus === "PAID") return "Không thu hộ COD (Đã thanh toán)";
+      if (rawPaymentStatus === "REFUNDED") return "Không thu hộ COD (Đã hoàn tiền)";
+      return "Không thu hộ COD (Chưa thanh toán)";
+    }
+    if (!codStatus || codStatus === "NOT_COD" || codStatus === "PENDING") {
+      return "Thu hộ COD (Chưa thu tiền)";
+    }
+    return COD_STATUS_LABELS[codStatus] || codStatus;
+  };
 
   const availableActions: string[] = Array.isArray(shipmentData?.available_actions)
     ? shipmentData!.available_actions
@@ -309,9 +326,6 @@ export const ShipmentDetailModal: React.FC<ShipmentDetailModalProps> = ({
             <p className="text-xs text-slate-500 mt-1">
               Trạng thái đơn sàn:{" "}
               <strong className="text-[#F97316]">{getStatusLabel(shipmentData?.order_status || order.status)}</strong>
-              {shipmentData?.status_source_label && (
-                <span className="ml-2 text-slate-400">· Nguồn: {shipmentData.status_source_label}</span>
-              )}
             </p>
           </div>
           <button
@@ -403,7 +417,7 @@ export const ShipmentDetailModal: React.FC<ShipmentDetailModalProps> = ({
                   <div>
                     <div className="text-slate-500">Trạng thái COD</div>
                     <div className="font-semibold text-[#1E293B] mt-0.5">
-                      {COD_STATUS_LABELS[codStatus] || codStatus}
+                      {getCodStatusDisplay()}
                     </div>
                   </div>
                   <div>
@@ -672,27 +686,38 @@ export const ShipmentDetailModal: React.FC<ShipmentDetailModalProps> = ({
                     Chi tiết kiện hàng &amp; Địa chỉ
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                      <div className="font-semibold text-slate-500 uppercase text-[11px] flex items-center gap-1">
-                        <MapPin size={11} /> Người gửi
-                      </div>
-                      <div className="font-bold text-[#1E293B]">
-                        {ghnDetail.sender?.name} · {ghnDetail.sender?.phone}
-                      </div>
-                      <div className="text-slate-600">{ghnDetail.sender?.address}</div>
-                    </div>
+                  {(() => {
+                    const ordSt = String(shipmentData?.order_status || order.status || "").toUpperCase();
+                    const shipSt = String(shipmentData?.shipment_status || "").toUpperCase();
+                    const isReturnLeg =
+                      ["RETURN_PENDING", "RETURNED", "RETURNING"].includes(ordSt) ||
+                      shipSt.includes("RETURN");
+                    const fromInfo = isReturnLeg ? ghnDetail.receiver : ghnDetail.sender;
+                    const toInfo = isReturnLeg ? ghnDetail.sender : ghnDetail.receiver;
+                    return (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                          <div className="font-semibold text-slate-500 uppercase text-[11px] flex items-center gap-1">
+                            <MapPin size={11} /> Người gửi
+                          </div>
+                          <div className="font-bold text-[#1E293B]">
+                            {fromInfo?.name} · {fromInfo?.phone}
+                          </div>
+                          <div className="text-slate-600">{fromInfo?.address}</div>
+                        </div>
 
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                      <div className="font-semibold text-slate-500 uppercase text-[11px] flex items-center gap-1">
-                        <MapPin size={11} /> Người nhận
+                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                          <div className="font-semibold text-slate-500 uppercase text-[11px] flex items-center gap-1">
+                            <MapPin size={11} /> Người nhận
+                          </div>
+                          <div className="font-bold text-[#1E293B]">
+                            {toInfo?.name} · {toInfo?.phone}
+                          </div>
+                          <div className="text-slate-600">{toInfo?.address}</div>
+                        </div>
                       </div>
-                      <div className="font-bold text-[#1E293B]">
-                        {ghnDetail.receiver?.name} · {ghnDetail.receiver?.phone}
-                      </div>
-                      <div className="text-slate-600">{ghnDetail.receiver?.address}</div>
-                    </div>
-                  </div>
+                    );
+                  })()}
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 text-[11px]">
                     <div>

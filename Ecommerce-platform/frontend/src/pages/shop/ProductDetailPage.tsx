@@ -84,12 +84,15 @@ const ProductDetailPage = () => {
     5,
   );
 
-  // Ghi nhận lượt xem chất lượng (view_item > 5s) + flush buffer bằng sendBeacon khi đóng/chuyển tab
+  // Ghi nhận ngay vào Đã xem gần đây (localStorage + API) và flush buffer khi đóng/chuyển tab
   useEffect(() => {
     if (!product?.id) return;
-    const viewTimer = window.setTimeout(() => {
-      recordViewMutation.mutate(product.id);
-    }, 5000);
+
+    import("@/services/productService")
+      .then((m) => m.default.recordRecentViewedItem(product, user?.id))
+      .catch(() => {});
+
+    recordViewMutation.mutate(product.id);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
@@ -99,7 +102,6 @@ const ProductDetailPage = () => {
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
-      window.clearTimeout(viewTimer);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [product?.id]);
@@ -853,24 +855,28 @@ const ProductDetailPage = () => {
               <p className="text-xs sm:text-sm text-gray-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
                 {product.description || t("product_description_missing")}
               </p>
-              <div className="pt-4 border-t border-gray-100 dark:border-slate-700 space-y-2">
-                <h4 className="text-xs font-bold uppercase text-gray-900 dark:text-slate-200">
-                  {t("product_highlights")}
-                </h4>
-                <ul className="space-y-2 text-xs text-gray-600 dark:text-slate-300">
-                  {[
-                    t("product_highlight_1"),
-                    t("product_highlight_2"),
-                    t("product_highlight_3"),
-                    t("product_highlight_4"),
-                  ].map((item, i) => (
-                    <li key={i} className="flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#ee4d2d]" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {(() => {
+                const highlightLines = String((product as any).highlights || "")
+                  .split(/\r?\n/)
+                  .map((line) => line.replace(/^[-•*]\s*/, "").trim())
+                  .filter(Boolean);
+                if (highlightLines.length === 0) return null;
+                return (
+                  <div className="pt-4 border-t border-gray-100 dark:border-slate-700 space-y-2">
+                    <h4 className="text-xs font-bold uppercase text-gray-900 dark:text-slate-200">
+                      {t("product_highlights")}
+                    </h4>
+                    <ul className="space-y-2 text-xs text-gray-600 dark:text-slate-300">
+                      {highlightLines.map((item, i) => (
+                        <li key={i} className="flex items-center gap-2">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#ee4d2d]" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })()}
             </div>
           )}
 

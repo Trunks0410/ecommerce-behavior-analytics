@@ -40,9 +40,19 @@ const getPendingProducts = async () => {
         attributes: ["id", "shop_name", "shop_logo"],
       },
       {
+        model: db.Category,
+        as: "category",
+        attributes: ["id", "name"],
+      },
+      {
         model: db.ProductImage,
         as: "images",
-        attributes: ["image_url"],
+        attributes: ["image_url", "is_primary"],
+      },
+      {
+        model: db.ProductVariant,
+        as: "variants",
+        attributes: ["id", "sku", "price", "stock_quantity"],
       },
     ],
     order: [["created_at", "DESC"]],
@@ -62,16 +72,26 @@ const getActiveProducts = async () => {
         attributes: ["id", "shop_name", "shop_logo"],
       },
       {
+        model: db.Category,
+        as: "category",
+        attributes: ["id", "name"],
+      },
+      {
         model: db.ProductImage,
         as: "images",
-        attributes: ["image_url"],
+        attributes: ["image_url", "is_primary"],
+      },
+      {
+        model: db.ProductVariant,
+        as: "variants",
+        attributes: ["id", "sku", "price", "stock_quantity"],
       },
     ],
     order: [["created_at", "DESC"]],
   });
 };
 
-const updateProductStatus = async (productId, status) => {
+const updateProductStatus = async (productId, status, reason = "") => {
   const product = await db.Product.findByPk(productId);
   if (!product) throw new Error("Sản phẩm không tồn tại");
 
@@ -99,7 +119,8 @@ const updateProductStatus = async (productId, status) => {
         content = `Sản phẩm "${product.name}" của bạn đã được kiểm duyệt thành công và đã hiển thị công khai trên sàn.`;
       } else if (status === "REJECTED") {
         title = "Sản phẩm bị từ chối phê duyệt";
-        content = `Sản phẩm "${product.name}" của bạn đã bị từ chối kiểm duyệt bởi Ban quản lý.`;
+        const reasonSuffix = reason && String(reason).trim() ? ` Lý do: ${String(reason).trim()}` : "";
+        content = `Sản phẩm "${product.name}" của bạn đã bị từ chối kiểm duyệt bởi Ban quản lý.${reasonSuffix}`;
       } else if (status === "HIDDEN") {
         title = "Sản phẩm bị ẩn";
         content = `Sản phẩm "${product.name}" của bạn đã được chuyển sang trạng thái ẩn.`;

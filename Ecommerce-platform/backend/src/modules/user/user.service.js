@@ -48,10 +48,11 @@ const updateUserProfile = (data) => {
       });
       if (userProfile) {
         await userProfile.update({
-          full_name: data.full_name,
-          birthday: data.date_of_birth || null,
-          gender: data.gender,
+          full_name: data.full_name !== undefined ? data.full_name : userProfile.full_name,
+          birthday: data.date_of_birth !== undefined ? (data.date_of_birth || null) : userProfile.birthday,
+          gender: data.gender !== undefined ? data.gender : userProfile.gender,
           avatar_url: data.avatar_url || userProfile.avatar_url,
+          cover_url: data.cover_url || userProfile.cover_url,
           shipper_shop_id: data.shipper_shop_id !== undefined ? (data.shipper_shop_id || null) : userProfile.shipper_shop_id,
           operating_areas: data.operating_areas !== undefined ? data.operating_areas : userProfile.operating_areas,
         });
@@ -62,10 +63,11 @@ const updateUserProfile = (data) => {
         // If not found, create one
         userProfile = await db.UserProfile.create({
           user_id: data.user_id,
-          full_name: data.full_name,
+          full_name: data.full_name || null,
           birthday: data.date_of_birth || null,
-          gender: data.gender,
+          gender: data.gender || null,
           avatar_url: data.avatar_url || null,
+          cover_url: data.cover_url || null,
           shipper_shop_id: data.shipper_shop_id || null,
           operating_areas: data.operating_areas || null,
         });
@@ -100,6 +102,41 @@ const getFavorites = async (userId) => {
   });
 };
 
+const MAX_VIEWED_PRODUCTS = 100;
+
+const upsertViewedProduct = async (userId, productId, viewedAt = new Date()) => {
+  const uid = Number(userId);
+  const pid = Number(productId);
+  if (!Number.isFinite(uid) || uid <= 0 || !Number.isFinite(pid) || pid <= 0) return;
+
+  // Deduplicate: delete existing record for (user_id, product_id) then insert fresh at the top
+  await db.UserViewedProduct.destroy({
+    where: { user_id: uid, product_id: pid },
+  });
+  await db.UserViewedProduct.create({
+    user_id: uid,
+    product_id: pid,
+    viewed_at: viewedAt instanceof Date ? viewedAt : new Date(viewedAt),
+  });
+
+  // Enforce max 100 records (FIFO/LRU eviction of oldest items)
+  const overflow = await db.UserViewedProduct.findAll({
+    where: { user_id: uid },
+    attributes: ["id"],
+    order: [
+      ["viewed_at", "DESC"],
+      ["id", "DESC"],
+    ],
+    offset: MAX_VIEWED_PRODUCTS,
+  });
+
+  if (overflow.length > 0) {
+    await db.UserViewedProduct.destroy({
+      where: { id: overflow.map((row) => row.id) },
+    });
+  }
+};
+
 const getViewedProducts = async (userId) => {
   return await db.UserViewedProduct.findAll({
     where: { user_id: userId },
@@ -107,6 +144,7 @@ const getViewedProducts = async (userId) => {
       {
         model: db.Product,
         as: "product",
+        required: true,
         include: [
           {
             model: db.ProductImage,
@@ -117,8 +155,11 @@ const getViewedProducts = async (userId) => {
         ]
       }
     ],
-    order: [["viewed_at", "DESC"]],
-    limit: 20,
+    order: [
+      ["viewed_at", "DESC"],
+      ["id", "DESC"],
+    ],
+    limit: MAX_VIEWED_PRODUCTS,
   });
 };
 
@@ -126,5 +167,6 @@ export default {
   getUserProfileById,
   updateUserProfile,
   getFavorites,
+  upsertViewedProduct,
   getViewedProducts,
 };

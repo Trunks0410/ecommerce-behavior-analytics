@@ -102,7 +102,7 @@ export const getShopStatusLabel = (status: string | undefined): string => {
     PENDING: "Chờ duyệt",
     APPROVED: "Đã duyệt",
     REJECTED: "Từ chối",
-    BANNED: "Bị cấm",
+    BANNED: "Đã khóa",
   };
   return labels[status] || status;
 };

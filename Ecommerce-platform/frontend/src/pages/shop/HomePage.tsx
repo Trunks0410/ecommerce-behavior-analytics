@@ -32,7 +32,12 @@ import {
   Footprints,
   Laptop,
   Dumbbell,
+  TrendingUp,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import useAuth from "@/hooks/useAuth";
+import { useSaveCouponByCode } from "@/hooks/useCoupons";
+import couponService from "@/services/couponService";
 import {
   useCategories,
   useFeaturedProducts,
@@ -111,6 +116,25 @@ const getCategoryIcon = (slug = "", name = "") => {
 const HomePage = () => {
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const saveCouponByCodeMutation = useSaveCouponByCode();
+
+  const { data: walletData } = useQuery({
+    queryKey: ["my-voucher-wallet"],
+    queryFn: () => couponService.getMyVoucherWallet(),
+    enabled: isAuthenticated,
+  });
+
+  const isNewUserVoucherSaved = Boolean(
+    isAuthenticated &&
+      walletData?.validCoupons?.some((c: any) => c.code === "MEEMART50K"),
+  );
+  const isNewUserVoucherUsed = Boolean(
+    isAuthenticated &&
+      walletData?.historyCoupons?.some(
+        (c: any) => c.code === "MEEMART50K" && c.userCouponStatus === "USED",
+      ),
+  );
 
   const { data: categoryList = [], isLoading: isLoadingCategories } = useCategories();
   const { data: featuredProducts = [] } = useFeaturedProducts();
@@ -207,10 +231,30 @@ const HomePage = () => {
 
   const [copiedVoucher, setCopiedVoucher] = useState(false);
 
-  const handleCopyVoucher = () => {
+  const handleCopyVoucher = async () => {
     navigator.clipboard?.writeText("MEEMART50K");
-    setCopiedVoucher(true);
-    setTimeout(() => setCopiedVoucher(false), 2500);
+    if (!isAuthenticated) {
+      alert("Vui lòng đăng nhập để lưu mã MEEMART50K vào Ví Voucher!");
+      navigate("/auth/login");
+      return;
+    }
+
+    if (isNewUserVoucherSaved) {
+      setCopiedVoucher(true);
+      alert("Mã MEEMART50K đã có trong Ví Voucher và đã được sao chép!");
+      setTimeout(() => setCopiedVoucher(false), 2500);
+      return;
+    }
+
+    try {
+      await saveCouponByCodeMutation.mutateAsync("MEEMART50K");
+      setCopiedVoucher(true);
+      alert("Đã lưu mã MEEMART50K vào Ví Voucher và sao chép!");
+      setTimeout(() => setCopiedVoucher(false), 2500);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || "Không thể lưu mã giảm giá lúc này.";
+      alert(msg);
+    }
   };
 
   const handleLoadMore = () => {
@@ -527,73 +571,117 @@ const HomePage = () => {
         </div>
       </section>
 
-      {/* 6. BANNER ĐẶC QUYỀN MUA SẮM WEBSITE MEEMART (PROMO & VOUCHER BANNER) */}
-      <section id="promo-banner-section" className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
-        <div className="bg-gradient-to-r from-[#ee4d2d] via-[#f05d3f] to-[#f57224] rounded-2xl p-6 sm:p-10 text-white shadow-xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-8 border border-[#ee4d2d]/30">
-          {/* Subtle Decorative Background Highlights */}
-          <div className="animate-float-slow absolute -right-16 -top-16 w-64 h-64 bg-white/15 rounded-full blur-2xl pointer-events-none" />
-          <div className="animate-float-slow absolute -left-12 -bottom-12 w-48 h-48 bg-black/10 rounded-full blur-xl pointer-events-none" />
-
-          {/* Left Column Text & Action */}
-          <div className="space-y-4 max-w-xl text-center md:text-left relative z-10">
-            <span className="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-md px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest text-white border border-white/30">
-              <Sparkles size={13} className="text-amber-200 animate-pulse" />
-              {t("promo_banner_tag")}
-            </span>
-            <h3 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white leading-tight">
-              {t("promo_banner_title")}
-            </h3>
-            <p className="text-xs sm:text-sm text-white/95 leading-relaxed font-normal">
-              {t("promo_banner_desc")}
-            </p>
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-2">
+      {/* 6. BANNER ĐẶC QUYỀN MUA SẮM WEBSITE MEEMART HOẶC CÁC SẢN PHẨM BÁN CHẠY */}
+      {isNewUserVoucherUsed ? (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
+          <div className="bg-white dark:bg-slate-800 rounded-md shadow-xs border border-black/[0.04] dark:border-slate-700/60 p-4 sm:p-5">
+            <div className="flex items-center justify-between border-b border-gray-100 dark:border-slate-700 pb-3.5 mb-4">
+              <div className="flex items-center gap-2">
+                <TrendingUp size={20} className="text-[#ee4d2d]" />
+                <h2 className="text-base sm:text-lg font-bold text-[#ee4d2d] uppercase tracking-wide">
+                  Các sản phẩm bán chạy
+                </h2>
+              </div>
               <Link
-                to="/auth/register"
-                className="animate-shimmer inline-flex items-center gap-2 bg-white text-[#ee4d2d] hover:bg-white/95 px-6 py-3 rounded-xl text-xs sm:text-sm font-extrabold shadow-lg hover:shadow-xl transition-all cursor-pointer transform hover:-translate-y-0.5 active:scale-95"
+                to="/products?sort=best_sellers"
+                className="text-xs font-medium text-[#ee4d2d] hover:underline flex items-center gap-0.5"
               >
-                <span>{t("promo_banner_btn")}</span>
-                <ArrowRight size={16} />
+                {t("see_all")} <ChevronRight size={14} />
               </Link>
             </div>
-          </div>
 
-          {/* Right Column Voucher Ticket Card */}
-          <div className="relative z-10 bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 rounded-2xl p-6 shadow-2xl flex flex-col items-center sm:items-start gap-4 shrink-0 max-w-sm w-full border border-white/20 dark:border-slate-800 transition-transform duration-300 hover:-translate-y-1">
-            <div className="flex items-center justify-between w-full border-b border-dashed border-gray-200 dark:border-slate-700 pb-3">
-              <span className="text-xs font-black uppercase tracking-wider text-[#ee4d2d] bg-[#fef0ed] dark:bg-[#ee4d2d]/20 px-2.5 py-1 rounded-full flex items-center gap-1">
-                <Gift size={13} />
-                {t("promo_card_badge")}
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+              {bestSellers.slice(0, 10).map((product: any) => (
+                <ProductCard
+                  key={product.id}
+                  id={product.slug || String(product.id)}
+                  name={product.name}
+                  price={Number(product.sale_price || product.price)}
+                  originalPrice={
+                    product.sale_price ? Number(product.price) : undefined
+                  }
+                  image={
+                    product.images?.[0]?.image_url ||
+                    product.thumbnail ||
+                    "/placeholder.jpg"
+                  }
+                  category={product.category?.name || "MeeMart"}
+                  rating={Number(product.rating || product.average_rating || 4.8)}
+                  sales={Number(product.sold_count || product.sales_count || 65)}
+                  badge={product.badge || undefined}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section id="promo-banner-section" className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
+          <div className="bg-gradient-to-r from-[#ee4d2d] via-[#f05d3f] to-[#f57224] rounded-2xl p-6 sm:p-10 text-white shadow-xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-8 border border-[#ee4d2d]/30">
+            {/* Subtle Decorative Background Highlights */}
+            <div className="animate-float-slow absolute -right-16 -top-16 w-64 h-64 bg-white/15 rounded-full blur-2xl pointer-events-none" />
+            <div className="animate-float-slow absolute -left-12 -bottom-12 w-48 h-48 bg-black/10 rounded-full blur-xl pointer-events-none" />
+
+            {/* Left Column Text & Action */}
+            <div className="space-y-4 max-w-xl text-center md:text-left relative z-10">
+              <span className="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-md px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-widest text-white border border-white/30">
+                <Sparkles size={13} className="text-amber-200 animate-pulse" />
+                {t("promo_banner_tag")}
               </span>
-              <span className="text-xs font-semibold text-gray-400 dark:text-slate-400">Website Exclusive</span>
-            </div>
-
-            <div>
-              <div className="text-lg sm:text-xl font-black text-gray-900 dark:text-white mb-1">
-                {t("promo_card_title")}
-              </div>
-              <p className="text-xs text-gray-500 dark:text-slate-400 leading-relaxed">
-                {t("promo_card_desc")}
+              <h3 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white leading-tight">
+                {t("promo_banner_title")}
+              </h3>
+              <p className="text-xs sm:text-sm text-white/95 leading-relaxed font-normal">
+                {t("promo_banner_desc")}
               </p>
+              <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-2">
+                <Link
+                  to="/auth/register"
+                  className="animate-shimmer inline-flex items-center gap-2 bg-white text-[#ee4d2d] hover:bg-white/95 px-6 py-3 rounded-xl text-xs sm:text-sm font-extrabold shadow-lg hover:shadow-xl transition-all cursor-pointer transform hover:-translate-y-0.5 active:scale-95"
+                >
+                  <span>{t("promo_banner_btn")}</span>
+                  <ArrowRight size={16} />
+                </Link>
+              </div>
             </div>
 
-            {/* Voucher Code Box with Copy */}
-            <div className="w-full bg-gray-50 dark:bg-slate-800 border border-dashed border-gray-300 dark:border-slate-700 rounded-xl p-3 flex items-center justify-between gap-3">
-              <div className="flex flex-col">
-                <span className="text-xs uppercase font-bold text-gray-400 dark:text-slate-400">VOUCHER CODE</span>
-                <span className="font-mono text-sm sm:text-base font-extrabold text-[#ee4d2d] tracking-wider">{t("promo_card_code")}</span>
+            {/* Right Column Voucher Ticket Card */}
+            <div className="relative z-10 bg-white dark:bg-slate-900 text-gray-900 dark:text-slate-100 rounded-2xl p-6 shadow-2xl flex flex-col items-center sm:items-start gap-4 shrink-0 max-w-sm w-full border border-white/20 dark:border-slate-800 transition-transform duration-300 hover:-translate-y-1">
+              <div className="flex items-center justify-between w-full border-b border-dashed border-gray-200 dark:border-slate-700 pb-3">
+                <span className="text-xs font-black uppercase tracking-wider text-[#ee4d2d] bg-[#fef0ed] dark:bg-[#ee4d2d]/20 px-2.5 py-1 rounded-full flex items-center gap-1">
+                  <Gift size={13} />
+                  {t("promo_card_badge")}
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={handleCopyVoucher}
-                className="inline-flex items-center gap-1.5 bg-[#ee4d2d] hover:bg-[#d03e1e] text-white px-3.5 py-2 rounded-lg text-xs font-bold transition-all shadow-sm cursor-pointer active:scale-95 shrink-0"
-              >
-                {copiedVoucher ? <Check size={14} /> : <Copy size={14} />}
-                <span>{copiedVoucher ? t("promo_card_saved") : t("promo_card_save")}</span>
-              </button>
+
+              <div>
+                <div className="text-lg sm:text-xl font-black text-gray-900 dark:text-white mb-1">
+                  {t("promo_card_title")}
+                </div>
+                <p className="text-xs text-gray-500 dark:text-slate-400 leading-relaxed">
+                  {t("promo_card_desc")}
+                </p>
+              </div>
+
+              {/* Voucher Code Box with Copy */}
+              <div className="w-full bg-gray-50 dark:bg-slate-800 border border-dashed border-gray-300 dark:border-slate-700 rounded-xl p-3 flex items-center justify-between gap-3">
+                <div className="flex flex-col">
+                  <span className="text-xs uppercase font-bold text-gray-400 dark:text-slate-400">VOUCHER CODE</span>
+                  <span className="font-mono text-sm sm:text-base font-extrabold text-[#ee4d2d] tracking-wider">{t("promo_card_code")}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyVoucher}
+                  disabled={saveCouponByCodeMutation.isPending}
+                  className="inline-flex items-center gap-1.5 bg-[#ee4d2d] hover:bg-[#d03e1e] disabled:opacity-60 text-white px-3.5 py-2 rounded-lg text-xs font-bold transition-all shadow-sm cursor-pointer active:scale-95 shrink-0"
+                >
+                  {copiedVoucher || isNewUserVoucherSaved ? <Check size={14} /> : <Copy size={14} />}
+                  <span>{copiedVoucher || isNewUserVoucherSaved ? t("promo_card_saved") : t("promo_card_save")}</span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 };

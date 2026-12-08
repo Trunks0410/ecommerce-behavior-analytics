@@ -1,5 +1,5 @@
 import db from "../../database/models/index.js";
-import { getOrSetCache } from "../../core/cache/redis.js";
+import { getOrSetCache, getRedisClient } from "../../core/cache/redis.js";
 import translateService from "../translate/translate.service.js";
 
 const isVietnameseText = (text) =>
@@ -47,8 +47,9 @@ const enrichCategoriesTranslation = async (categories, targetLang = "vi") => {
  */
 const fetchAllCategories = async (lang = "vi") => {
   const rows = await db.Category.findAll({
-    attributes: ["id", "name", "slug", "parent_id", "image_url", "description"],
-    order: [["name", "ASC"]],
+    where: { is_active: true },
+    attributes: ["id", "name", "slug", "parent_id", "image_url", "description", "is_active"],
+    order: [["parent_id", "ASC"], ["name", "ASC"]],
   });
   return await enrichCategoriesTranslation(rows, lang);
 };
@@ -81,7 +82,21 @@ const getAllCategories = (lang = "vi") =>
 const getCategoryBySlug = (slug, lang = "vi") =>
   getOrSetCache(`categories:slug:${slug}:${lang}`, () => fetchCategoryBySlug(slug, lang), 43200);
 
+const invalidateCategoryCache = async () => {
+  try {
+    const client = getRedisClient();
+    if (!client) return;
+    const keys = await client.keys("categories:*");
+    if (keys.length > 0) {
+      await client.del(keys);
+    }
+  } catch (err) {
+    console.warn("Failed to invalidate category cache:", err.message);
+  }
+};
+
 export default {
   getAllCategories,
   getCategoryBySlug,
+  invalidateCategoryCache,
 };

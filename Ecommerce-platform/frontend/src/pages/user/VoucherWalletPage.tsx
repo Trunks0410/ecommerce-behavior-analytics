@@ -210,7 +210,11 @@ function CouponCard({ coupon, isValid, navigate }: { coupon: any, isValid: boole
             {t("voucher_discount")} {displayDiscount}
           </div>
           <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mt-1">
-            {t("voucher_minimum_order_wallet")} ₫{Number(coupon.min_order_amount).toLocaleString()}
+            {coupon.code === "MEEMART50K"
+              ? "Đơn đầu tiên · Không yêu cầu đơn tối thiểu"
+              : Number(coupon.min_order_amount) > 0
+                ? `${t("voucher_minimum_order_wallet")} ₫${Number(coupon.min_order_amount).toLocaleString()}`
+                : "Không yêu cầu đơn tối thiểu"}
           </div>
           {coupon.max_discount && (
             <div className="text-xs font-bold text-gray-500 uppercase tracking-widest">

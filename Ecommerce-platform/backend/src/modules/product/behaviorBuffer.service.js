@@ -1,5 +1,6 @@
 import db from "../../database/models/index.js";
 import vectorSearchService from "./vectorSearch.service.js";
+import userService from "../user/user.service.js";
 import { getRedisClient } from "../../core/cache/redis.js";
 
 const VALID_EVENT_TYPES = new Set(["view_item", "click_item", "wishlist", "add_to_cart", "purchase"]);
@@ -222,13 +223,7 @@ class BehaviorBufferService {
 
         for (const [productId, ts] of latestViewedByProduct.entries()) {
           try {
-            const [viewed, created] = await db.UserViewedProduct.findOrCreate({
-              where: { user_id: userId, product_id: productId },
-              defaults: { viewed_at: new Date(ts) },
-            });
-            if (!created) {
-              await viewed.update({ viewed_at: new Date(ts) });
-            }
+            await userService.upsertViewedProduct(userId, productId, new Date(ts));
           } catch {
             // ignore non-critical view history failure
           }

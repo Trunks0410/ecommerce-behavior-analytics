@@ -143,12 +143,12 @@ export const en: Record<TranslationKey, string> = {
   // Promo Banner
   promo_banner_tag: "MEMBERSHIP REWARDS",
   promo_banner_title: "Join MeeMart Club Rewards",
-  promo_banner_desc: "Enjoy unlimited website shopping: Get an instant 100,000₫ voucher for your first order, up to 5% cashback points, and free nationwide delivery.",
+  promo_banner_desc: "Enjoy unlimited website shopping: Get an instant 50,000₫ voucher for your first order (no minimum spend), up to 5% cashback points, and free nationwide delivery.",
   promo_banner_btn: "Explore Offers Now",
   promo_card_badge: "HOT VOUCHER",
   promo_card_code: "MEEMART50K",
-  promo_card_title: "50,000₫ Off for orders from 200k",
-  promo_card_desc: "Exclusive for shoppers ordering on MeeMart official website",
+  promo_card_title: "50,000₫ Off for Your First Order",
+  promo_card_desc: "Valid for your first order with no minimum spend required",
   promo_card_save: "Save Voucher",
   promo_card_saved: "Voucher Saved!",
 
@@ -285,7 +285,7 @@ export const en: Record<TranslationKey, string> = {
   profile_tab_overview: "About",
   profile_tab_orders: "My Orders",
   profile_tab_reviews: "Reviews & Activity",
-  profile_tab_favorites: "Wishlist & Viewed",
+  profile_tab_favorites: "Favorites",
   profile_tab_addresses: "Address Book",
   profile_tab_vouchers: "Vouchers & Coins",
   profile_tab_security: "Account Security",
@@ -640,5 +640,6 @@ export const en: Record<TranslationKey, string> = {
   visual_search_exit: "Exit image search",
   visual_search_results_title: "Visual Search Results",
   visual_search_footer_algorithm: "Matching similarity across entire MeeMart catalog",
-  visual_search_view_full_list: "View full list of results"
+  visual_search_view_full_list: "View full list of results",
+  see_all: "See all"
 };

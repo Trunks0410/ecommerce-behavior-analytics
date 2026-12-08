@@ -1,4 +1,5 @@
 import db from "../../database/models/index.js";
+import userService from "../user/user.service.js";
 import { Op, Sequelize } from "sequelize";
 import vectorSearchService from "./vectorSearch.service.js";
 import behaviorBufferService from "./behaviorBuffer.service.js";
@@ -655,10 +656,15 @@ const toggleFavorite = async (userId, productId) => {
   }
 };
 
-// POST /products/:id/view (đẩy vào RAM Buffer 5 phút thay vì INSERT MySQL từng request)
+// POST /products/:id/view (ghi nhận ngay vào lịch sử đã xem + đẩy vào RAM Buffer)
 const recordView = async (userId, productId, sessionId = null) => {
   const pid = Number(productId);
   if (!Number.isFinite(pid) || pid <= 0) return false;
+  if (userId) {
+    await userService.upsertViewedProduct(userId, pid, new Date()).catch((err) => {
+      console.warn("⚠️ [VIEW HISTORY] Failed to upsert UserViewedProduct:", err.message);
+    });
+  }
   behaviorBufferService.recordEvent({
     userId,
     sessionId,

@@ -13,6 +13,7 @@ export default (sequelize, DataTypes) => {
       user_id: { type: DataTypes.BIGINT, primaryKey: true, allowNull: false },
       full_name: { type: DataTypes.STRING(200), allowNull: true },
       avatar_url: { type: DataTypes.TEXT, allowNull: true },
+      cover_url: { type: DataTypes.TEXT, allowNull: true },
       gender: { type: DataTypes.ENUM("MALE", "FEMALE", "OTHER"), allowNull: true },
       birthday: { type: DataTypes.DATEONLY, allowNull: true },
       shipper_shop_id: { type: DataTypes.BIGINT, allowNull: true },

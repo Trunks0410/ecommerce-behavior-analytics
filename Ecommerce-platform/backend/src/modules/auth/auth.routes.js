@@ -17,16 +17,25 @@ router.use((req, res, next) => {
 
 const authLimiter = rateLimit({
   windowMs: 1000 * 60 * 5,
-  max: 1000000,
+  max: 5,
+  skipSuccessfulRequests: true,
   handler: (req, res, next, options) => {
+    const resetMs = req.rateLimit?.resetTime
+      ? new Date(req.rateLimit.resetTime).getTime()
+      : Date.now() + 1000 * 60 * 5;
+    const remainingSeconds = Math.max(1, Math.ceil((resetMs - Date.now()) / 1000));
+    const mins = String(Math.floor(remainingSeconds / 60)).padStart(2, "0");
+    const secs = String(remainingSeconds % 60).padStart(2, "0");
     res.status(options.statusCode).json({
-      message: "Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 5 phút."
+      message: `Bạn đã nhập sai quá 5 lần. Vui lòng thử lại sau ${mins}:${secs}.`,
+      remainingSeconds,
     });
   },
 });
 
 router.post("/register", verifyRecaptcha, authController.register);
 router.post("/verify-otp", authController.verifyOTP);
+router.post("/resend-otp", authController.resendOTP);
 router.post("/login", authLimiter, authController.login);
 router.post("/refresh", authController.refresh);
 router.post("/logout", authController.logout);

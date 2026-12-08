@@ -9,6 +9,7 @@ import {
   Hash,
   Loader2,
   Store,
+  RotateCcw,
 } from "lucide-react";
 import PaymentCountdownButton from "@/shared/components/ui/PaymentCountdownButton";
 import { submitSepayCheckoutForm } from "@/shared/utils/paymentRedirect";
@@ -51,9 +52,9 @@ const OrderHistoryPage = () => {
       case "preparing":
         return "PREPARING";
       case "shipping":
-        return "READY_FOR_PICKUP,PICKED_UP,IN_TRANSIT,DELIVERING,SHIPPING,DELIVERED";
+        return "READY_FOR_PICKUP,PICKED_UP,IN_TRANSIT,DELIVERING,SHIPPING";
       case "completed":
-        return "COMPLETED";
+        return "DELIVERED,COMPLETED";
       case "cancelled":
         return "CANCELLED";
       case "returns":
@@ -234,7 +235,7 @@ const OrderHistoryPage = () => {
     );
   };
 
-  const renderReturnRequestTimeline = (retReq: any) => {
+  const renderReturnRequestTimeline = (retReq: any, orderStatus?: string) => {
     const steps = [
       { key: "PENDING", label: t("orders_return_waiting_approval") },
       { key: "APPROVED", label: t("orders_return_accepted") },
@@ -243,15 +244,15 @@ const OrderHistoryPage = () => {
     ];
 
     let currentIndex = 0;
-    if (retReq.status === "PENDING") {
+    if (retReq.status === "COMPLETED" || orderStatus === "RETURNED") {
+      currentIndex = 4;
+    } else if (retReq.status === "PENDING") {
       currentIndex = 0;
     } else if (retReq.status === "REJECTED") {
       steps[1] = { key: "REJECTED", label: t("orders_return_rejected_waiting_admin") };
       currentIndex = 1;
     } else if (retReq.status === "APPROVED_BY_SHOP" || retReq.status === "RESOLVED_BY_ADMIN") {
       currentIndex = 2;
-    } else if (retReq.status === "COMPLETED") {
-      currentIndex = 3;
     }
 
     return (
@@ -290,7 +291,7 @@ const OrderHistoryPage = () => {
 
   const renderTimeline = (currentStatus: string, order?: any) => {
     if (order && order.returnRequests && order.returnRequests.length > 0) {
-      return renderReturnRequestTimeline(order.returnRequests[0]);
+      return renderReturnRequestTimeline(order.returnRequests[0], order.status);
     }
     if (["FAILED", "RETURN_PENDING", "RETURNED"].includes(currentStatus)) {
       return renderReturnTimeline(currentStatus);
@@ -376,6 +377,12 @@ const OrderHistoryPage = () => {
       icon: <CheckCircle size={15} />,
       countKey: "COMPLETED",
     },
+    {
+      id: "returns",
+      label: "Trả / Hoàn tiền",
+      icon: <RotateCcw size={15} />,
+      countKey: "RETURNS",
+    },
   ];
 
 
@@ -422,16 +429,16 @@ const OrderHistoryPage = () => {
           </div>
         </div>
 
-        <div className="mb-8 overflow-hidden">
-          <div className="flex flex-nowrap items-center gap-2 overflow-hidden pb-1 [scrollbar-width:none]">
+        <div className="mb-8 overflow-x-auto [scrollbar-width:none]">
+          <div className="flex flex-nowrap items-center gap-2 pb-1">
             {tabs.map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 py-2.5 font-bold transition-all duration-200 ${activeTab === tab.id ? "border-[#ee4d2d] bg-[#ee4d2d] text-white shadow-[0_10px_24px_rgba(238,77,45,0.25)]" : "border-slate-200 bg-white text-slate-600 hover:border-[#ee4d2d]/40 hover:text-[#ee4d2d] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"}`}
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-2 font-bold transition-all duration-200 cursor-pointer ${activeTab === tab.id ? "border-[#ee4d2d] bg-[#ee4d2d] text-white shadow-[0_10px_24px_rgba(238,77,45,0.25)]" : "border-slate-200 bg-white text-slate-600 hover:border-[#ee4d2d]/40 hover:text-[#ee4d2d] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"}`}
               >
                 {tab.icon}
-                <span className="text-xs uppercase tracking-[0.12em]">
+                <span className="text-[11px] uppercase tracking-[0.06em]">
                   {tab.label}
                 </span>
                 {(() => {
@@ -439,6 +446,9 @@ const OrderHistoryPage = () => {
                     if (!counts) return 0;
                     if (countKey === "COMPLETED") {
                       return (counts.DELIVERED || 0) + (counts.COMPLETED || 0);
+                    }
+                    if (countKey === "RETURNS") {
+                      return (counts.RETURN_PENDING || 0) + (counts.RETURNED || 0);
                     }
                     if (countKey === "DELIVERING") {
                       return (counts.DELIVERING || 0) + (counts.SHIPPING || 0) + (counts.READY_FOR_PICKUP || 0) + (counts.PICKED_UP || 0) + (counts.IN_TRANSIT || 0);
@@ -613,7 +623,44 @@ const OrderHistoryPage = () => {
                           )}
                           <div className="flex items-center justify-between pt-1">
                             <span className="text-slate-500 dark:text-slate-400">{t("orders_payment_method")}</span>
-                            <span className="font-black text-slate-700 dark:text-slate-200">{order.payment_method || "COD"}</span>
+                            <span className="font-black text-slate-700 dark:text-slate-200">
+                              {(() => {
+                                const method = String(
+                                  order.parentOrder?.payment_method || order.payment_method || "COD",
+                                ).toUpperCase();
+                                if (method === "VNPAY") return "VNPay";
+                                if (method === "SEPAY") return "SePay";
+                                return "COD";
+                              })()}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-slate-500 dark:text-slate-400">Thanh toán</span>
+                            {(() => {
+                              const method = String(
+                                order.parentOrder?.payment_method || order.payment_method || "COD",
+                              ).toUpperCase();
+                              const pStatus = String(
+                                order.parentOrder?.payment_status || order.payment_status || "UNPAID",
+                              ).toUpperCase();
+                              const codSt = String((order as any).cod_status || "NOT_COD").toUpperCase();
+                              const isCod = method === "COD";
+                              const isPaid = isCod
+                                ? pStatus === "PAID" ||
+                                  ["HELD_BY_SHIPPER", "COLLECTED", "SUBMITTED", "CONFIRMED"].includes(codSt) ||
+                                  ["DELIVERED", "COMPLETED"].includes(order.status)
+                                : pStatus === "PAID";
+                              if (pStatus === "REFUNDED") {
+                                return <span className="font-bold text-slate-500">Đã hoàn tiền</span>;
+                              }
+                              return isPaid ? (
+                                <span className="font-bold text-emerald-600">Đã thanh toán</span>
+                              ) : (
+                                <span className="font-bold text-amber-600">
+                                  Chưa thanh toán
+                                </span>
+                              );
+                            })()}
                           </div>
                         </div>
                       </div>

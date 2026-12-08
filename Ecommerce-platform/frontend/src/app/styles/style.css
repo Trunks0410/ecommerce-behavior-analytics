@@ -52,6 +52,15 @@ body {
 h1, h2, h3, h4, h5, h6 {
   font-family: inherit;
   letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+thead th {
+  white-space: nowrap;
 }
 
 @layer base {

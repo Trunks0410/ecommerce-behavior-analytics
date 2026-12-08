@@ -120,10 +120,10 @@ const Register = () => {
 
   return (
     <div className="min-h-dvh md:h-dvh md:overflow-hidden flex items-center justify-center bg-[#faf9f6] px-4 py-3 sm:px-6">
-      <main className="w-full max-w-5xl flex flex-col md:flex-row gap-6 lg:gap-8 items-stretch justify-center">
+      <main className="w-full max-w-5xl flex flex-col md:flex-row gap-5 lg:gap-7 items-stretch justify-center md:h-[min(680px,calc(100dvh-2rem))]">
         {/* Left Side - Image */}
-        <div className="w-full md:w-[46%] relative hidden md:block">
-          <div className="card-brutal p-0 overflow-hidden bg-[#e6e2db] h-full max-h-[calc(100dvh-2rem)] relative border-[3px]">
+        <div className="w-full md:w-[46%] relative hidden md:flex">
+          <div className="card-brutal p-0 overflow-hidden bg-[#e6e2db] w-full h-full relative border-[3px]">
             <div className="absolute top-6 left-6 bg-white px-5 py-3 border-2 border-black shadow-brutal z-10">
               <h3 className="font-serif italic text-lg font-bold">
                 Better Everyday Shopping
@@ -149,77 +149,86 @@ const Register = () => {
         </div>
 
         {/* Right Side - Form */}
-        <div className="w-full md:w-[54%] flex flex-col justify-center">
-          <Card className="p-5 sm:p-6 rounded-xs sm:rounded-sm shadow-sm">
-            <div className="mb-4">
-              <h1 className="font-serif text-2xl sm:text-3xl font-bold mb-1">
+        <div className="w-full md:w-[54%] flex">
+          <Card className="p-4 sm:p-5 rounded-xs sm:rounded-sm shadow-sm w-full h-full flex flex-col justify-center">
+            <div className="mb-2.5">
+              <h1 className="font-serif text-xl sm:text-2xl font-bold mb-0.5">
                 Tạo tài khoản
               </h1>
-              <p className="text-gray-600 text-xs sm:text-sm">
+              <p className="text-gray-600 text-xs">
                 Tham gia cộng đồng MeeMart để nhận ưu đãi đặc quyền và hàng ngàn deal mới mỗi ngày.
               </p>
             </div>
 
             {error && (
-              <div className="mb-3 p-2.5 bg-red-100 border-l-4 border-red-500 text-red-700 text-xs font-bold">
+              <div className="mb-2 p-2 bg-red-100 border-l-4 border-red-500 text-red-700 text-xs font-bold">
                 {error}
               </div>
             )}
 
-            <form className="space-y-3" onSubmit={handleSubmit}>
+            <form className="space-y-2" onSubmit={handleSubmit}>
               <Input
                 label="Họ và tên"
                 id="fullName"
                 type="text"
                 placeholder="Nguyễn Văn A"
+                className="[&>label]:mb-1"
+                inputClassName="!py-1.5 text-sm"
                 value={formData.fullName}
                 onChange={handleChange}
                 required
               />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Input
-                  label="Địa chỉ email"
-                  id="email"
-                  type="email"
-                  placeholder="example@meemart.vn"
-                  value={formData.email}
-                  onChange={handleChange}
-                  required
-                />
+              <Input
+                label="Địa chỉ email"
+                id="email"
+                type="email"
+                placeholder="example@meemart.vn"
+                className="[&>label]:mb-1"
+                inputClassName="!py-1.5 text-sm"
+                value={formData.email}
+                onChange={handleChange}
+                required
+              />
 
-                <Input
-                  label="Số điện thoại"
-                  id="phone"
-                  type="tel"
-                  placeholder="0123456789"
-                  value={formData.phone}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
+              <Input
+                label="Số điện thoại"
+                id="phone"
+                type="tel"
+                placeholder="0123456789"
+                className="[&>label]:mb-1"
+                inputClassName="!py-1.5 text-sm"
+                value={formData.phone}
+                onChange={handleChange}
+                required
+              />
 
-              <div className="grid grid-cols-2 gap-3">
-                <Input
-                  label="Mật khẩu"
-                  id="password"
-                  type="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  required
-                />
-                <Input
-                  label="Nhập lại"
-                  id="confirm_password"
-                  type="password"
-                  value={formData.confirm_password}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
+              <Input
+                label="Mật khẩu"
+                id="password"
+                type="password"
+                placeholder="Nhập mật khẩu"
+                className="[&>label]:mb-1"
+                inputClassName="!py-1.5 text-sm"
+                value={formData.password}
+                onChange={handleChange}
+                required
+              />
 
-              <div className="flex justify-center pt-1">
-                <div className="scale-[0.88] origin-center -my-1">
+              <Input
+                label="Xác nhận mật khẩu"
+                id="confirm_password"
+                type="password"
+                placeholder="Nhập lại mật khẩu"
+                className="[&>label]:mb-1"
+                inputClassName="!py-1.5 text-sm"
+                value={formData.confirm_password}
+                onChange={handleChange}
+                required
+              />
+
+              <div className="flex justify-center">
+                <div className="scale-[0.82] origin-center -my-2">
                   {import.meta.env.VITE_RECAPTCHA_SITE_KEY ? (
                     <ReCAPTCHA
                       sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}
@@ -234,7 +243,7 @@ const Register = () => {
               </div>
 
               <Button
-                className="w-full uppercase tracking-wider rounded-lg active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+                className="w-full py-2 uppercase tracking-wider rounded-lg active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                 type="submit"
                 disabled={loading}
               >
@@ -242,10 +251,10 @@ const Register = () => {
               </Button>
             </form>
 
-            <div className="mt-4">
+            <div className="mt-2.5">
               <div className="relative flex items-center justify-center">
                 <div className="absolute border-t border-gray-300 w-full"></div>
-                <span className="bg-white px-4 text-xs font-bold text-gray-500 uppercase tracking-widest relative">
+                <span className="bg-white px-3 text-[11px] font-bold text-gray-500 uppercase tracking-widest relative">
                   HOẶC ĐĂNG KÝ NHANH BẰNG
                 </span>
               </div>
@@ -254,18 +263,18 @@ const Register = () => {
                 type="button"
                 onClick={onClickGoogleRegister}
                 disabled={loading}
-                className="w-full mt-3 flex items-center justify-center space-x-2 border-2 border-black py-2.5 px-4 hover:bg-primary hover:text-white transition-all bg-white font-bold text-sm rounded-lg active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
+                className="w-full mt-2 flex items-center justify-center space-x-2 border-2 border-black py-2 px-4 hover:bg-primary hover:text-white transition-all bg-white font-bold text-sm rounded-lg active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
               >
                 <img
                   src="https://www.svgrepo.com/show/475656/google-color.svg"
                   alt="Google"
-                  className="w-5 h-5"
+                  className="w-4 h-4"
                 />
                 <span>Tiếp tục với Google</span>
               </button>
             </div>
 
-            <div className="mt-4 text-center pt-3 border-t border-gray-200">
+            <div className="mt-2.5 text-center pt-2 border-t border-gray-200">
               <p className="text-xs sm:text-sm">
                 Đã có tài khoản?{" "}
                 <Link

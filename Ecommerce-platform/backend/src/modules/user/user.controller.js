@@ -19,6 +19,7 @@ const getUserProfile = async (req, res) => {
         dateOfBirth: user.birthday,
         gender: user.gender,
         avatarUrl: user.avatar_url,
+        coverUrl: user.cover_url,
         loyalty_points: user.loyalty_points,
         shipper_shop_id: user.shipper_shop_id,
       },
@@ -53,8 +54,13 @@ const updateUserProfile = async (req, res) => {
       }
     }
 
-    if (req.file) {
-      data.avatar_url = req.file.path;
+    const avatarFile = req.files?.avatar?.[0] || req.file;
+    const coverFile = req.files?.cover?.[0];
+    if (avatarFile) {
+      data.avatar_url = avatarFile.path;
+    }
+    if (coverFile) {
+      data.cover_url = coverFile.path;
     }
 
     const user = await userService.updateUserProfile(data);
@@ -65,6 +71,7 @@ const updateUserProfile = async (req, res) => {
         dateOfBirth: user.birthday,
         gender: user.gender,
         avatarUrl: user.avatar_url,
+        coverUrl: user.cover_url,
         shipper_shop_id: user.shipper_shop_id,
         operating_areas: user.operating_areas,
         phone: data.phone, // Use data.phone directly from the request payload

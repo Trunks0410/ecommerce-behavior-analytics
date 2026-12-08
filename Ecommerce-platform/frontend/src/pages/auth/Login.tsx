@@ -28,6 +28,31 @@ const Login = () => {
   });
   const [googleError, setGoogleError] = useState<string | null>(null);
   const [roleError, setRoleError] = useState<string | null>(null);
+  const [lockoutSeconds, setLockoutSeconds] = useState<number>(() => {
+    if (typeof window === "undefined") return 0;
+    const lockUntil = Number(sessionStorage.getItem("login_lockout_until") || 0);
+    const diff = Math.ceil((lockUntil - Date.now()) / 1000);
+    return diff > 0 ? diff : 0;
+  });
+
+  useEffect(() => {
+    if (lockoutSeconds <= 0) {
+      sessionStorage.removeItem("login_lockout_until");
+      return;
+    }
+    const timer = setInterval(() => {
+      const lockUntil = Number(sessionStorage.getItem("login_lockout_until") || 0);
+      const diff = Math.ceil((lockUntil - Date.now()) / 1000);
+      setLockoutSeconds(diff > 0 ? diff : 0);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [lockoutSeconds]);
+
+  const formatCountdown = (totalSeconds: number) => {
+    const mins = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+    const secs = String(totalSeconds % 60).padStart(2, "0");
+    return `${mins}:${secs}`;
+  };
 
   const getRoleName = (user: any) =>
     typeof user?.role === "string"
@@ -108,6 +133,16 @@ const Login = () => {
 
       const redirectUrl = getRedirectUrl(result.payload);
       navigate(sanitizeRedirectUrl(redirectUrl, "/"), { replace: true });
+    } else if (loginThunk.rejected.match(result)) {
+      const msg = typeof result.payload === "string" ? result.payload : "";
+      const match = msg.match(/quá 5 lần.*?(\d{2}):(\d{2})/);
+      if (match) {
+        const secs = Number(match[1]) * 60 + Number(match[2]);
+        if (secs > 0) {
+          sessionStorage.setItem("login_lockout_until", String(Date.now() + secs * 1000));
+          setLockoutSeconds(secs);
+        }
+      }
     }
   };
 
@@ -189,9 +224,11 @@ const Login = () => {
             </div>
 
             {/* Error Message */}
-            {(error || googleError || roleError) && (
+            {(lockoutSeconds > 0 || error || googleError || roleError) && (
               <div className="mb-4 p-2.5 bg-red-50 border-2 border-red-400 text-red-700 text-xs sm:text-sm font-medium">
-                {roleError || googleError || error}
+                {lockoutSeconds > 0
+                  ? `Bạn đã nhập sai quá 5 lần. Tài khoản tạm khóa đăng nhập, vui lòng thử lại sau ${formatCountdown(lockoutSeconds)}.`
+                  : roleError || googleError || error}
               </div>
             )}
 

@@ -9,7 +9,7 @@ const router = express.Router();
 router.get("/", shopController.getAllShops);
 router.get("/top", shopController.getTopShops);
 router.get("/:id", optionalVerifyToken, shopController.getShopProfile);
-router.get("/:id/vouchers", shopController.getShopVouchers);
+router.get("/:id/vouchers", optionalVerifyToken, shopController.getShopVouchers);
 
 // Các routes cần đăng nhập (Protected)
 router.use(verifyToken);
@@ -28,6 +28,7 @@ router.put("/my-shop/info", shopController.updateMyShop);
 router.get("/my-shop/statistics", shopController.getShopStatistics);
 router.get("/my-shop/orders", shopController.getShopOrders);
 router.get("/my-shop/reviews", shopController.getShopReviews);
+router.get("/my-shop/favorited-products", shopController.getMostFavoritedProducts);
 
 // Quản lý sản phẩm của shop
 router.get("/my-shop/products", shopController.getShopProducts);
@@ -37,6 +38,7 @@ router.delete("/my-shop/products/:id", shopController.deleteProduct);
 
 // Quản lý khuyến mãi của shop
 router.post("/my-shop/vouchers", shopController.createShopVoucher);
+router.put("/my-shop/vouchers/:id", shopController.updateShopVoucher);
 router.delete("/my-shop/vouchers/:id", shopController.deleteShopVoucher);
 
 // Quản lý tài chính & Rút tiền của shop

@@ -44,8 +44,8 @@ const getActiveProducts = async (req, res) => {
 const updateProductStatus = async (req, res) => {
   try {
     const { id } = req.params;
-    const { status } = req.body;
-    const data = await managerService.updateProductStatus(id, status);
+    const { status, reason } = req.body;
+    const data = await managerService.updateProductStatus(id, status, reason);
 
     // Xác định actionType dựa trên status mới
     let actionType = "PRODUCT_UPDATE";

@@ -74,6 +74,73 @@ const productService = {
   getRecentViewedStorageKey: (userId?: number | string | null): string =>
     userId ? `meemart_recent_viewed_ids_user_${userId}` : "meemart_recent_viewed_ids_guest",
 
+  getRecentViewedItemsStorageKey: (userId?: number | string | null): string =>
+    userId ? `meemart_recent_viewed_items_user_${userId}` : "meemart_recent_viewed_items_guest",
+
+  // Lấy danh sách sản phẩm đã xem gần đây từ localStorage (tối đa 100 sản phẩm, mới nhất đứng đầu)
+  getRecentViewedItems: (userId?: number | string | null): any[] => {
+    try {
+      const key = productService.getRecentViewedItemsStorageKey(userId);
+      const raw = localStorage.getItem(key);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.slice(0, 100) : [];
+    } catch {
+      return [];
+    }
+  },
+
+  // Ghi nhận sản phẩm vào localStorage (xóa bản ghi cũ nếu trùng, đưa lên đầu, giới hạn tối đa 100 sản phẩm)
+  recordRecentViewedItem: (product: any, userId?: number | string | null): any[] => {
+    const idNum = Number(product?.id);
+    if (!Number.isFinite(idNum) || idNum <= 0) return [];
+
+    const imageUrl =
+      product?.images?.[0]?.image_url ||
+      product?.thumbnail ||
+      product?.image_url ||
+      "/placeholder.jpg";
+
+    const entry = {
+      id: idNum,
+      product_id: idNum,
+      viewed_at: new Date().toISOString(),
+      product: {
+        id: idNum,
+        slug: product?.slug || String(idNum),
+        name: product?.name || "",
+        price: Number(product?.price || 0),
+        sale_price: product?.sale_price ? Number(product.sale_price) : null,
+        images: [{ image_url: imageUrl, is_primary: true }],
+        thumbnail: imageUrl,
+        category: product?.category || (product?.category_name ? { name: product.category_name } : undefined),
+        rating: Number(product?.rating_average || product?.rating || 5.0),
+        sold_count: Number(product?.sold_count || 0),
+      },
+    };
+
+    try {
+      const itemsKey = productService.getRecentViewedItemsStorageKey(userId);
+      const existing = productService.getRecentViewedItems(userId).filter(
+        (item: any) => Number(item?.product_id || item?.id) !== idNum,
+      );
+      const updated = [entry, ...existing].slice(0, 100);
+      try {
+        localStorage.setItem(itemsKey, JSON.stringify(updated));
+      } catch {
+        // Fallback nếu vượt quá dung lượng localStorage: giữ 50 sản phẩm gần nhất
+        localStorage.setItem(itemsKey, JSON.stringify(updated.slice(0, 50)));
+      }
+
+      const idsKey = productService.getRecentViewedStorageKey(userId);
+      const existingIds = productService.getRecentViewedIds(userId).filter((id) => id !== idNum);
+      localStorage.setItem(idsKey, JSON.stringify([idNum, ...existingIds].slice(0, 100)));
+      return updated;
+    } catch {
+      return [];
+    }
+  },
+
   // Lấy lịch sử ID sản phẩm vừa xem gần đây trong trình duyệt theo đúng tài khoản
   getRecentViewedIds: (userId?: number | string | null): number[] => {
     try {
@@ -82,7 +149,7 @@ const productService = {
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed)
-        ? parsed.map(Number).filter((n) => !isNaN(n) && n > 0).slice(0, 15)
+        ? parsed.map(Number).filter((n) => !isNaN(n) && n > 0).slice(0, 100)
         : [];
     } catch {
       return [];
@@ -142,7 +209,7 @@ const productService = {
       try {
         const key = productService.getRecentViewedStorageKey(userId);
         const current = productService.getRecentViewedIds(userId).filter((id) => id !== idNum);
-        localStorage.setItem(key, JSON.stringify([idNum, ...current].slice(0, 15)));
+        localStorage.setItem(key, JSON.stringify([idNum, ...current].slice(0, 100)));
       } catch {
         // ignore storage errors
       }
@@ -189,9 +256,29 @@ const productService = {
     }
   },
 
-  // Record View
+  // Record View (gửi ngay lên /products/:id/view để lưu user_viewed_products tối đa 100 sản phẩm)
   recordView: async (productId: number, userId?: number | string | null) => {
-    return productService.recordBehavior(productId, "view_item", userId);
+    const idNum = Number(productId);
+    if (!Number.isFinite(idNum) || idNum <= 0) return null;
+    const sessionId = productService.getBehaviorSessionId();
+    try {
+      if (userId) {
+        const res = await axiosClient.post(
+          `/products/${idNum}/view`,
+          { sessionId },
+          { headers: { "X-Session-Id": sessionId } },
+        );
+        return res.data;
+      }
+      const res = await publicAxios.post(
+        `/products/${idNum}/view`,
+        { sessionId },
+        { headers: { "X-Session-Id": sessionId } },
+      );
+      return res.data;
+    } catch {
+      return productService.recordBehavior(idNum, "view_item", userId);
+    }
   },
 };
 

@@ -17,6 +17,7 @@ export default (sequelize, DataTypes) => {
       shop_id: { type: DataTypes.BIGINT, allowNull: true },
       category_id: { type: DataTypes.BIGINT, allowNull: true },
       code: { type: DataTypes.STRING(50), allowNull: false, unique: true },
+      description: { type: DataTypes.TEXT, allowNull: true },
       discount_type: { type: DataTypes.ENUM("PERCENT", "FIXED"), allowNull: false },
       discount_value: { type: DataTypes.DECIMAL(15, 2), allowNull: false },
       max_discount: { type: DataTypes.DECIMAL(15, 2), allowNull: true },

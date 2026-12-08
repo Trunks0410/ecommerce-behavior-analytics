@@ -225,7 +225,40 @@ export const requireAnyPermission = (requiredActions = []) => async (req, res, n
   }
 };
 
-export const isVendor = checkRole(["vendor"]);
+export const isVendor = async (req, res, next) => {
+  try {
+    const user = await db.User.findByPk(req.user.id, {
+      include: [{ model: db.Role, as: "role" }],
+    });
+
+    if (!user || !user.role || user.role.role_name !== "vendor") {
+      return res.status(403).json({
+        message: "Quyền truy cập bị từ chối. Cần vai trò: vendor",
+      });
+    }
+
+    const shop = await db.Shop.findOne({
+      where: { vendor_id: user.id },
+      attributes: ["id", "status", "ban_reason", "locked_at"],
+    });
+
+    if (shop && shop.status === "BANNED") {
+      return res.status(403).json({
+        message: shop.ban_reason
+          ? `Gian hàng của bạn đã bị khóa. Lý do: ${shop.ban_reason}`
+          : "Gian hàng của bạn đã bị khóa bởi quản trị viên.",
+        code: "SHOP_BANNED",
+        ban_reason: shop.ban_reason || null,
+        locked_at: shop.locked_at || null,
+      });
+    }
+
+    req.currentUser = user;
+    next();
+  } catch (error) {
+    return res.status(500).json({ message: "Lỗi kiểm tra quyền gian hàng" });
+  }
+};
 export const isAdmin = checkRole(["admin"]);
 export const isShipper = checkRole(["shipper"]);
 

@@ -16,6 +16,7 @@ export default (sequelize, DataTypes) => {
       bank_name: { type: DataTypes.STRING(100), allowNull: true },
       bank_account: { type: DataTypes.STRING(255), allowNull: false },
       bank_account_name: { type: DataTypes.STRING(200), allowNull: true },
+      note: { type: DataTypes.STRING(255), allowNull: true },
       status: { type: DataTypes.ENUM("PENDING", "PENDING_APPROVAL", "PROCESSING", "COMPLETED", "REJECTED"), allowNull: false, defaultValue: "PENDING" },
       processed_by: { type: DataTypes.BIGINT, allowNull: true },
       reject_reason: { type: DataTypes.STRING(255), allowNull: true },

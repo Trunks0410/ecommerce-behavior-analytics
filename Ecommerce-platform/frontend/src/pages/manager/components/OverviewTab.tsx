@@ -28,7 +28,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             Hệ thống Manager
           </h1>
           <p className="text-gray-500 font-medium italic">
-            Giám sát hoạt động của các Vendor và Sản phẩm từ Database thực tế.
+            Giám sát hoạt động của các Vendor và Sản phẩm trên hệ thống.
           </p>
         </div>
       </div>

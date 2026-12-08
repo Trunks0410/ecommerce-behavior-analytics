@@ -531,6 +531,60 @@ const verifyAccountOtp = (data) => {
   });
 };
 
+const resendAccountOtp = (data) => {
+  return new Promise(async (resolve, reject) => {
+    try {
+      const { email } = data;
+
+      const pendingUser = pendingRegistrations.get(email);
+      if (!pendingUser) {
+        return resolve({
+          status: 404,
+          message: "Phiên đăng ký không tồn tại hoặc đã hết hạn. Vui lòng đăng ký lại.",
+        });
+      }
+
+      if (pendingUser.lastSentAt && Date.now() - pendingUser.lastSentAt < 60 * 1000) {
+        const waitSeconds = Math.ceil((60 * 1000 - (Date.now() - pendingUser.lastSentAt)) / 1000);
+        return resolve({
+          status: 429,
+          message: `Vui lòng đợi ${waitSeconds} giây trước khi gửi lại mã OTP.`,
+        });
+      }
+
+      const otpCode = crypto.randomInt(100000, 999999).toString();
+      const expiredAt = Date.now() + 15 * 60 * 1000; // 15 minutes
+      const lastSentAt = Date.now();
+
+      console.log(`Regenerating OTP for ${email}: ${otpCode}`);
+
+      pendingRegistrations.set(email, {
+        ...pendingUser,
+        otpCode,
+        expiredAt,
+        lastSentAt,
+      });
+
+      try {
+        await sendRegistrationOtp(email, otpCode);
+        console.log(`Resent OTP email successfully to ${email}`);
+        return resolve({
+          status: 200,
+          message: "Mã OTP mới đã được gửi đến email của bạn.",
+        });
+      } catch (mailError) {
+        console.error(`Failed to resend registration OTP to ${email}:`, mailError);
+        return resolve({
+          status: 500,
+          message: "Không thể gửi email OTP. Vui lòng kiểm tra cấu hình SMTP hoặc thử lại sau.",
+        });
+      }
+    } catch (error) {
+      reject(error);
+    }
+  });
+};
+
 export default {
   register,
   login,
@@ -540,4 +594,5 @@ export default {
   exchangeSsoCode,
   googleLogin,
   verifyAccountOtp,
+  resendAccountOtp,
 };

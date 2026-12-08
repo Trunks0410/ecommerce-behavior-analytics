@@ -5,6 +5,7 @@ import { sendShipperAccountCreated } from "../../core/utils/emailService.js";
 import notificationService from "../notification/notification.service.js";
 import { getGhnProvinces } from "../shipment/ghn.service.js";
 import { normalizeUteState, UTE_STATES } from "../shipment/uteStateMachine.js";
+import categoryService from "../category/category.service.js";
 
 // ============================================================
 // 1. QUẢN LÝ TÀI KHOẢN MANAGER
@@ -321,7 +322,7 @@ const approveShop = async (adminId, shopId) => {
 
   const transaction = await db.sequelize.transaction();
   try {
-    await shop.update({ status: "APPROVED" }, { transaction });
+    await shop.update({ status: "APPROVED", ban_reason: null, locked_at: null }, { transaction });
 
     // Cập nhật role cho user thành VENDOR khi shop được phê duyệt
     const vendorRole = await db.Role.findOne({ where: { role_name: "vendor" }, transaction });
@@ -408,6 +409,120 @@ const rejectShop = async (adminId, shopId, reason) => {
   return { ...shop.toJSON(), reject_reason: reason };
 };
 
+const lockShop = async (adminId, shopId, reason) => {
+  const cleanReason = typeof reason === "string" ? reason.trim() : "";
+  if (!cleanReason) {
+    throw new Error("Vui lòng nhập lý do khóa gian hàng");
+  }
+
+  const shop = await db.Shop.findByPk(shopId);
+  if (!shop) throw new Error("Không tìm thấy gian hàng");
+  if (shop.status === "BANNED") throw new Error("Gian hàng đã bị khóa trước đó");
+  if (shop.status !== "APPROVED") {
+    throw new Error("Chỉ có thể khóa gian hàng đang hoạt động (đã duyệt)");
+  }
+
+  await shop.update({
+    status: "BANNED",
+    ban_reason: cleanReason,
+    locked_at: new Date(),
+  });
+
+  // Gửi thông báo cho Vendor
+  if (shop.vendor_id) {
+    try {
+      await notificationService.createNotification(
+        shop.vendor_id,
+        "Gian hàng của bạn đã bị khóa",
+        `Gian hàng "${shop.shop_name}" đã bị tạm khóa bởi quản trị viên. Lý do: ${cleanReason}`,
+        "SHOP_STATUS"
+      );
+    } catch (notifErr) {
+      console.error("Failed to create shop lock notification:", notifErr);
+    }
+  }
+
+  // Gửi thông báo cho Admin (chính chủ)
+  if (adminId) {
+    try {
+      await notificationService.createNotification(
+        adminId,
+        "Khóa gian hàng thành công",
+        `Bạn đã khóa gian hàng "${shop.shop_name}". Lý do: ${cleanReason}`,
+        "SHOP_STATUS"
+      );
+    } catch (notifErr) {
+      console.error("Failed to create admin shop lock notification:", notifErr);
+    }
+  }
+
+  return shop;
+};
+
+const unlockShop = async (adminId, shopId) => {
+  const shop = await db.Shop.findByPk(shopId);
+  if (!shop) throw new Error("Không tìm thấy gian hàng");
+  if (shop.status !== "BANNED") {
+    throw new Error("Gian hàng hiện không ở trạng thái bị khóa");
+  }
+
+  const transaction = await db.sequelize.transaction();
+  try {
+    await shop.update(
+      {
+        status: "APPROVED",
+        ban_reason: null,
+        locked_at: null,
+      },
+      { transaction }
+    );
+
+    // Đảm bảo tài khoản chủ shop vẫn giữ vai trò vendor
+    const vendorRole = await db.Role.findOne({ where: { role_name: "vendor" }, transaction });
+    if (vendorRole && shop.vendor_id) {
+      await db.User.update(
+        { role_id: vendorRole.id },
+        { where: { id: shop.vendor_id }, transaction }
+      );
+    }
+
+    await transaction.commit();
+  } catch (error) {
+    await transaction.rollback();
+    throw error;
+  }
+
+  // Gửi thông báo cho Vendor
+  if (shop.vendor_id) {
+    try {
+      await notificationService.createNotification(
+        shop.vendor_id,
+        "Gian hàng đã được mở khóa",
+        `Gian hàng "${shop.shop_name}" của bạn đã được mở khóa và có thể hoạt động trở lại.`,
+        "SHOP_STATUS"
+      );
+    } catch (notifErr) {
+      console.error("Failed to create shop unlock notification:", notifErr);
+    }
+  }
+
+  // Gửi thông báo cho Admin (chính chủ)
+  if (adminId) {
+    try {
+      await notificationService.createNotification(
+        adminId,
+        "Mở khóa gian hàng thành công",
+        `Bạn đã mở khóa gian hàng "${shop.shop_name}".`,
+        "SHOP_STATUS"
+      );
+    } catch (notifErr) {
+      console.error("Failed to create admin shop unlock notification:", notifErr);
+    }
+  }
+
+  return shop;
+};
+
 
 // ============================================================
 // 3. CẤU HÌNH THÔNG SỐ HỆ THỐNG
@@ -440,12 +555,12 @@ const updateSystemSetting = async (adminId, key, value) => {
 const getCategoriesAdmin = async () => {
   return await db.Category.findAll({
     attributes: ["id", "name", "slug", "parent_id", "image_url", "description", "is_active"],
-    order: [["name", "ASC"]],
+    order: [["parent_id", "ASC"], ["name", "ASC"]],
   });
 };
 
 const createCategory = async (data) => {
-  const { name, description, parent_id, image_url } = data;
+  const { name, description, parent_id, image_url, is_active } = data;
 
   // Tạo slug từ tên
   const slug = name
@@ -456,14 +571,16 @@ const createCategory = async (data) => {
     .replace(/[^a-z0-9\s-]/g, "")
     .replace(/\s+/g, "-");
 
-  return await db.Category.create({
+  const created = await db.Category.create({
     name,
     slug,
     description: description || null,
     parent_id: parent_id || null,
     image_url: image_url || null,
-    is_active: 1,
+    is_active: is_active !== undefined ? is_active : 1,
   });
+  await categoryService.invalidateCategoryCache();
+  return created;
 };
 
 const updateCategory = async (id, data) => {
@@ -482,11 +599,17 @@ const updateCategory = async (id, data) => {
       .replace(/\s+/g, "-");
   }
   if (data.description !== undefined) updateData.description = data.description;
-  if (data.parent_id !== undefined) updateData.parent_id = data.parent_id;
+  if (data.parent_id !== undefined) {
+    if (Number(data.parent_id) === Number(id)) {
+      throw new Error("Danh mục không thể là danh mục cha của chính nó");
+    }
+    updateData.parent_id = data.parent_id || null;
+  }
   if (data.image_url !== undefined) updateData.image_url = data.image_url;
   if (data.is_active !== undefined) updateData.is_active = data.is_active;
 
   await category.update(updateData);
+  await categoryService.invalidateCategoryCache();
   return category;
 };
 
@@ -503,6 +626,7 @@ const deleteCategory = async (id) => {
   if (products > 0) throw new Error("Không thể xóa danh mục đang có sản phẩm");
 
   await category.destroy();
+  await categoryService.invalidateCategoryCache();
   return { message: "Xóa danh mục thành công" };
 };
 
@@ -1866,6 +1990,8 @@ export default {
   getPendingShops,
   approveShop,
   rejectShop,
+  lockShop,
+  unlockShop,
   // Settings
   getSystemSettings,
   updateSystemSetting,

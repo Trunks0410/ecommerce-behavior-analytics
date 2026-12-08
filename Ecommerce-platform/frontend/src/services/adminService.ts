@@ -64,6 +64,18 @@ export const adminService = {
     return response.data;
   },
 
+  // Khóa gian hàng (kèm lý do)
+  lockShop: async (id: number | string, reason: string) => {
+    const response = await axiosClient.put(`/admin/shops/${id}/lock`, { reason });
+    return response.data;
+  },
+
+  // Mở khóa gian hàng
+  unlockShop: async (id: number | string) => {
+    const response = await axiosClient.put(`/admin/shops/${id}/unlock`);
+    return response.data;
+  },
+
   // ============================================================
   // 3. CẤU HÌNH HỆ THỐNG
   // ============================================================
@@ -86,12 +98,12 @@ export const adminService = {
     return response.data;
   },
 
-  createCategory: async (data: { name: string; description?: string; parent_id?: number | null; image_url?: string }) => {
+  createCategory: async (data: { name: string; description?: string; parent_id?: number | null; image_url?: string; is_active?: number | boolean }) => {
     const response = await axiosClient.post("/admin/categories", data);
     return response.data;
   },
 
-  updateCategory: async (id: number | string, data: { name?: string; description?: string; is_active?: number }) => {
+  updateCategory: async (id: number | string, data: { name?: string; description?: string; parent_id?: number | null; is_active?: number | boolean }) => {
     const response = await axiosClient.put(`/admin/categories/${id}`, data);
     return response.data;
   },

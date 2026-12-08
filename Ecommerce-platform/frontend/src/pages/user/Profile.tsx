@@ -19,11 +19,14 @@ import {
   Phone,
   Mail,
   Calendar,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 import { useAppSelector, useAppDispatch } from "@/app/stores/hooks";
 import { setUser } from "@/app/stores/slices/authSlice";
 import { userService } from "@/services/userService";
+import productService from "@/services/productService";
 import useAuth from "@/hooks/useAuth";
 
 import {
@@ -133,9 +136,12 @@ const Profile = () => {
   });
 
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isUpdatingCover, setIsUpdatingCover] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
 
   // Address logic
   const { data: addresses } = useAddresses();
@@ -181,6 +187,43 @@ const Profile = () => {
   const { data: favorites } = useFavorites({ enabled: !!user }) as { data: any[] };
   const { data: viewedProducts } = useViewedProducts({ enabled: !!user }) as { data: any[] };
   const { data: systemSettings } = useSystemSettings() as any;
+
+  const VIEWED_PAGE_SIZE = 10;
+  const [viewedPage, setViewedPage] = useState(1);
+
+  const mergedViewedProducts = useMemo(() => {
+    const localItems = productService.getRecentViewedItems(user?.id);
+    const serverItems = Array.isArray(viewedProducts) ? viewedProducts : [];
+    const byProductId = new Map<number, any>();
+
+    for (const item of [...localItems, ...serverItems]) {
+      const pid = Number(item?.product?.id || item?.product_id || item?.id);
+      if (!pid || !item?.product) continue;
+      const existing = byProductId.get(pid);
+      const itemTime = new Date(item.viewed_at || 0).getTime();
+      const existingTime = existing ? new Date(existing.viewed_at || 0).getTime() : -1;
+      if (!existing || itemTime >= existingTime) {
+        byProductId.set(pid, item);
+      }
+    }
+
+    return Array.from(byProductId.values())
+      .sort((a, b) => new Date(b.viewed_at || 0).getTime() - new Date(a.viewed_at || 0).getTime())
+      .slice(0, 100);
+  }, [viewedProducts, user?.id]);
+
+  const totalViewedPages = Math.max(1, Math.ceil(mergedViewedProducts.length / VIEWED_PAGE_SIZE));
+
+  useEffect(() => {
+    if (viewedPage > totalViewedPages) {
+      setViewedPage(totalViewedPages);
+    }
+  }, [viewedPage, totalViewedPages]);
+
+  const paginatedViewedProducts = useMemo(() => {
+    const start = (viewedPage - 1) * VIEWED_PAGE_SIZE;
+    return mergedViewedProducts.slice(start, start + VIEWED_PAGE_SIZE);
+  }, [mergedViewedProducts, viewedPage]);
 
   useEffect(() => {
     const u = user as any;
@@ -295,20 +338,93 @@ const Profile = () => {
     }
   };
 
-  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setSelectedFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setAvatarPreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+
+    setSelectedFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setAvatarPreview(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+
+    setIsUpdating(true);
+    try {
+      const formData = new FormData();
+      formData.append("avatar", file);
+      const response = await userService.updateProfile(formData);
+      const updatedProfile = response.data.data;
+      if (updatedProfile) {
+        dispatch(
+          setUser({
+            ...user!,
+            avatarUrl: updatedProfile.avatarUrl,
+            profile: {
+              ...(user as any)?.profile,
+              avatar_url: updatedProfile.avatarUrl,
+            },
+          } as any),
+        );
+      }
+      setAvatarPreview(null);
+      setSelectedFile(null);
+      alert("Cập nhật ảnh đại diện thành công!");
+    } catch {
+      setAvatarPreview(null);
+      setSelectedFile(null);
+      alert("Không thể cập nhật ảnh đại diện. Vui lòng thử lại!");
+    } finally {
+      setIsUpdating(false);
+      e.target.value = "";
     }
   };
 
   const triggerFileInput = () => {
     fileInputRef.current?.click();
+  };
+
+  const triggerCoverInput = () => {
+    coverInputRef.current?.click();
+  };
+
+  const handleCoverChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setCoverPreview(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+
+    setIsUpdatingCover(true);
+    try {
+      const formData = new FormData();
+      formData.append("cover", file);
+      const response = await userService.updateProfile(formData);
+      const updatedProfile = response.data.data;
+      if (updatedProfile) {
+        dispatch(
+          setUser({
+            ...user!,
+            coverUrl: updatedProfile.coverUrl,
+            profile: {
+              ...(user as any)?.profile,
+              cover_url: updatedProfile.coverUrl,
+            },
+          } as any),
+        );
+      }
+      setCoverPreview(null);
+      alert("Cập nhật ảnh bìa thành công!");
+    } catch {
+      setCoverPreview(null);
+      alert("Không thể cập nhật ảnh bìa. Vui lòng thử lại!");
+    } finally {
+      setIsUpdatingCover(false);
+      e.target.value = "";
+    }
   };
 
   const onSubmit = async (data: IUpdateProfileData) => {
@@ -357,12 +473,22 @@ const Profile = () => {
     }
   };
 
+  const rawCoverUrl = (user as any)?.coverUrl || (profile as any)?.coverUrl || (profile as any)?.profile?.cover_url;
+  const currentCoverUrl =
+    coverPreview ||
+    (rawCoverUrl
+      ? rawCoverUrl.startsWith("http")
+        ? rawCoverUrl
+        : `${API_URL}${rawCoverUrl}`
+      : "https://images.unsplash.com/photo-1579546929518-9e396f3cc809?q=80&w=1600");
+
+  const rawAvatarUrl = user?.avatarUrl || (profile as any)?.avatarUrl || (profile as any)?.profile?.avatar_url;
   const currentAvatarUrl =
     avatarPreview ||
-    (user?.avatarUrl || (profile as any)?.profile?.avatar_url
-      ? (user?.avatarUrl || (profile as any)?.profile?.avatar_url).startsWith("http")
-        ? (user?.avatarUrl || (profile as any)?.profile?.avatar_url)
-        : `${API_URL}${user?.avatarUrl || (profile as any)?.profile?.avatar_url}`
+    (rawAvatarUrl
+      ? rawAvatarUrl.startsWith("http")
+        ? rawAvatarUrl
+        : `${API_URL}${rawAvatarUrl}`
       : `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%23a0a0a0"><rect width="24" height="24" fill="%23e4e6eb"/><circle cx="12" cy="8" r="4"/><path d="M12 14c-4.42 0-8 2.24-8 5v1h16v-1c0-2.76-3.58-5-8-5z"/></svg>`);
 
   const displayName =
@@ -378,17 +504,28 @@ const Profile = () => {
           {/* Panoramic Cover Photo */}
           <div className="relative h-48 sm:h-72 md:h-80 w-full rounded-b-2xl overflow-hidden bg-gradient-to-r from-orange-400 via-rose-500 to-amber-500">
             <img
-              src="https://images.unsplash.com/photo-1579546929518-9e396f3cc809?q=80&w=1600"
+              src={currentCoverUrl}
               alt="Cover"
-              className="w-full h-full object-cover opacity-85"
+              className="w-full h-full object-cover opacity-90"
+            />
+            <input
+              type="file"
+              accept="image/*"
+              ref={coverInputRef}
+              onChange={handleCoverChange}
+              className="hidden"
             />
             {/* Edit Cover Button */}
             <button
-              onClick={() => alert(t("profile_cover_update_coming"))}
-              className="absolute bottom-4 right-4 bg-black/60 hover:bg-black/80 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5 backdrop-blur-xs transition-colors cursor-pointer"
+              type="button"
+              onClick={triggerCoverInput}
+              disabled={isUpdatingCover}
+              className="absolute bottom-4 right-4 bg-black/60 hover:bg-black/80 disabled:opacity-60 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5 backdrop-blur-xs transition-colors cursor-pointer"
             >
               <Camera size={15} />
-              <span className="hidden sm:inline">{t("edit_cover")}</span>
+              <span className="hidden sm:inline">
+                {isUpdatingCover ? "Đang tải..." : t("edit_cover")}
+              </span>
             </button>
           </div>
 
@@ -504,7 +641,7 @@ const Profile = () => {
                   : "border-transparent text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-800/60 rounded-t-lg"
                   }`}
               >
-                {t("viewed_label")} ({viewedProducts?.length || 0})
+                {t("viewed_label")} ({mergedViewedProducts.length})
               </button>
 
               <button
@@ -1029,35 +1166,73 @@ const Profile = () => {
                 <h2 className="text-base font-bold text-gray-900 dark:text-slate-100 mb-4 pb-3 border-b border-gray-100 dark:border-slate-800">
                   {t("profile_viewed_title")}
                 </h2>
+
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {viewedProducts && viewedProducts.length > 0 ? (
-                    viewedProducts
-                      .filter((v: any) => v.product)
-                      .map((v: any) => (
-                        <ProductCard
-                          key={v.id}
-                          id={v.product.slug || String(v.product.id)}
-                          name={v.product.name}
-                          price={Number(v.product.sale_price || v.product.price)}
-                          originalPrice={
-                            v.product.sale_price ? Number(v.product.price) : undefined
-                          }
-                          image={
-                            v.product.images?.[0]?.image_url ||
-                            v.product.thumbnail ||
-                            "/placeholder.jpg"
-                          }
-                          category={v.product.category?.name || t("viewed_label")}
-                          rating={Number(v.product.rating || 5.0)}
-                          sales={Number(v.product.sold_count || 30)}
-                        />
-                      ))
+                  {paginatedViewedProducts.length > 0 ? (
+                    paginatedViewedProducts.map((v: any) => (
+                      <ProductCard
+                        key={v.product_id || v.id}
+                        id={v.product.slug || String(v.product.id)}
+                        name={v.product.name}
+                        price={Number(v.product.sale_price || v.product.price)}
+                        originalPrice={
+                          v.product.sale_price ? Number(v.product.price) : undefined
+                        }
+                        image={
+                          v.product.images?.[0]?.image_url ||
+                          v.product.thumbnail ||
+                          "/placeholder.jpg"
+                        }
+                        category={v.product.category?.name || t("viewed_label")}
+                        rating={Number(v.product.rating || 5.0)}
+                        sales={Number(v.product.sold_count || 30)}
+                      />
+                    ))
                   ) : (
                     <div className="col-span-full py-10 text-center text-xs text-gray-500">
                       {t("profile_viewed_empty")}
                     </div>
                   )}
                 </div>
+
+                {totalViewedPages > 1 && (
+                  <div className="flex items-center justify-center gap-1.5 mt-6 pt-4 border-t border-gray-100 dark:border-slate-800 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setViewedPage((p) => Math.max(1, p - 1))}
+                      disabled={viewedPage <= 1}
+                      className="px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 text-xs font-medium text-gray-700 dark:text-slate-300 hover:border-[#ee4d2d] hover:text-[#ee4d2d] disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 cursor-pointer"
+                    >
+                      <ChevronLeft size={14} />
+                      <span>Trước</span>
+                    </button>
+
+                    {Array.from({ length: totalViewedPages }, (_, idx) => idx + 1).map((pageNum) => (
+                      <button
+                        key={pageNum}
+                        type="button"
+                        onClick={() => setViewedPage(pageNum)}
+                        className={`w-8 h-8 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                          pageNum === viewedPage
+                            ? "bg-[#ee4d2d] text-white shadow-xs"
+                            : "border border-gray-200 dark:border-slate-700 text-gray-700 dark:text-slate-300 hover:border-[#ee4d2d] hover:text-[#ee4d2d]"
+                        }`}
+                      >
+                        {pageNum}
+                      </button>
+                    ))}
+
+                    <button
+                      type="button"
+                      onClick={() => setViewedPage((p) => Math.min(totalViewedPages, p + 1))}
+                      disabled={viewedPage >= totalViewedPages}
+                      className="px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 text-xs font-medium text-gray-700 dark:text-slate-300 hover:border-[#ee4d2d] hover:text-[#ee4d2d] disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 cursor-pointer"
+                    >
+                      <span>Sau</span>
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1085,22 +1260,6 @@ const Profile = () => {
                     </p>
                   </div>
                   <Star size={70} className="text-white/20" />
-                </div>
-
-                <div className="bg-white dark:bg-slate-900 rounded-xl p-6 border border-gray-200 dark:border-slate-800 shadow-xs">
-                  <h4 className="font-bold text-sm text-gray-900 dark:text-slate-100 mb-3">
-                    {t("profile_points_offers")}
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="p-3 rounded-lg border border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/50">
-                      <span className="text-xs font-bold text-orange-600">Voucher 20.000₫</span>
-                      <p className="text-xs text-gray-500 mt-0.5">{t("profile_points_redeem_200")}</p>
-                    </div>
-                    <div className="p-3 rounded-lg border border-gray-100 dark:border-slate-800 bg-gray-50 dark:bg-slate-800/50">
-                      <span className="text-xs font-bold text-orange-600">Voucher 50.000₫</span>
-                      <p className="text-xs text-gray-500 mt-0.5">{t("profile_points_redeem_500")}</p>
-                    </div>
-                  </div>
                 </div>
               </div>
             )}

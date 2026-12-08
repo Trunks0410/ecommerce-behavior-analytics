@@ -22,10 +22,21 @@ export default (sequelize, DataTypes) => {
       shop_name: { type: DataTypes.STRING(200), allowNull: false, unique: true },
       shop_logo: { type: DataTypes.TEXT, allowNull: true },
       description: { type: DataTypes.TEXT, allowNull: true },
+      industry: { type: DataTypes.STRING(150), allowNull: true },
+      primary_industry_id: { type: DataTypes.BIGINT, allowNull: true },
+      secondary_industry_ids: { type: DataTypes.JSON, allowNull: true },
       status: {
         type: DataTypes.ENUM("PENDING", "APPROVED", "REJECTED", "BANNED"),
         allowNull: false,
         defaultValue: "PENDING",
+      },
+      ban_reason: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+      },
+      locked_at: {
+        type: DataTypes.DATE,
+        allowNull: true,
       },
       rating: { type: DataTypes.DECIMAL(3, 2), allowNull: false, defaultValue: 0.0 },
       bank_name: { type: DataTypes.STRING(100), allowNull: true },

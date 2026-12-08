@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/shared/components/ui/Button";
 import { Input } from "@/shared/components/ui/Input";
@@ -14,7 +14,38 @@ const ForgotPassword = () => {
   const [emailInput, setEmailInput] = useState("");
 
   // Step 2: OTP input
-  const [otpInput, setOtpInput] = useState("");
+  const [otpValues, setOtpValues] = useState(["", "", "", "", "", ""]);
+  const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const fullOtp = otpValues.join("");
+
+  const handleOtpChange = (index: number, value: string) => {
+    const numeric = value.replace(/\D/g, "");
+    if (numeric.length > 1) {
+      const pastedData = numeric.slice(0, 6).split("");
+      const newValues = [...otpValues];
+      pastedData.forEach((char, i) => {
+        if (index + i < 6) newValues[index + i] = char;
+      });
+      setOtpValues(newValues);
+      const nextIndex = Math.min(index + pastedData.length, 5);
+      otpRefs.current[nextIndex]?.focus();
+      return;
+    }
+
+    const newValues = [...otpValues];
+    newValues[index] = numeric;
+    setOtpValues(newValues);
+
+    if (numeric !== "" && index < 5) {
+      otpRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Backspace" && otpValues[index] === "" && index > 0) {
+      otpRefs.current[index - 1]?.focus();
+    }
+  };
 
   // Step 3: Password reset
   const [newPassword, setNewPassword] = useState("");
@@ -32,10 +63,10 @@ const ForgotPassword = () => {
   // Handle Verify OTP
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!otpInput.trim()) {
+    if (fullOtp.length !== 6) {
       return;
     }
-    await recovery.verifyOtp(otpInput);
+    await recovery.verifyOtp(fullOtp);
   };
 
   // Handle Reset Password
@@ -56,6 +87,8 @@ const ForgotPassword = () => {
   // Handle Resend OTP
   const handleResendOtp = async () => {
     await recovery.resendOtp();
+    setOtpValues(["", "", "", "", "", ""]);
+    otpRefs.current[0]?.focus();
   };
 
   return (
@@ -136,20 +169,28 @@ const ForgotPassword = () => {
               )}
 
               <form onSubmit={handleVerifyOtp} className="space-y-6">
-                <Input
-                  label="Mã OTP"
-                  id="otp"
-                  type="text"
-                  placeholder="000000"
-                  value={otpInput}
-                  onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                  disabled={recovery.loading}
-                  maxLength={6}
-                />
+                <div className="flex justify-between gap-2">
+                  {otpValues.map((value, index) => (
+                    <input
+                      key={index}
+                      ref={(el) => { otpRefs.current[index] = el; }}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={1}
+                      value={value}
+                      onChange={(e) => handleOtpChange(index, e.target.value)}
+                      onKeyDown={(e) => handleOtpKeyDown(index, e)}
+                      disabled={recovery.loading}
+                      className="w-12 h-16 text-center text-2xl font-black bg-white border-2 border-slate-200 rounded-xl focus:outline-none focus:border-slate-900 focus:shadow-[4px_4px_0px_0px_rgba(15,23,42,0.15)] transition-all duration-300 hover:border-slate-300"
+                      required
+                    />
+                  ))}
+                </div>
 
                 <Button
                   className="w-full uppercase tracking-wider rounded-lg active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
-                  disabled={recovery.loading || otpInput.length !== 6}
+                  disabled={recovery.loading || fullOtp.length !== 6}
                 >
                   {recovery.loading ? "Đang xác thực..." : "Xác thực OTP"}
                 </Button>

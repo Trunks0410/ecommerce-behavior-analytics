@@ -141,12 +141,12 @@ export const vi = {
   // Promo Banner (Thay thế App download banner)
   promo_banner_tag: "ĐẶC QUYỀN THÀNH VIÊN",
   promo_banner_title: "Đăng Ký Thành Viên MeeMart Club",
-  promo_banner_desc: "Tận hưởng trải nghiệm mua sắm website không giới hạn: Nhận ngay voucher 100.000₫ cho đơn đầu tiên, tích điểm hoàn tiền tới 5% và miễn phí giao hàng toàn quốc mỗi ngày.",
+  promo_banner_desc: "Tận hưởng trải nghiệm mua sắm website không giới hạn: Nhận ngay voucher 50.000₫ cho đơn đầu tiên (không yêu cầu giá trị đơn tối thiểu), tích điểm hoàn tiền tới 5% và miễn phí giao hàng toàn quốc mỗi ngày.",
   promo_banner_btn: "Khám Phá Ưu Đãi Ngay",
   promo_card_badge: "VOUCHER HOT",
   promo_card_code: "MEEMART50K",
-  promo_card_title: "Giảm 50.000₫ cho đơn từ 200k",
-  promo_card_desc: "Dành riêng cho khách hàng mua sắm trực tiếp trên website MeeMart",
+  promo_card_title: "Giảm 50.000₫ cho đơn đầu tiên",
+  promo_card_desc: "Áp dụng cho đơn hàng đầu tiên, không yêu cầu giá trị đơn tối thiểu",
   promo_card_save: "Lưu Mã Giảm Giá",
   promo_card_saved: "Đã Lưu Mã Thành Công!",
 
@@ -283,7 +283,7 @@ export const vi = {
   profile_tab_overview: "Giới thiệu",
   profile_tab_orders: "Đơn hàng của tôi",
   profile_tab_reviews: "Đánh giá & Hoạt động",
-  profile_tab_favorites: "Yêu thích & Đã xem",
+  profile_tab_favorites: "Yêu thích",
   profile_tab_addresses: "Sổ địa chỉ",
   profile_tab_vouchers: "Ví Voucher & Xu",
   profile_tab_security: "Bảo mật tài khoản",
@@ -638,7 +638,8 @@ export const vi = {
   visual_search_exit: "Tắt tìm kiếm ảnh",
   visual_search_results_title: "Kết quả tìm kiếm bằng hình ảnh",
   visual_search_footer_algorithm: "So khớp độ tương đồng trên toàn bộ kho hàng MeeMart",
-  visual_search_view_full_list: "Xem đầy đủ danh sách kết quả"
+  visual_search_view_full_list: "Xem đầy đủ danh sách kết quả",
+  see_all: "Xem tất cả"
 };
 
 export type TranslationKey = keyof typeof vi;

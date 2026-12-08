@@ -274,15 +274,15 @@ const OrderDetailPage = () => {
     ];
 
     let currentIndex = 0;
-    if (retReq.status === "PENDING") {
+    if (retReq.status === "COMPLETED" || order?.status === "RETURNED") {
+      currentIndex = 4;
+    } else if (retReq.status === "PENDING") {
       currentIndex = 0;
     } else if (retReq.status === "REJECTED") {
       steps[1] = { key: "REJECTED", label: t("orders_return_rejected_waiting_admin") };
       currentIndex = 1;
     } else if (retReq.status === "APPROVED_BY_SHOP" || retReq.status === "RESOLVED_BY_ADMIN") {
       currentIndex = 2; // shipping / in-transit is next
-    } else if (retReq.status === "COMPLETED") {
-      currentIndex = 3;
     }
 
     return (
@@ -419,20 +419,25 @@ const OrderDetailPage = () => {
   const renderShipmentHistory = () => {
     // Hợp nhất thương hiệu hiển thị: luôn hiển thị UTE Express cho cả đơn cũ & mới
     const carrierLabel = "UTE Express";
-    const codAmount =
-      shipment?.cod_info?.cod_amount ??
-      shipment?.cod_amount ??
-      (order?.parentOrder?.payment_method === "COD" ? Number(order?.final_amount || 0) : 0);
-    const codStatus = shipment?.cod_status || (order as any)?.cod_status || "NOT_COD";
+    const rawPaymentMethod = String(
+      order?.parentOrder?.payment_method || order?.payment_method || "COD",
+    ).toUpperCase();
+    const rawPaymentStatus = String(
+      order?.parentOrder?.payment_status || order?.payment_status || "UNPAID",
+    ).toUpperCase();
+    const isCodOrder = rawPaymentMethod === "COD";
+    const codAmount = isCodOrder
+      ? (shipment?.cod_info?.cod_amount ??
+        shipment?.cod_amount ??
+        Number(order?.final_amount || 0))
+      : 0;
+    const codStatus = shipment?.cod_status || (order as any)?.cod_status || (isCodOrder ? "PENDING" : "NOT_COD");
     const deliveryAttempts = Number(shipment?.delivery_attempts ?? (order as any)?.delivery_attempts ?? 0);
     const failureReason = shipment?.failure_reason || null;
     const currentShipState = shipment?.status || order?.status;
 
     const rawTimeline = shipment?.timeline || shipment?.histories || [];
-    let displayHistories = rawTimeline;
-    if (order && order.returnRequests && order.returnRequests.length > 0) {
-      displayHistories = rawTimeline.filter((h: any) => h.status !== 'IN_TRANSIT' && h.status !== 'RETURNED');
-    }
+    const displayHistories = rawTimeline;
 
     const handleCopyTracking = () => {
       if (!shipment?.tracking_number) return;
@@ -442,14 +447,21 @@ const OrderDetailPage = () => {
     };
 
     const getCodStatusText = () => {
-      if (codAmount <= 0 || codStatus === "NOT_COD") return "Đã thanh toán / Không thu hộ COD";
+      if (!isCodOrder) {
+        if (rawPaymentStatus === "PAID") return "Đã thanh toán / Không thu hộ COD";
+        if (rawPaymentStatus === "REFUNDED") return "Đã hoàn tiền / Không thu hộ COD";
+        return "Chưa thanh toán / Không thu hộ COD";
+      }
       if (shipment?.cod_info?.cod_reconciliation_label) {
-        return `${shipment.cod_info.cod_reconciliation_label} (${codAmount.toLocaleString(locale)}₫)`;
+        return `${shipment.cod_info.cod_reconciliation_label} (${Number(codAmount).toLocaleString(locale)}₫)`;
       }
-      if (codStatus === "HELD_BY_SHIPPER" || codStatus === "CONFIRMED" || codStatus === "SUBMITTED") {
-        return `Đã thu hộ ${codAmount.toLocaleString(locale)}₫`;
+      if (codStatus === "CONFIRMED" || codStatus === "SUBMITTED") {
+        return `Đã thu hộ ${Number(codAmount).toLocaleString(locale)}₫ (Đã đối soát)`;
       }
-      return `Thu hộ khi giao: ${codAmount.toLocaleString(locale)}₫`;
+      if (codStatus === "HELD_BY_SHIPPER" || codStatus === "COLLECTED") {
+        return `Đã thu hộ ${Number(codAmount).toLocaleString(locale)}₫`;
+      }
+      return `Thu hộ COD: ${Number(codAmount).toLocaleString(locale)}₫ (Chưa thanh toán)`;
     };
 
     return (
@@ -804,32 +816,57 @@ const OrderDetailPage = () => {
                     {t("order_detail_payment_method")}
                   </span>
                   <span className="text-sm font-black uppercase">
-                    {(order.parentOrder?.payment_method ||
-                      order.payment_method) === "COD"
-                      ? t("order_detail_payment_cod_label")
-                      : order.parentOrder?.payment_method ||
-                        order.payment_method}
+                    {(() => {
+                      const method = String(
+                        order.parentOrder?.payment_method || order.payment_method || "COD",
+                      ).toUpperCase();
+                      if (method === "VNPAY") return "VNPay";
+                      if (method === "SEPAY") return "SePay";
+                      return "COD";
+                    })()}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-xs font-black uppercase text-gray-500">
                     {t("order_detail_payment_status")}
                   </span>
-                  <span
-                    className={`px-3 py-1 rounded-md text-xs font-black uppercase tracking-widest ${
-                      (order.parentOrder?.payment_status || order.payment_status) === "PAID" ||
-                      ((order.parentOrder?.payment_method || order.payment_method) === "COD" &&
-                        ["DELIVERED", "COMPLETED"].includes(order.status))
-                        ? "bg-green-100 text-green-700"
-                        : "bg-orange-100 text-orange-700"
-                    }`}
-                  >
-                    {(order.parentOrder?.payment_status || order.payment_status) === "PAID" ||
-                    ((order.parentOrder?.payment_method || order.payment_method) === "COD" &&
-                      ["DELIVERED", "COMPLETED"].includes(order.status))
-                      ? t("order_detail_paid")
-                      : t("order_detail_unpaid")}
-                  </span>
+                  {(() => {
+                    const method = String(
+                      order.parentOrder?.payment_method || order.payment_method || "COD",
+                    ).toUpperCase();
+                    const pStatus = String(
+                      order.parentOrder?.payment_status || order.payment_status || "UNPAID",
+                    ).toUpperCase();
+                    const codSt = String((order as any).cod_status || "NOT_COD").toUpperCase();
+                    const isCod = method === "COD";
+                    const isPaid = isCod
+                      ? pStatus === "PAID" ||
+                        ["HELD_BY_SHIPPER", "COLLECTED", "SUBMITTED", "CONFIRMED"].includes(codSt) ||
+                        ["DELIVERED", "COMPLETED"].includes(order.status)
+                      : pStatus === "PAID";
+
+                    if (pStatus === "REFUNDED") {
+                      return (
+                        <span className="px-3 py-1 rounded-md text-xs font-black uppercase tracking-widest bg-slate-100 text-slate-700">
+                          Đã hoàn tiền
+                        </span>
+                      );
+                    }
+
+                    return (
+                      <span
+                        className={`px-3 py-1 rounded-md text-xs font-black uppercase tracking-widest ${
+                          isPaid
+                            ? "bg-green-100 text-green-700"
+                            : "bg-orange-100 text-orange-700"
+                        }`}
+                      >
+                        {isPaid
+                          ? t("order_detail_paid")
+                          : t("order_detail_unpaid")}
+                      </span>
+                    );
+                  })()}
                 </div>
                 {["VNPAY", "SEPAY"].includes(
                   order.parentOrder?.payment_method || order.payment_method || ""
@@ -999,49 +1036,31 @@ const OrderDetailPage = () => {
             </div>
           </div>
           {/* Action Buttons */}
-          {order.status === "DELIVERED" ? (
+          {order.status === "DELIVERED" && order.returnRequests && order.returnRequests.length > 0 ? (
             <div className="flex justify-end gap-3 border-t-2 border-black/5 bg-white p-8 dark:border-slate-700 dark:bg-slate-900">
-              {order.returnRequests && order.returnRequests.length > 0 ? (
-                <div className="flex flex-col items-end gap-2">
-                  <span className="rounded-xl border border-red-100 bg-red-50 px-5 py-3 text-xs font-black uppercase tracking-widest text-red-500 dark:border-red-900 dark:bg-red-950/30">
-                    {order.returnRequests[0].status === "PENDING"
-                      ? t("order_detail_return_sent")
-                      : order.returnRequests[0].status === "APPROVED_BY_SHOP"
-                        ? t("order_detail_return_approved_waiting")
-                        : order.returnRequests[0].status === "REJECTED"
-                          ? t("order_detail_return_rejected_waiting")
-                          : order.returnRequests[0].status === "RESOLVED_BY_ADMIN"
-                            ? t("order_detail_return_admin_resolved")
-                            : t("order_detail_return_complete")}
+              <div className="flex flex-col items-end gap-2">
+                <span className="rounded-xl border border-red-100 bg-red-50 px-5 py-3 text-xs font-black uppercase tracking-widest text-red-500 dark:border-red-900 dark:bg-red-950/30">
+                  {order.returnRequests[0].status === "PENDING"
+                    ? t("order_detail_return_sent")
+                    : order.returnRequests[0].status === "APPROVED_BY_SHOP"
+                      ? t("order_detail_return_approved_waiting")
+                      : order.returnRequests[0].status === "REJECTED"
+                        ? t("order_detail_return_rejected_waiting")
+                        : order.returnRequests[0].status === "RESOLVED_BY_ADMIN"
+                          ? t("order_detail_return_admin_resolved")
+                          : t("order_detail_return_complete")}
+                </span>
+                {order.returnRequests[0].status === "REJECTED" && (
+                  <span className="max-w-[400px] text-right text-xs font-bold text-red-500">
+                    {t("order_detail_return_reason")} {order.returnRequests[0].resolve_note || t("order_detail_unknown_reason")}
                   </span>
-                  {order.returnRequests[0].status === "REJECTED" && (
-                    <span className="max-w-[400px] text-right text-xs font-bold text-red-500">
-                      {t("order_detail_return_reason")} {order.returnRequests[0].resolve_note || t("order_detail_unknown_reason")}
-                    </span>
-                  )}
-                  {order.returnRequests[0].status === "RESOLVED_BY_ADMIN" && (
-                    <span className="max-w-[400px] text-right text-xs font-bold text-gray-500">
-                      {t("order_detail_return_admin_conclusion")} {order.returnRequests[0].resolve_note || t("order_detail_dispute_closed")}
-                    </span>
-                  )}
-                </div>
-              ) : (
-                <>
-                  <button
-                    onClick={() => setReturnModalOpen(true)}
-                    className="rounded-xl border-2 border-red-200 bg-white px-6 py-3 text-xs font-black uppercase tracking-widest text-red-600 shadow-subtle transition-all hover:border-red-300 hover:bg-red-50 hover:shadow-none active:translate-y-[2px] dark:border-red-900 dark:bg-slate-900 dark:hover:bg-red-950/30"
-                  >
-                    {t("orders_return_refund")}
-                  </button>
-                  <button
-                    onClick={handleConfirmReceipt}
-                    disabled={isConfirming}
-                    className="px-6 py-3 bg-green-500 hover:bg-green-600 text-white font-black text-xs uppercase tracking-widest rounded-xl border-2 border-black shadow-subtle hover:shadow-none transition-all active:translate-y-[2px]"
-                  >
-                    {isConfirming ? t("orders_processing") : t("orders_received")}
-                  </button>
-                </>
-              )}
+                )}
+                {order.returnRequests[0].status === "RESOLVED_BY_ADMIN" && (
+                  <span className="max-w-[400px] text-right text-xs font-bold text-gray-500">
+                    {t("order_detail_return_admin_conclusion")} {order.returnRequests[0].resolve_note || t("order_detail_dispute_closed")}
+                  </span>
+                )}
+              </div>
             </div>
           ) : (order.status === "CANCELLED" || order.status === "CANCEL_REQUESTED") ? (
             <div className="flex justify-end border-t-2 border-black/5 bg-white p-8 dark:border-slate-700 dark:bg-slate-900">

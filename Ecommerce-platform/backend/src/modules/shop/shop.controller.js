@@ -131,7 +131,7 @@ const createProduct = async (req, res) => {
     return res.status(201).json({ message: "Create product successfully", data: product });
   } catch (error) {
     console.error("Error creating product:", error);
-    return res.status(500).json({ error: error.message || "Internal server error" });
+    return res.status(400).json({ message: error.message || "Internal server error", error: error.message || "Internal server error" });
   }
 };
 
@@ -147,7 +147,7 @@ const updateProduct = async (req, res) => {
     return res.status(200).json({ message: "Update product successfully", data: product });
   } catch (error) {
     console.error("Error updating product:", error);
-    return res.status(500).json({ error: error.message || "Internal server error" });
+    return res.status(400).json({ message: error.message || "Internal server error", error: error.message || "Internal server error" });
   }
 };
 
@@ -174,7 +174,29 @@ const getShopVouchers = async (req, res) => {
     const vouchers = await db.Coupon.findAll({
       where: { shop_id: id },
     });
-    return res.status(200).json({ message: "Success", data: vouchers });
+
+    let savedCouponIds = new Set();
+    if (req.user?.id && vouchers.length > 0) {
+      const savedRows = await db.UserCoupon.findAll({
+        where: {
+          user_id: req.user.id,
+          coupon_id: vouchers.map((v) => v.id),
+        },
+        attributes: ["coupon_id"],
+        raw: true,
+      });
+      savedCouponIds = new Set(savedRows.map((row) => Number(row.coupon_id)));
+    }
+
+    const result = vouchers.map((v) => {
+      const plain = v.toJSON();
+      return {
+        ...plain,
+        isSaved: savedCouponIds.has(Number(plain.id)),
+      };
+    });
+
+    return res.status(200).json({ message: "Success", data: result });
   } catch (error) {
     console.error("Error getting shop vouchers:", error);
     return res.status(500).json({ error: "Internal server error" });
@@ -208,8 +230,8 @@ const createShopVoucher = async (req, res) => {
     }
 
     const voucher = await db.Coupon.create({
-      code,
-      description,
+      code: String(code).trim().toUpperCase(),
+      description: description ? String(description).trim() || null : null,
       discount_type: finalDiscountType,
       discount_value,
       min_order_amount: min_order_amount || 0.00,
@@ -225,6 +247,75 @@ const createShopVoucher = async (req, res) => {
     return res.status(201).json({ message: "Create voucher successfully", data: voucher });
   } catch (error) {
     console.error("Error creating voucher:", error);
+    return res.status(500).json({ error: error.message || "Internal server error" });
+  }
+};
+
+const updateShopVoucher = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const shop = await shopService.getShopByUserId(userId);
+    if (!shop) {
+      return res.status(404).json({ message: "Shop not found" });
+    }
+    const { id } = req.params;
+    const voucher = await db.Coupon.findOne({
+      where: { id, shop_id: shop.id },
+    });
+    if (!voucher) {
+      return res.status(404).json({ message: "Voucher not found" });
+    }
+
+    const {
+      code,
+      description,
+      discount_type,
+      discount_value,
+      min_order_amount,
+      max_discount,
+      usage_limit,
+      start_date,
+      end_date,
+      category_id,
+    } = req.body;
+
+    let finalDiscountType = voucher.discount_type;
+    if (discount_type) {
+      finalDiscountType =
+        discount_type === "FIXED_AMOUNT" || discount_type === "FIXED" || discount_type === "FIXED_VALUE"
+          ? "FIXED"
+          : "PERCENT";
+    }
+
+    const normalizedCode = code ? String(code).trim().toUpperCase() : voucher.code;
+    if (normalizedCode !== voucher.code) {
+      const existing = await db.Coupon.findOne({
+        where: {
+          code: normalizedCode,
+          id: { [db.Sequelize.Op.ne]: voucher.id },
+        },
+      });
+      if (existing) {
+        return res.status(400).json({ message: "Mã giảm giá đã tồn tại trên hệ thống" });
+      }
+    }
+
+    await voucher.update({
+      code: normalizedCode,
+      description: description !== undefined ? (String(description).trim() || null) : voucher.description,
+      discount_type: finalDiscountType,
+      discount_value: discount_value !== undefined ? discount_value : voucher.discount_value,
+      min_order_amount: min_order_amount !== undefined ? min_order_amount : voucher.min_order_amount,
+      max_discount: max_discount !== undefined ? (max_discount || null) : voucher.max_discount,
+      usage_limit: usage_limit !== undefined ? (usage_limit || null) : voucher.usage_limit,
+      start_date: start_date || voucher.start_date,
+      end_date: end_date || voucher.end_date,
+      category_id: category_id !== undefined ? (category_id || null) : voucher.category_id,
+    });
+
+    return res.status(200).json({ message: "Update voucher successfully", data: voucher });
+  } catch (error) {
+    console.error("Error updating voucher:", error);
     return res.status(500).json({ error: error.message || "Internal server error" });
   }
 };
@@ -389,6 +480,21 @@ const getWithdrawals = async (req, res) => {
   }
 };
 
+const getMostFavoritedProducts = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const shop = await shopService.getShopByUserId(userId);
+    if (!shop) {
+      return res.status(404).json({ message: "Shop not found" });
+    }
+    const products = await shopService.getMostFavoritedProducts(shop.id);
+    return res.status(200).json({ message: "Success", data: products });
+  } catch (error) {
+    console.error("Error getting most favorited products:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+};
+
 export default {
   registerShop,
   getShopProfile,
@@ -403,9 +509,11 @@ export default {
   getShopProducts,
   getShopVouchers,
   createShopVoucher,
+  updateShopVoucher,
   deleteShopVoucher,
   getShopReviews,
   replyToReview,
+  getMostFavoritedProducts,
   uploadImage,
   getShopReturnRequests,
   approveReturnRequest,

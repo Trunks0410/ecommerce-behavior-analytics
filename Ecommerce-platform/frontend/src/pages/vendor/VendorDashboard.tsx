@@ -10,6 +10,7 @@ import {
   Clock,
   CheckCircle2,
   Edit3,
+  Trash2,
   ChevronLeft,
   ChevronRight,
   FileDown,
@@ -34,7 +35,10 @@ import {
   Eye,
   EyeOff,
   ClipboardList,
-  Truck
+  Truck,
+  Lock,
+  Mail,
+  Phone
 } from 'lucide-react';
 import { getOrderStatusLabel } from '@/shared/utils/statusUtils';
 import { ShipmentDetailModal } from '@/shared/components/shipment/ShipmentDetailModal';
@@ -48,6 +52,7 @@ import { chatService } from '@/services/chatService';
 import { NotificationDropdown } from '@/shared/components/layout/NotificationDropdown';
 import EmojiPicker from '@/shared/components/chat/EmojiPicker';
 import { getCurrentLocale } from '@/shared/utils/format';
+import { CurrencyInput } from '@/shared/components/ui/CurrencyInput';
 import { AddressCombobox, ComboboxOption } from '@/shared/components/address/AddressCombobox';
 import { AddressMapPicker } from '@/shared/components/address/AddressMapPicker';
 import {
@@ -110,19 +115,19 @@ const CustomSelect = ({
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full bg-gray-50 border-2 border-black rounded-xl px-5 py-4 font-bold text-left focus:outline-none flex justify-between items-center transition-all select-none hover:bg-gray-100/50 shadow-sm active:translate-y-[1px]"
+        className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-3 font-bold text-left focus:outline-none flex justify-between items-center transition-all select-none hover:bg-gray-100/50 shadow-sm active:translate-y-[1px] cursor-pointer"
       >
-        <span className="text-xs font-bold">
+        <span className={`text-sm font-bold ${selectedOption ? "text-black" : "text-gray-400"}`}>
           {selectedOption ? selectedOption.label : placeholder}
         </span>
         <ChevronDown
-          size={20}
+          size={18}
           className={`transform transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
           style={{ strokeWidth: 3 }}
         />
       </button>
       {isOpen && (
-        <ul className="absolute top-full left-0 mt-1 w-full bg-white border-2 border-black rounded-none z-50 shadow-lg max-h-60 overflow-y-auto divide-y divide-black/10 animate-in fade-in slide-in-from-top-1 duration-150 custom-scrollbar">
+        <ul className="absolute top-full left-0 mt-1.5 w-full bg-white border-2 border-black rounded-xl z-50 shadow-xl max-h-60 overflow-y-auto divide-y divide-black/10 animate-in fade-in slide-in-from-top-1 duration-150 custom-scrollbar">
           {options.map((opt) => {
             const isSelected = opt.value.toString() === value?.toString();
             return (
@@ -132,7 +137,7 @@ const CustomSelect = ({
                   onChange(opt.value.toString());
                   setIsOpen(false);
                 }}
-                className={`px-5 py-3 text-xs font-bold cursor-pointer transition-colors ${isSelected
+                className={`px-4 py-2.5 text-sm font-bold cursor-pointer transition-colors ${isSelected
                   ? "bg-primary/25 text-black font-black"
                   : "hover:bg-gray-50 text-gray-700 hover:text-black"
                   }`}
@@ -190,7 +195,9 @@ const VendorDashboard = () => {
     phone: "",
     address: "",
     description: "",
-    industry: "Điện tử & Công nghệ"
+    industry: "",
+    primary_industry_id: null as number | null,
+    secondary_industry_ids: [] as number[],
   });
 
   // Overview Stats state
@@ -292,6 +299,7 @@ const VendorDashboard = () => {
   const [productsPage, setProductsPage] = useState(1);
   const [categories, setCategories] = useState<any[]>([]);
   const [reviews, setReviews] = useState<any[]>([]);
+  const [favoritedProducts, setFavoritedProducts] = useState<any[]>([]);
   const [replyTexts, setReplyTexts] = useState<Record<number, string>>({});
   const [reviewFilterStatus, setReviewFilterStatus] = useState<"ALL" | "UNREPLIED" | "REPLIED">("ALL");
   const [reviewFilterStar, setReviewFilterStar] = useState<number>(0);
@@ -317,11 +325,13 @@ const VendorDashboard = () => {
     category_id: "",
     brand_id: "",
     description: "",
+    highlights: "",
     price: 0,
     sale_price: "",
     gender: "",
     material: "",
     stock_quantity: 10,
+    sku: "",
     image_url: "",
     is_new: false,
     is_featured: false
@@ -361,6 +371,7 @@ const VendorDashboard = () => {
     bankName: "",
     accountNumber: "",
     accountName: "",
+    note: "",
   });
 
   // Auto-fill shop's default bank details when shopInfo is loaded
@@ -390,6 +401,8 @@ const VendorDashboard = () => {
         phone: settingsForm.phone,
         address: settingsForm.address,
         industry: settingsForm.industry,
+        primary_industry_id: settingsForm.primary_industry_id,
+        secondary_industry_ids: settingsForm.secondary_industry_ids,
         description: settingsForm.description,
         bank_name: withdrawForm.bankName,
         bank_account_no: withdrawForm.accountNumber,
@@ -445,6 +458,7 @@ const VendorDashboard = () => {
   // Promos state
   const [vouchers, setVouchers] = useState<any[]>([]);
   const [showVoucherModal, setShowVoucherModal] = useState(false);
+  const [editingVoucher, setEditingVoucher] = useState<any | null>(null);
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
     title: string;
@@ -511,6 +525,8 @@ const VendorDashboard = () => {
     phone: "",
     address: "",
     industry: "",
+    primary_industry_id: null as number | null,
+    secondary_industry_ids: [] as number[],
     description: "",
     avatar_url: "",
     cover_url: "",
@@ -573,7 +589,11 @@ const VendorDashboard = () => {
             name: res.data.name || res.data.shop_name || "",
             phone: res.data.phone || "",
             address: res.data.address || "",
-            industry: res.data.industry || "Đa sản phẩm",
+            industry: res.data.industry || "",
+            primary_industry_id: res.data.primary_industry_id ? Number(res.data.primary_industry_id) : null,
+            secondary_industry_ids: Array.isArray(res.data.secondary_industry_ids)
+              ? res.data.secondary_industry_ids.map(Number)
+              : [],
             description: res.data.description || "",
             avatar_url: res.data.avatar_url || res.data.shop_logo || "",
             cover_url: res.data.cover_url || "",
@@ -600,11 +620,83 @@ const VendorDashboard = () => {
       .get("/categories")
       .then((res) => {
         if (res.data && res.data.data) {
-          setCategories(res.data.data);
+          const loaded = res.data.data;
+          setCategories(loaded);
+          const roots = loaded.filter((c: any) => !c.parent_id);
+          if (roots.length > 0) {
+            setRegisterForm((prev) =>
+              prev.primary_industry_id
+                ? prev
+                : { ...prev, primary_industry_id: Number(roots[0].id), industry: prev.industry || roots[0].name }
+            );
+          }
         }
       })
       .catch((err) => console.log("Lỗi tải danh mục:", err));
   }, []);
+
+  const rootIndustries = categories.filter((c: any) => !c.parent_id);
+
+  const categoryMap = new Map<number, any>(categories.map((c: any) => [Number(c.id), c]));
+
+  const getCategoryRootId = (catId: number): number | null => {
+    let curr = categoryMap.get(Number(catId));
+    const visited = new Set<number>();
+    while (curr && curr.parent_id) {
+      if (visited.has(Number(curr.id))) break;
+      visited.add(Number(curr.id));
+      curr = categoryMap.get(Number(curr.parent_id));
+    }
+    return curr ? Number(curr.id) : null;
+  };
+
+  const getCategoryPathLabel = (cat: any): string => {
+    const parts: string[] = [cat.name];
+    let curr = cat;
+    const visited = new Set<number>();
+    while (curr?.parent_id) {
+      if (visited.has(Number(curr.id))) break;
+      visited.add(Number(curr.id));
+      const parent = categoryMap.get(Number(curr.parent_id));
+      if (!parent) break;
+      parts.unshift(parent.name);
+      curr = parent;
+    }
+    return parts.join(" > ");
+  };
+
+  const shopAllowedRootIds: number[] = (() => {
+    if (Array.isArray(shopInfo?.allowed_industry_ids) && shopInfo.allowed_industry_ids.length > 0) {
+      return shopInfo.allowed_industry_ids.map(Number);
+    }
+    const ids: number[] = [];
+    if (shopInfo?.primary_industry_id) ids.push(Number(shopInfo.primary_industry_id));
+    if (Array.isArray(shopInfo?.secondary_industry_ids)) {
+      shopInfo.secondary_industry_ids.forEach((id) => ids.push(Number(id)));
+    }
+    if (ids.length === 0 && shopInfo?.industry) {
+      const matched = rootIndustries.find(
+        (r: any) => r.name?.toLowerCase() === shopInfo.industry?.toLowerCase()
+      );
+      if (matched) ids.push(Number(matched.id));
+    }
+    return Array.from(new Set(ids));
+  })();
+
+  const shopAllowedCategories =
+    shopAllowedRootIds.length > 0
+      ? categories.filter((c: any) => {
+          const rootId = getCategoryRootId(Number(c.id));
+          return rootId !== null && shopAllowedRootIds.includes(rootId);
+        })
+      : categories;
+
+  const shopAllowedCategoryIds = new Set<number>(shopAllowedCategories.map((c: any) => Number(c.id)));
+
+  const shopAllowedCategoryOptions = shopAllowedCategories.map((cat: any) => ({
+    value: cat.id,
+    label: getCategoryPathLabel(cat),
+  }));
 
   const fetchShopReturns = async () => {
     try {
@@ -640,6 +732,7 @@ const VendorDashboard = () => {
       fetchShopVouchers();
     } else if (activeTab === "interactions") {
       fetchShopReviews();
+      fetchFavoritedProducts();
     } else if (activeTab === "finance") {
       fetchWithdrawalHistory();
     } else if (activeTab === "returns") {
@@ -776,6 +869,17 @@ const VendorDashboard = () => {
     }
   };
 
+  const fetchFavoritedProducts = async () => {
+    try {
+      const res = await vendorService.getMostFavoritedProducts();
+      if (res && Array.isArray(res.data)) {
+        setFavoritedProducts(res.data);
+      }
+    } catch (err) {
+      console.log("Lỗi tải sản phẩm yêu thích:", err);
+    }
+  };
+
   const handleReplyReview = async (reviewId: number) => {
     const reply = replyTexts[reviewId];
     if (!reply || !reply.trim()) {
@@ -899,6 +1003,14 @@ const VendorDashboard = () => {
   const handleProductSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      if (!productForm.category_id) {
+        alert("Vui lòng chọn danh mục cụ thể cho sản phẩm!");
+        return;
+      }
+      if (shopAllowedRootIds.length > 0 && !shopAllowedCategoryIds.has(Number(productForm.category_id))) {
+        alert("Danh mục sản phẩm phải thuộc ngành hàng chính hoặc ngành hàng kinh doanh đã đăng ký của gian hàng!");
+        return;
+      }
       // VALIDATION GIÁ
       if (!hasVariants) {
         const basePrice = parseFloat(productForm.price.toString());
@@ -953,6 +1065,7 @@ const VendorDashboard = () => {
 
       if (hasVariants) {
         finalVariants = productVariants.map((v) => ({
+          sku: v.sku || "",
           size: v.size || "Tiêu chuẩn",
           color: v.color || "Mặc định",
           color_hex: v.color_hex || "#888888",
@@ -982,8 +1095,9 @@ const VendorDashboard = () => {
         finalPrice = lowestVariant.price;
         finalSalePrice = lowestVariant.sale_price;
       } else {
-        // Tự động map một variant mặc định nếu là đơn biến thể
+        // Tự động map một variant mặc định nếu là đơn biến thể (giữ nguyên SKU cũ khi cập nhật)
         finalVariants = [{
+          sku: productForm.sku?.trim() || editingProduct?.variants?.[0]?.sku || "",
           size: "Tiêu chuẩn",
           color: "Mặc định",
           color_hex: "#888888",
@@ -1014,6 +1128,7 @@ const VendorDashboard = () => {
           ? parseInt(productForm.brand_id)
           : undefined,
         description: productForm.description,
+        highlights: productForm.highlights,
         price: finalPrice,
         sale_price: finalSalePrice,
 
@@ -1050,17 +1165,33 @@ const VendorDashboard = () => {
   };
 
   const startEditProduct = (prod: any) => {
+    const firstVariant = prod.variants?.[0];
+    const variantStockTotal = Array.isArray(prod.variants)
+      ? prod.variants.reduce((sum: number, v: any) => sum + Number(v.stock_quantity ?? 0), 0)
+      : 0;
+    const computedStock =
+      typeof prod.stock_quantity === "number" && prod.stock_quantity > 0
+        ? prod.stock_quantity
+        : variantStockTotal;
+
     setEditingProduct(prod);
     setProductForm({
       name: prod.name || "",
       category_id: prod.category_id?.toString() || "",
       brand_id: prod.brand_id?.toString() || "",
       description: prod.description || "",
-      price: prod.price || 0,
-      sale_price: prod.sale_price?.toString() || "",
+      highlights: prod.highlights || "",
+      price: Number(prod.price ?? firstVariant?.price ?? 0),
+      sale_price:
+        prod.sale_price != null && prod.sale_price !== ""
+          ? String(prod.sale_price)
+          : firstVariant?.sale_price != null && firstVariant.sale_price !== ""
+            ? String(firstVariant.sale_price)
+            : "",
       gender: prod.gender || "",
       material: prod.material || "",
-      stock_quantity: prod.stock_quantity || 10,
+      stock_quantity: computedStock,
+      sku: firstVariant?.sku || "",
       image_url: prod.images && prod.images[0] ? prod.images[0].image_url : "",
       is_new: prod.is_new || false,
       is_featured: prod.is_featured || false
@@ -1102,6 +1233,7 @@ const VendorDashboard = () => {
         //   })),
         // );
         setProductVariants(prod.variants.map((v: any) => ({
+          sku: v.sku || "",
           size: v.size,
           color: v.color,
           color_hex: v.color_hex || "#888888",
@@ -1159,6 +1291,7 @@ const VendorDashboard = () => {
         );
         if (!exists) {
           newVariants.push({
+            sku: "",
             size,
             color,
             color_hex: "#888888",
@@ -1820,7 +1953,7 @@ const VendorDashboard = () => {
   // Gửi yêu cầu rút tiền
   const handleWithdrawSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const amt = parseFloat(withdrawForm.amount);
+    const amt = parseFloat(String(withdrawForm.amount).replace(/\D/g, ""));
     if (isNaN(amt) || amt <= 0) {
       alert("Vui lòng nhập số tiền hợp lệ!");
       return;
@@ -1852,6 +1985,7 @@ const VendorDashboard = () => {
             bank_name: withdrawForm.bankName,
             account_number: withdrawForm.accountNumber,
             account_name: withdrawForm.accountName,
+            note: withdrawForm.note?.trim() || undefined,
           });
 
 
@@ -1861,7 +1995,7 @@ const VendorDashboard = () => {
             alert("Yêu cầu rút tiền từ 50.000.000 VNĐ trở lên đã được gửi và đang chờ Admin phê duyệt.");
           }
 
-          setWithdrawForm(prev => ({ ...prev, amount: "" })); // Xoá trắng số tiền
+          setWithdrawForm(prev => ({ ...prev, amount: "", note: "" })); // Xoá trắng số tiền và lý do
 
           fetchWithdrawalHistory();
 
@@ -1879,7 +2013,28 @@ const VendorDashboard = () => {
     });
   };
 
-  // Tạo mã giảm giá
+  // Tạo hoặc cập nhật mã giảm giá
+  const startEditVoucher = (v: any) => {
+    setEditingVoucher(v);
+    setVoucherForm({
+      code: v.code || "",
+      description: v.description || "",
+      discount_type:
+        v.discount_type === "FIXED" || v.discount_type === "FIXED_AMOUNT"
+          ? "FIXED_AMOUNT"
+          : "PERCENTAGE",
+      discount_value: Number(v.discount_value || 0),
+      min_order_amount: Number(v.min_order_amount || 0),
+      max_discount: v.max_discount != null ? String(v.max_discount) : "",
+      usage_limit: v.usage_limit != null ? String(v.usage_limit) : "",
+      per_user_limit: Number(v.per_user_limit || 1),
+      start_date: v.start_date ? String(v.start_date).slice(0, 10) : "",
+      end_date: v.end_date ? String(v.end_date).slice(0, 10) : "",
+      category_id: v.category_id != null ? String(v.category_id) : "",
+    });
+    setShowVoucherModal(true);
+  };
+
   const handleVoucherSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -1901,13 +2056,19 @@ const VendorDashboard = () => {
         category_id: voucherForm.category_id ? parseInt(voucherForm.category_id.toString()) : undefined,
       };
 
-      await vendorService.createVoucher(payload);
-      alert("Tạo mã giảm giá thành công!");
+      if (editingVoucher) {
+        await vendorService.updateVoucher(editingVoucher.id, payload);
+        alert("Cập nhật mã giảm giá thành công!");
+      } else {
+        await vendorService.createVoucher(payload);
+        alert("Tạo mã giảm giá thành công!");
+      }
       setShowVoucherModal(false);
+      setEditingVoucher(null);
       fetchShopVouchers();
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert("Lỗi tạo mã giảm giá!");
+      alert(err?.response?.data?.message || (editingVoucher ? "Lỗi cập nhật mã giảm giá!" : "Lỗi tạo mã giảm giá!"));
     }
   };
 
@@ -1933,15 +2094,19 @@ const VendorDashboard = () => {
   // Cập nhật cấu hình Shop
   const handleSettingsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!settingsForm.primary_industry_id) {
+      alert("Vui lòng chọn ngành hàng chính cho gian hàng!");
+      return;
+    }
     try {
       const res = await vendorService.updateMyShopInfo(settingsForm);
       if (res && res.data) {
         setShopInfo(res.data);
         alert("Cập nhật thông tin cửa hàng thành công!");
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert("Lỗi cập nhật thông tin cửa hàng!");
+      alert(err.response?.data?.message || err.response?.data?.error || "Lỗi cập nhật thông tin cửa hàng!");
     }
   };
 
@@ -2054,6 +2219,54 @@ const VendorDashboard = () => {
     );
   }
 
+  // --- TRANG GIAN HÀNG BỊ KHÓA ---
+  if (shopInfo && shopInfo.status === "BANNED") {
+    return (
+      <div className="min-h-screen bg-[#F4F4F0] flex flex-col items-center justify-center p-6">
+        <div className="max-w-lg w-full bg-white border-2 border-black rounded-[2rem] p-8 text-center shadow-brutal">
+          <div className="w-16 h-16 bg-red-100 border-2 border-black rounded-2xl flex items-center justify-center mx-auto mb-6">
+            <Lock className="text-red-600" size={32} />
+          </div>
+          <h1 className="text-2xl font-serif font-black uppercase mb-3">Gian Hàng Đã Bị Khóa</h1>
+          <p className="text-gray-600 font-medium mb-5">
+            Gian hàng <strong>"{shopInfo.shop_name || shopInfo.name}"</strong> của bạn hiện đang bị tạm khóa và tạm ngưng quyền truy cập khu vực quản lý bán hàng.
+          </p>
+
+          <div className="bg-red-50 border-2 border-red-200 rounded-2xl p-4 mb-5 text-left">
+            <span className="text-xs font-black text-red-800 uppercase block mb-1">
+              Nguyên nhân / Lý do khóa từ quản trị viên:
+            </span>
+            <p className="text-sm text-red-700 font-semibold whitespace-pre-line">
+              {shopInfo.ban_reason || "Không có lý do cụ thể. Vui lòng liên hệ bộ phận hỗ trợ để biết thêm chi tiết."}
+            </p>
+            {shopInfo.locked_at && (
+              <span className="text-xs text-red-500 font-semibold block mt-2">
+                Thời điểm khóa: {new Date(shopInfo.locked_at).toLocaleString("vi-VN")}
+              </span>
+            )}
+          </div>
+
+          <div className="bg-gray-50 border-2 border-gray-200 rounded-2xl p-4 mb-6 text-left text-xs text-gray-600 space-y-2">
+            <p className="font-bold text-gray-800 uppercase">Hướng dẫn hỗ trợ & kháng nghị:</p>
+            <p>Nếu bạn cho rằng đây là nhầm lẫn hoặc đã khắc phục vi phạm, vui lòng liên hệ đội ngũ hỗ trợ để được xem xét mở khóa gian hàng:</p>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1 font-semibold text-gray-800">
+              <span className="inline-flex items-center gap-1.5">
+                <Mail size={14} className="text-primary" /> hotro@meemart.vn
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Phone size={14} className="text-primary" /> 1900 6868
+              </span>
+            </div>
+          </div>
+
+          <Link to="/" className="w-full btn-brutal py-4 inline-block shadow-brutal hover:bg-primary transition-all text-xs font-bold uppercase">
+            Quay lại Trang chủ
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   // --- TRANG ĐĂNG KÝ SHOP ---
   if (!isRegistered) {
     return (
@@ -2095,18 +2308,62 @@ const VendorDashboard = () => {
                     />
                   </div>
                   <CustomSelect
-                    label="Ngành hàng chính"
-                    value={registerForm.industry}
-                    options={[
-                      { value: "Điện tử & Công nghệ", label: "Điện tử & Công nghệ" },
-                      { value: "Nhà cửa & Đời sống", label: "Nhà cửa & Đời sống" },
-                      { value: "Mẹ & Bé", label: "Mẹ & Bé" },
-                      { value: "Làm đẹp & Sức khỏe", label: "Làm đẹp & Sức khỏe" },
-                      { value: "Phụ kiện & Tiện ích", label: "Phụ kiện & Tiện ích" }
-                    ]}
-                    onChange={(val) => setRegisterForm({ ...registerForm, industry: val })}
+                    label="Ngành hàng chính *"
+                    value={registerForm.primary_industry_id ?? ""}
+                    placeholder="-- Chọn ngành hàng chính --"
+                    options={rootIndustries.map((ind: any) => ({
+                      value: ind.id,
+                      label: ind.name,
+                    }))}
+                    onChange={(val) => {
+                      const nextId = Number(val);
+                      const found = rootIndustries.find((r: any) => Number(r.id) === nextId);
+                      setRegisterForm((prev) => ({
+                        ...prev,
+                        primary_industry_id: nextId,
+                        industry: found?.name || "",
+                        secondary_industry_ids: prev.secondary_industry_ids.filter((id) => id !== nextId),
+                      }));
+                    }}
                   />
                 </div>
+
+                {rootIndustries.length > 1 && (
+                  <div className="space-y-2">
+                    <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">
+                      Ngành hàng kinh doanh phụ (Tùy chọn)
+                    </label>
+                    <div className="flex flex-wrap gap-2 p-3.5 rounded-2xl border-2 border-black/15 bg-gray-50">
+                      {rootIndustries
+                        .filter((ind: any) => Number(ind.id) !== Number(registerForm.primary_industry_id))
+                        .map((ind: any) => {
+                          const indId = Number(ind.id);
+                          const selected = registerForm.secondary_industry_ids.includes(indId);
+                          return (
+                            <button
+                              key={ind.id}
+                              type="button"
+                              onClick={() =>
+                                setRegisterForm((prev) => ({
+                                  ...prev,
+                                  secondary_industry_ids: selected
+                                    ? prev.secondary_industry_ids.filter((id) => id !== indId)
+                                    : [...prev.secondary_industry_ids, indId],
+                                }))
+                              }
+                              className={`px-3 py-1.5 rounded-xl text-xs font-bold border-2 transition-all cursor-pointer ${
+                                selected
+                                  ? "bg-black text-white border-black"
+                                  : "bg-white text-gray-700 border-black/20 hover:border-black"
+                              }`}
+                            >
+                              {selected ? `✓ ${ind.name}` : `+ ${ind.name}`}
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
 
                 <div className="space-y-2">
                   <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">Địa chỉ kho hàng (Lấy hàng)</label>
@@ -2263,7 +2520,7 @@ const VendorDashboard = () => {
       {/* Sidebar - Dark Slate (#1E293B) with Orange (#F97316) active highlight */}
       <aside className="w-64 bg-[#1E293B] text-white border-r border-slate-700/60 flex flex-col h-screen sticky top-0 z-50 shrink-0">
         <div className="p-8 border-b border-slate-700/60">
-          <Link to="/" className="flex items-center gap-3 group">
+          <a href="/vendor" className="flex items-center gap-3 group">
             <div className="bg-white rounded-xl px-2 py-1 shadow-xs shrink-0 flex items-center justify-center">
               <img src="/logo-meemart.png" alt="MeeMart" className="h-7 w-auto object-contain" />
             </div>
@@ -2275,7 +2532,7 @@ const VendorDashboard = () => {
                 VENDOR
               </span>
             </div>
-          </Link>
+          </a>
         </div>
 
         <nav className="flex-grow p-4 space-y-2 overflow-y-auto">
@@ -2283,14 +2540,14 @@ const VendorDashboard = () => {
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`w-full flex items-center gap-4 px-5 py-3.5 rounded-2xl font-black text-xs uppercase tracking-widest transition-all cursor-pointer ${
+              className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider text-left whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === item.id
                   ? "bg-[#F97316] text-white shadow-md translate-x-0.5"
                   : "text-slate-300 hover:bg-white/10 hover:text-white"
               }`}
             >
-              {item.icon}
-              {item.label}
+              <span className="shrink-0">{item.icon}</span>
+              <span className="truncate">{item.label}</span>
             </button>
           ))}
         </nav>
@@ -2629,7 +2886,7 @@ const VendorDashboard = () => {
 
                 const kpis = [
                   {
-                    label: "Doanh thu hôm nay",
+                    label: "Doanh thu tạm tính hôm nay",
                     value: `${Number(todayRev).toLocaleString("vi-VN")}đ`,
                     badge: revBadgeText,
                     badgeClass: revBadgeClass,
@@ -3203,14 +3460,16 @@ const VendorDashboard = () => {
                         setEditingProduct(null);
                         setProductForm({
                           name: "",
-                          category_id: categories[0]?.id?.toString() || "",
+                          category_id: "",
                           brand_id: "",
                           description: "",
+                          highlights: "",
                           price: 0,
                           sale_price: "",
                           gender: "",
                           material: "",
                           stock_quantity: 10,
+                          sku: "",
                           image_url: "",
 
                           is_new: false,
@@ -3282,12 +3541,12 @@ const VendorDashboard = () => {
                       <table className="w-full text-left">
                         <thead>
                           <tr className="border-b-2 border-black/5 text-xs font-black uppercase tracking-widest text-gray-400 bg-gray-50/30">
-                            <th className="px-8 py-4">Sản phẩm</th>
-                            <th className="px-8 py-4">Mã SKU</th>
-                            <th className="px-8 py-4">Giá bán</th>
-                            <th className="px-8 py-4">Tồn kho</th>
-                            <th className="px-8 py-4">Trạng thái</th>
-                            <th className="px-8 py-4 text-right">Thao tác</th>
+                            <th className="px-6 py-4 whitespace-nowrap">Sản phẩm</th>
+                            <th className="px-6 py-4 whitespace-nowrap">Mã SKU</th>
+                            <th className="px-6 py-4 whitespace-nowrap">Giá bán</th>
+                            <th className="px-6 py-4 whitespace-nowrap">Tồn kho</th>
+                            <th className="px-6 py-4 whitespace-nowrap">Trạng thái</th>
+                            <th className="px-6 py-4 whitespace-nowrap text-right">Thao tác</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y-2 divide-black/5">
@@ -3323,8 +3582,8 @@ const VendorDashboard = () => {
                                     </span>
                                   </div>
                                 </td>
-                                <td className="px-8 py-4 text-xs font-mono font-bold text-gray-400">
-                                  {prod.variants && prod.variants[0]
+                                <td className="px-6 py-4 text-xs font-mono font-bold text-gray-400 whitespace-nowrap">
+                                  {prod.variants && prod.variants[0]?.sku
                                     ? prod.variants[0].sku
                                     : `PROD-00${prod.id}`}
                                 </td>
@@ -3341,11 +3600,8 @@ const VendorDashboard = () => {
                                       )) ||
                                     0}
                                 </td>
-                                <td className="px-8 py-4">
-
-
-
-                                  <span className={`text-xs font-black uppercase px-2 py-1 rounded border ${prod.approval_status === 'APPROVED'
+                                <td className="px-6 py-4 whitespace-nowrap">
+                                  <span className={`inline-flex items-center whitespace-nowrap shrink-0 text-xs font-black uppercase px-2.5 py-1 rounded border ${prod.approval_status === 'APPROVED'
                                     ? 'bg-green-50 text-green-600 border-green-100'
                                     : prod.approval_status === 'PENDING'
                                       ? 'bg-yellow-50 text-yellow-600 border-yellow-100'
@@ -3360,7 +3616,6 @@ const VendorDashboard = () => {
                                         : prod.approval_status === 'REJECTED'
                                           ? 'Bị từ chối'
                                           : 'Ngừng bán'}
-
                                   </span>
                                 </td>
                                 <td className="px-8 py-4 text-right">
@@ -3395,23 +3650,12 @@ const VendorDashboard = () => {
               ) : (
                 /* GIAO DIỆN FORM SUB-VIEW TOÀN TRANG */
                 <div className="bg-white border-2 border-black rounded-[2.5rem] p-10 shadow-sm space-y-8 animate-in fade-in duration-200">
-                  <div className="flex items-center gap-4 border-b-2 border-black/5 pb-6">
-                    <button
-                      onClick={() => setProductView("list")}
-                      className="p-3 border-2 border-black rounded-xl hover:bg-gray-100 transition-all flex items-center justify-center shadow-subtle active:translate-y-[2px] active:translate-x-[2px] active:shadow-none"
-                    >
-                      <ChevronLeft size={18} />
-                    </button>
-                    <div>
-                      <span className="text-xs font-black text-gray-400 uppercase tracking-widest">
-                        Quay lại danh sách
-                      </span>
-                      <h2 className="text-2xl font-serif font-black uppercase tracking-tight">
-                        {productView === "add"
-                          ? "Thêm sản phẩm mới"
-                          : "Cập nhật thông tin sản phẩm"}
-                      </h2>
-                    </div>
+                  <div className="border-b-2 border-black/5 pb-6">
+                    <h2 className="text-2xl font-serif font-black uppercase tracking-tight">
+                      {productView === "add"
+                        ? "Thêm sản phẩm mới"
+                        : "Cập nhật thông tin sản phẩm"}
+                    </h2>
                   </div>
 
                   <form onSubmit={handleProductSubmit} className="space-y-8">
@@ -3440,19 +3684,26 @@ const VendorDashboard = () => {
                         />
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-1 gap-6">
+                      <div className="grid grid-cols-1 md:grid-cols-1 gap-2">
                         <CustomSelect
-                          label="Danh mục"
+                          label="Danh mục sản phẩm *"
                           value={productForm.category_id}
-                          placeholder="-- Chọn danh mục --"
-                          options={categories.map((cat: any) => ({
-                            value: cat.id,
-                            label: cat.name,
-                          }))}
+                          placeholder="-- Chọn danh mục cụ thể --"
+                          options={shopAllowedCategoryOptions}
                           onChange={(val) =>
                             setProductForm({ ...productForm, category_id: val })
                           }
                         />
+                        {shopAllowedRootIds.length > 0 ? (
+                          <p className="text-[11px] font-semibold text-gray-500">
+                            Chỉ hiển thị danh mục thuộc ngành hàng đã đăng ký của gian hàng (
+                            {[shopInfo?.industry, ...(shopInfo?.secondary_industries || [])].filter(Boolean).join(", ")}).
+                          </p>
+                        ) : (
+                          <p className="text-[11px] font-semibold text-amber-700">
+                            Gian hàng chưa chọn ngành hàng chính. Vui lòng cập nhật Ngành hàng chính trong Thông tin cửa hàng.
+                          </p>
+                        )}
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -3641,6 +3892,23 @@ const VendorDashboard = () => {
                         ></textarea>
                       </div>
 
+                      <div className="space-y-2">
+                        <label className="text-xs font-bold uppercase tracking-wider text-gray-600">
+                          Đặc điểm nổi bật
+                        </label>
+                        <textarea
+                          rows={4}
+                          className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-3.5 font-bold resize-none focus:outline-none overflow-hidden"
+                          value={productForm.highlights}
+                          onChange={(e) =>
+                            setProductForm({
+                              ...productForm,
+                              highlights: e.target.value,
+                            })
+                          }
+                        ></textarea>
+                      </div>
+
                       {/* Phân loại Hàng mới / Hàng nổi bật */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-gray-50 border-2 border-black rounded-[1.5rem] p-6 mt-4">
                         <div className="flex items-center justify-between">
@@ -3710,19 +3978,18 @@ const VendorDashboard = () => {
 
                       {!hasVariants ? (
                         /* CHẾ ĐỘ SẢN PHẨM ĐƠN BIẾN THỂ */
-                        <div className="bg-gray-50 border-2 border-black rounded-2xl p-6 grid grid-cols-1 md:grid-cols-3 gap-6 animate-in fade-in duration-200">
+                        <div className="bg-gray-50 border-2 border-black rounded-2xl p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-in fade-in duration-200">
                           <div className="space-y-2">
                             <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                               Giá bán cơ bản (₫)
                             </label>
-                            <input
-                              type="number"
+                            <CurrencyInput
                               className="w-full bg-white border-2 border-black rounded-xl px-4 py-3 font-bold focus:outline-none"
                               value={productForm.price}
-                              onChange={(e) =>
+                              onValueChange={(val) =>
                                 setProductForm({
                                   ...productForm,
-                                  price: parseFloat(e.target.value || "0"),
+                                  price: parseFloat(val || "0"),
                                 })
                               }
                               required
@@ -3732,14 +3999,13 @@ const VendorDashboard = () => {
                             <label className="text-xs font-black uppercase tracking-widest text-gray-400">
                               Giá khuyến mãi (₫ - Nếu có)
                             </label>
-                            <input
-                              type="number"
+                            <CurrencyInput
                               className="w-full bg-white border-2 border-black rounded-xl px-4 py-3 font-bold focus:outline-none"
                               value={productForm.sale_price}
-                              onChange={(e) =>
+                              onValueChange={(val) =>
                                 setProductForm({
                                   ...productForm,
-                                  sale_price: e.target.value,
+                                  sale_price: val,
                                 })
                               }
                             />
@@ -3761,6 +4027,23 @@ const VendorDashboard = () => {
                                 })
                               }
                               required
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <label className="text-xs font-black uppercase tracking-widest text-gray-400">
+                              Mã SKU
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="VD: B074JP4G8X"
+                              className="w-full bg-white border-2 border-black rounded-xl px-4 py-3 font-mono font-bold focus:outline-none"
+                              value={productForm.sku}
+                              onChange={(e) =>
+                                setProductForm({
+                                  ...productForm,
+                                  sku: e.target.value,
+                                })
+                              }
                             />
                           </div>
                         </div>
@@ -3816,9 +4099,9 @@ const VendorDashboard = () => {
 
                             {/* Dòng 1: Tạo tổ hợp biến thể */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-white border-2 border-black rounded-2xl p-6 shadow-sm items-end">
-                              <div className="flex flex-col gap-2 h-full justify-between">
-                                <label className="text-xs font-bold uppercase tracking-wider text-gray-600 leading-snug">
-                                  Phân loại 1: Kích cỡ / Dung lượng / Khối lượng (cách nhau dấu phẩy)
+                              <div className="flex flex-col gap-2">
+                                <label className="text-xs font-bold uppercase tracking-wider text-gray-600 whitespace-nowrap truncate" title="Phân loại 1: Kích cỡ / Dung lượng / Khối lượng (cách nhau dấu phẩy)">
+                                  Phân loại 1: Kích cỡ / Dung lượng (cách dấu phẩy)
                                 </label>
                                 <input
                                   type="text"
@@ -3828,9 +4111,9 @@ const VendorDashboard = () => {
                                   onChange={(e) => setBulkSizes(e.target.value)}
                                 />
                               </div>
-                              <div className="flex flex-col gap-2 h-full justify-between">
-                                <label className="text-xs font-bold uppercase tracking-wider text-gray-600 leading-snug">
-                                  Phân loại 2: Màu sắc / Mẫu mã / Hương vị (cách nhau dấu phẩy)
+                              <div className="flex flex-col gap-2">
+                                <label className="text-xs font-bold uppercase tracking-wider text-gray-600 whitespace-nowrap truncate" title="Phân loại 2: Màu sắc / Mẫu mã / Hương vị (cách nhau dấu phẩy)">
+                                  Phân loại 2: Màu sắc / Mẫu mã (cách dấu phẩy)
                                 </label>
                                 <input
                                   type="text"
@@ -3845,43 +4128,39 @@ const VendorDashboard = () => {
                               <button
                                 type="button"
                                 onClick={generateBulkVariants}
-                                className="md:col-span-2 py-3 bg-black text-white hover:bg-primary font-black text-xs uppercase tracking-widest rounded-xl border-2 border-black transition-all active:translate-y-[2px] active:translate-x-[2px] active:shadow-none"
+                                className="md:col-span-2 py-3 bg-black text-white hover:bg-primary font-black text-xs uppercase tracking-widest rounded-xl border-2 border-black transition-all active:translate-y-[2px] active:translate-x-[2px] active:shadow-none whitespace-nowrap"
                               >
                                 Tự động sinh danh sách biến thể
                               </button>
                             </div>
 
                             {/* Dòng 2: Thiết lập nhanh giá & tồn kho */}
-                            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 bg-white border-2 border-black rounded-2xl p-6 shadow-sm items-end">
-                              <div className="space-y-2">
-                                <label className="text-xs font-black uppercase tracking-widest text-gray-400">
+                            <div className="flex flex-col lg:flex-row lg:items-end gap-4 bg-white border-2 border-black rounded-2xl p-6 shadow-sm">
+                              <div className="flex-1 space-y-2">
+                                <label className="block text-xs font-black uppercase tracking-wider text-gray-400 whitespace-nowrap">
                                   Giá gốc chung (₫)
                                 </label>
-                                <input
-                                  type="number"
-                                  placeholder="Ví dụ: 199000"
+                                <CurrencyInput
+                                  placeholder="Ví dụ: 199.000"
                                   className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-2 text-xs font-bold focus:outline-none"
                                   value={bulkPrice}
-                                  onChange={(e) => setBulkPrice(e.target.value)}
+                                  onValueChange={(val) => setBulkPrice(val)}
                                 />
                               </div>
-                              <div className="space-y-2">
-                                <label className="text-xs font-black uppercase tracking-widest text-gray-400">
+                              <div className="flex-1 space-y-2">
+                                <label className="block text-xs font-black uppercase tracking-wider text-gray-400 whitespace-nowrap">
                                   Giá khuyến mãi chung (₫)
                                 </label>
-                                <input
-                                  type="number"
-                                  placeholder="Ví dụ: 159000"
+                                <CurrencyInput
+                                  placeholder="Ví dụ: 159.000"
                                   className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-2 text-xs font-bold focus:outline-none"
                                   value={bulkSalePrice}
-                                  onChange={(e) =>
-                                    setBulkSalePrice(e.target.value)
-                                  }
+                                  onValueChange={(val) => setBulkSalePrice(val)}
                                 />
                               </div>
-                              <div className="space-y-2">
-                                <label className="text-xs font-black uppercase tracking-widest text-gray-400">
-                                  Số lượng tồn kho áp dụng chung
+                              <div className="flex-1 space-y-2">
+                                <label className="block text-xs font-black uppercase tracking-wider text-gray-400 whitespace-nowrap">
+                                  Tồn kho chung
                                 </label>
                                 <input
                                   type="number"
@@ -3894,7 +4173,7 @@ const VendorDashboard = () => {
                               <button
                                 type="button"
                                 onClick={applyBulkSettings}
-                                className="py-2.5 bg-green-500 text-white hover:bg-green-600 font-black text-xs uppercase tracking-widest rounded-xl border-2 border-black transition-all active:translate-y-[2px] active:translate-x-[2px] active:shadow-none shadow-subtle"
+                                className="px-6 py-2.5 bg-green-500 text-white hover:bg-green-600 font-black text-xs uppercase tracking-wider rounded-xl border-2 border-black transition-all active:translate-y-[2px] active:translate-x-[2px] active:shadow-none shadow-subtle shrink-0 whitespace-nowrap"
                               >
                                 Áp dụng cho toàn bộ biến thể
                               </button>
@@ -3911,7 +4190,7 @@ const VendorDashboard = () => {
                               <button
                                 type="button"
                                 onClick={addSingleVariant}
-                                className="px-4 py-2 border-2 border-black rounded-lg font-black text-xs uppercase tracking-widest bg-white text-black hover:bg-gray-100 transition-all flex items-center gap-1.5 active:translate-y-[2px] active:translate-x-[2px] active:shadow-none"
+                                className="px-4 py-2 border-2 border-black rounded-lg font-black text-xs uppercase tracking-widest bg-white text-black hover:bg-gray-100 transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 active:translate-y-[2px] active:translate-x-[2px] active:shadow-none"
                               >
                                 <Plus size={12} /> Thêm biến thể đơn lẻ
                               </button>
@@ -3926,6 +4205,7 @@ const VendorDashboard = () => {
                                       <th className="px-6 py-3">Phân loại 1 (Size / Dung lượng)</th>
                                       <th className="px-6 py-3">{"Phân loại 2 (Màu sắc / Mẫu)"}</th>
                                       <th className="px-6 py-3">Ảnh biến thể</th>
+                                      <th className="px-6 py-3">Mã SKU</th>
                                       <th className="px-6 py-3">Giá gốc riêng (₫)</th>
                                       <th className="px-6 py-3">Giá khuyến mãi riêng (₫)</th>
 
@@ -3940,7 +4220,7 @@ const VendorDashboard = () => {
                                     {productVariants.length === 0 ? (
                                       <tr>
 
-                                        <td colSpan={8} className="px-6 py-8 text-center text-xs font-bold text-gray-400 uppercase tracking-widest">
+                                        <td colSpan={9} className="px-6 py-8 text-center text-xs font-bold text-gray-400 uppercase tracking-widest">
                                           Chưa có biến thể nào được tạo. Hãy sử dụng bảng tạo nhanh ở trên hoặc bấm thêm biến thể đơn lẻ!
 
                                         </td>
@@ -4048,30 +4328,39 @@ const VendorDashboard = () => {
                                             </td>
                                             <td className="px-6 py-3">
                                               <input
-                                                type="number"
-                                                className="w-28 bg-gray-50 border-2 border-black rounded-lg px-3 py-1.5 text-xs font-bold focus:outline-none"
-                                                value={v.price}
+                                                type="text"
+                                                placeholder="VD: SP-256-DO"
+                                                className="w-36 bg-gray-50 border-2 border-black rounded-lg px-3 py-1.5 text-xs font-mono font-bold focus:outline-none"
+                                                value={v.sku || ""}
                                                 onChange={(e) =>
                                                   updateVariantField(
                                                     idx,
+                                                    "sku",
+                                                    e.target.value,
+                                                  )
+                                                }
+                                              />
+                                            </td>
+                                            <td className="px-6 py-3">
+                                              <CurrencyInput
+                                                className="w-28 bg-gray-50 border-2 border-black rounded-lg px-3 py-1.5 text-xs font-bold focus:outline-none"
+                                                value={v.price}
+                                                onValueChange={(val) =>
+                                                  updateVariantField(
+                                                    idx,
                                                     "price",
-                                                    parseFloat(
-                                                      e.target.value || "0",
-                                                    ),
+                                                    parseFloat(val || "0"),
                                                   )
                                                 }
                                                 required
                                               />
                                             </td>
                                             <td className="px-6 py-3">
-                                              <input
-                                                type="number"
+                                              <CurrencyInput
                                                 className="w-28 bg-gray-50 border-2 border-black rounded-lg px-3 py-1.5 text-xs font-bold focus:outline-none"
                                                 value={v.sale_price}
-
-                                                onChange={(e) => updateVariantField(idx, "sale_price", e.target.value)}
+                                                onValueChange={(val) => updateVariantField(idx, "sale_price", val)}
                                                 placeholder="Nếu có giảm giá"
-
                                               />
                                             </td>
                                             <td className="px-6 py-3 text-xs font-black text-red-600">
@@ -4177,9 +4466,19 @@ const VendorDashboard = () => {
                                 Đơn hàng #{req.shop_order_id || req.shopOrder?.shop_order_code}
                               </span>
                               <span
-                                className={`text-xs font-black uppercase px-3 py-1 rounded-md border-2 ${req.status === "PENDING" ? "bg-orange-100 text-orange-600 border-orange-200" : req.status === "APPROVED_BY_SHOP" || req.status === "RESOLVED_BY_ADMIN" || req.status === "COMPLETED" ? "bg-green-100 text-green-600 border-green-200" : "bg-red-100 text-red-600 border-red-200"}`}
+                                className={`text-xs font-black uppercase px-3 py-1 rounded-md border-2 whitespace-nowrap ${req.status === "PENDING" ? "bg-orange-100 text-orange-600 border-orange-200" : req.status === "APPROVED_BY_SHOP" || req.status === "RESOLVED_BY_ADMIN" || req.status === "COMPLETED" ? "bg-green-100 text-green-600 border-green-200" : "bg-red-100 text-red-600 border-red-200"}`}
                               >
-                                {req.status}
+                                {req.status === "PENDING"
+                                  ? "Chờ xử lý"
+                                  : req.status === "APPROVED_BY_SHOP"
+                                    ? "Đã chấp nhận"
+                                    : req.status === "REJECTED"
+                                      ? "Đã từ chối"
+                                      : req.status === "RESOLVED_BY_ADMIN"
+                                        ? "Admin đã xử lý"
+                                        : req.status === "COMPLETED"
+                                          ? "Hoàn tất"
+                                          : req.status}
                               </span>
                             </div>
                             <p className="text-sm font-bold text-gray-600">
@@ -4631,6 +4930,7 @@ const VendorDashboard = () => {
                 </h2>
                 <button
                   onClick={() => {
+                    setEditingVoucher(null);
                     setVoucherForm({
                       code: "",
                       description: "",
@@ -4672,9 +4972,9 @@ const VendorDashboard = () => {
                         </div>
                         <div>
                           <h4 className="text-lg font-black uppercase tracking-tight">
-                            {v.discount_type === "PERCENTAGE"
-                              ? `Giảm ${v.discount_value}%`
-                              : `Giảm ${v.discount_value.toLocaleString()}₫`}
+                            {v.discount_type === "PERCENTAGE" || v.discount_type === "PERCENT"
+                              ? `Giảm ${Number(v.discount_value)}%`
+                              : `Giảm ${Number(v.discount_value).toLocaleString()}₫`}
                           </h4>
                           <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">
                             Mã: <span className="text-primary">{v.code}</span>
@@ -4690,17 +4990,27 @@ const VendorDashboard = () => {
                             {v.used_count || 0} / {v.usage_limit || "∞"}
                           </span>
                         </div>
-                        <div className="pt-4 flex justify-between items-center border-t border-gray-100">
+                        <div className="pt-4 flex justify-between items-center border-t border-gray-100 gap-2">
                           <span className="text-xs font-bold text-gray-400">
                             Đơn tối thiểu:{" "}
                             {parseFloat(v.min_order_amount).toLocaleString()}₫
                           </span>
-                          <button
-                            onClick={() => handleDeleteVoucher(v.id)}
-                            className="text-xs font-black text-red-600 hover:underline uppercase"
-                          >
-                            Xóa mã
-                          </button>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              onClick={() => startEditVoucher(v)}
+                              title="Chỉnh sửa"
+                              className="p-2 border-2 border-black rounded-lg text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-subtle active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
+                            >
+                              <Edit3 size={14} />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteVoucher(v.id)}
+                              title="Xóa mã"
+                              className="p-2 border-2 border-black rounded-lg text-red-600 hover:bg-red-600 hover:text-white transition-all shadow-subtle active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -4886,47 +5196,77 @@ const VendorDashboard = () => {
                     Các sản phẩm này đang được nhiều người dùng lưu lại. Hãy tạo
                     khuyến mãi để kích cầu!
                   </p>
-                  <div className="space-y-6">
-                    {products.length === 0 ? (
+                  <div className="space-y-5">
+                    {favoritedProducts.length === 0 ? (
                       <div className="text-center py-10 bg-[#FAF9F6] border-2 border-dashed border-black/10 rounded-2xl">
                         <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">
-                          Chưa có sản phẩm nào
+                          Chưa có sản phẩm nào được yêu thích
                         </p>
                       </div>
                     ) : (
-                      products.slice(0, 4).map((prod, idx) => (
-                        <div
-                          key={prod.id || idx}
-                          className="flex items-center justify-between group"
-                        >
-                          <div className="flex items-center gap-4">
-                            <div className="w-12 h-14 bg-gray-100 rounded-lg overflow-hidden border border-black/5 shrink-0">
-                              <img
-                                src={
-                                  prod.images?.[0]?.image_url ||
-                                  `https://images.unsplash.com/photo-1591047139829-d91aecb6caea?q=80&w=100`
-                                }
-                                className="w-full h-full object-cover"
-                              />
+                      favoritedProducts.map((prod, idx) => {
+                        const primaryImg =
+                          prod.images?.find((img: any) => img.is_primary)?.image_url ||
+                          prod.images?.[0]?.image_url ||
+                          `https://images.unsplash.com/photo-1591047139829-d91aecb6caea?q=80&w=100`;
+                        const displayPrice = Number(prod.sale_price || prod.price || 0);
+                        return (
+                          <div
+                            key={prod.id || idx}
+                            className="flex items-center justify-between gap-3 pb-4 border-b border-black/5 last:border-b-0 last:pb-0 group"
+                          >
+                            <div className="flex items-center gap-3.5 min-w-0">
+                              <div className="w-12 h-14 bg-gray-100 rounded-lg overflow-hidden border border-black/10 shrink-0">
+                                <img
+                                  src={primaryImg}
+                                  alt={prod.name}
+                                  className="w-full h-full object-cover"
+                                />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs font-black uppercase truncate max-w-[200px]" title={prod.name}>
+                                  {prod.name}
+                                </p>
+                                <div className="flex items-center gap-3 mt-1">
+                                  <span className="text-xs font-bold text-red-500 flex items-center gap-1 whitespace-nowrap">
+                                    <Heart
+                                      size={11}
+                                      className="text-red-500 fill-red-500"
+                                    />
+                                    {Number(prod.wishlist_count || 0)} lượt lưu
+                                  </span>
+                                  <span className="text-xs font-black text-black whitespace-nowrap">
+                                    {displayPrice.toLocaleString()}₫
+                                  </span>
+                                </div>
+                              </div>
                             </div>
-                            <div>
-                              <p className="text-xs font-black uppercase truncate max-w-[200px]">
-                                {prod.name}
-                              </p>
-                              <p className="text-xs font-bold text-gray-400 mt-1 flex items-center gap-1">
-                                <Heart
-                                  size={10}
-                                  className="text-red-500 fill-red-500"
-                                />{" "}
-                                {((prod.id * 17) % 150) + 12} lượt lưu
-                              </p>
-                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingVoucher(null);
+                                setVoucherForm({
+                                  code: "",
+                                  description: `Ưu đãi kích cầu cho ${prod.name}`,
+                                  discount_type: "PERCENTAGE",
+                                  discount_value: 10,
+                                  min_order_amount: 0,
+                                  max_discount: "",
+                                  usage_limit: "",
+                                  per_user_limit: 1,
+                                  start_date: "",
+                                  end_date: "",
+                                  category_id: prod.category_id ? String(prod.category_id) : "",
+                                });
+                                setShowVoucherModal(true);
+                              }}
+                              className="px-3 py-1.5 border-2 border-black rounded-lg text-[11px] font-black uppercase tracking-wider bg-white hover:bg-black hover:text-white transition-all shrink-0 cursor-pointer whitespace-nowrap"
+                            >
+                              Tạo khuyến mãi
+                            </button>
                           </div>
-                          <span className="text-xs font-black">
-                            {prod.price.toLocaleString()}₫
-                          </span>
-                        </div>
-                      ))
+                        );
+                      })
                     )}
                   </div>
                 </div>
@@ -4945,18 +5285,16 @@ const VendorDashboard = () => {
 
               {/* Cards row */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                {/* Card 1: Doanh thu tích lũy */}
-
+                {/* Card 1: Doanh thu đã quyết toán vào ví */}
                 <div className="bg-white border-2 border-black rounded-3xl p-6 shadow-sm">
-                  <span className="text-xs font-black uppercase tracking-widest text-gray-400">Doanh thu tích lũy</span>
+                  <span className="text-xs font-black uppercase tracking-widest text-gray-400">Doanh thu đã quyết toán</span>
                   <h4 className="text-2xl font-black tracking-tighter text-black mt-2">{(stats.revenue || 0).toLocaleString()}₫</h4>
                 </div>
 
-                {/* Card 2: Số dư chờ giải ngân */}
+                {/* Card 2: Doanh thu tạm tính (chưa giao thành công) */}
                 <div className="bg-white border-2 border-black rounded-3xl p-6 shadow-sm">
-                  <span className="text-xs font-black uppercase tracking-widest text-gray-400">Số dư chờ giải ngân</span>
-                  <h4 className="text-2xl font-black tracking-tighter text-amber-600 mt-2">{(stats.pendingBalance || 0).toLocaleString()}₫</h4>
-
+                  <span className="text-xs font-black uppercase tracking-widest text-gray-400">Doanh thu tạm tính</span>
+                  <h4 className="text-2xl font-black tracking-tighter text-amber-600 mt-2">{(stats.estimatedPendingRevenue || 0).toLocaleString()}₫</h4>
                 </div>
 
                 {/* Card 3: Số dư khả dụng */}
@@ -4981,151 +5319,203 @@ const VendorDashboard = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Column 1: Request withdrawal form */}
-                <div className="lg:col-span-1 bg-white border-2 border-black rounded-[2rem] p-8 shadow-sm">
-                  <h3 className="text-xl font-black uppercase tracking-tighter mb-6">
-                    Yêu cầu rút tiền
-                  </h3>
-                  <form onSubmit={handleWithdrawSubmit} className="space-y-4">
-                    <div className="flex items-center justify-between pb-3 border-b border-black/5 mb-4">
-                      <span className="text-xs font-black uppercase tracking-widest text-gray-400">Thông tin tài khoản</span>
-                      <button
-                        type="button"
-                        onClick={() => setShowSavedBanksModal(true)}
-                        className="flex items-center gap-1.5 px-3 py-2 bg-white border-2 border-black rounded-xl hover:bg-gray-50 text-xs font-black uppercase tracking-wider active:translate-y-[1px] shadow-sm select-none"
-                        title="Xem sổ tài khoản thụ hưởng"
-                      >
-                        <BookOpen size={14} className="text-black" style={{ strokeWidth: 3 }} />
-                        Chọn từ sổ
-                      </button>
+              <div className="space-y-8">
+                {/* Section 1 (Top): Request withdrawal form */}
+                <div className="bg-white border-2 border-black rounded-[2rem] p-8 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-black/5 mb-6">
+                    <div>
+                      <h3 className="text-xl font-black uppercase tracking-tighter">
+                        Yêu cầu rút tiền
+                      </h3>
+                      <span className="text-xs font-black uppercase tracking-widest text-gray-400">
+                        Thông tin tài khoản thụ hưởng
+                      </span>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowSavedBanksModal(true)}
+                      className="flex items-center gap-1.5 px-3.5 py-2 bg-white border-2 border-black rounded-xl hover:bg-gray-50 text-xs font-black uppercase tracking-wider active:translate-y-[1px] shadow-sm select-none cursor-pointer"
+                      title="Xem sổ tài khoản thụ hưởng"
+                    >
+                      <BookOpen size={14} className="text-black" style={{ strokeWidth: 3 }} />
+                      Chọn từ sổ
+                    </button>
+                  </div>
 
-                    <div className="space-y-2">
-                      <label className="text-xs font-black uppercase tracking-widest text-gray-400">
-                        Số tiền rút (VND)
-                      </label>
-                      <input
-                        type="number"
-                        placeholder="Ví dụ: 500000"
-                        value={withdrawForm.amount}
-                        onChange={(e) =>
-                          setWithdrawForm({
-                            ...withdrawForm,
-                            amount: e.target.value,
-                          })
-                        }
-                        className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-3 font-bold text-xs focus:outline-none"
-                        required
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-xs font-black uppercase tracking-widest text-gray-400">
-                        Ngân hàng thụ hưởng
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Ví dụ: Vietcombank"
-                        value={withdrawForm.bankName}
-                        onChange={(e) =>
-                          setWithdrawForm({
-                            ...withdrawForm,
-                            bankName: e.target.value,
-                          })
-                        }
-                        className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-3 font-bold text-xs focus:outline-none"
-                        required
-                      />
-                    </div>
-                    <div className="space-y-2">
-
-                      <label className="text-xs font-black uppercase tracking-widest text-gray-400">Số tài khoản ngân hàng</label>
-                      <div className="flex items-stretch gap-2">
+                  <form onSubmit={handleWithdrawSubmit} className="space-y-5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      <div className="space-y-2">
+                        <label className="block text-xs font-black uppercase tracking-widest text-gray-400">
+                          Số tiền rút (VND)
+                        </label>
                         <input
                           type="text"
-                          placeholder="Nhập số tài khoản"
-                          value={withdrawForm.accountNumber}
-                          onChange={(e) => setWithdrawForm({ ...withdrawForm, accountNumber: e.target.value })}
-                          className="flex-grow bg-gray-50 border-2 border-black rounded-xl px-4 py-3 font-bold text-xs focus:outline-none"
+                          inputMode="numeric"
+                          placeholder="Nhập số tiền rút"
+                          value={
+                            withdrawForm.amount
+                              ? String(withdrawForm.amount)
+                                  .replace(/\D/g, "")
+                                  .replace(/\B(?=(\d{3})+(?!\d))/g, ".")
+                              : ""
+                          }
+                          onChange={(e) =>
+                            setWithdrawForm({
+                              ...withdrawForm,
+                              amount: e.target.value.replace(/\D/g, ""),
+                            })
+                          }
+                          className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-3 font-bold text-sm focus:outline-none"
                           required
                         />
-                        <button
-                          type="button"
-                          onClick={handleSaveDefaultBank}
-                          disabled={isSavingBank}
-                          className="px-4 bg-white border-2 border-black rounded-xl hover:bg-gray-100 transition-all font-black text-xs uppercase tracking-widest active:translate-y-[1px] shadow-sm select-none shrink-0 flex items-center justify-center gap-1.5"
-                          title="Lưu tài khoản này làm mặc định nhận tiền của Shop"
-                        >
-                          {isSavingBank ? (
-                            <>
-                              <Loader2 size={12} className="animate-spin" />
-                              Lưu...
-                            </>
-                          ) : (
-                            <>
-                              <Save size={12} style={{ strokeWidth: 3 }} />
-                              Lưu
-                            </>
-                          )}
-                        </button>
                       </div>
-                      <p className="text-xs font-bold text-gray-400 leading-normal flex items-center gap-1">
-                        <span>💡</span>
-                        <span>Nhấn nút này để lưu thông tin tài khoản cho các lần rút tiền sau.</span>
-                      </p>
-
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-xs font-black uppercase tracking-widest text-gray-400">
-                        Tên chủ tài khoản (Không dấu)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Ví dụ: NGUYEN VAN A"
-                        value={withdrawForm.accountName}
-                        onChange={(e) =>
+                      <CustomSelect
+                        label="Ngân hàng thụ hưởng"
+                        value={withdrawForm.bankName}
+                        placeholder="Chọn ngân hàng thụ hưởng"
+                        options={(() => {
+                          const majorBanks = [
+                            { value: "Vietcombank", label: "Vietcombank - NH Ngoại thương Việt Nam" },
+                            { value: "VietinBank", label: "VietinBank - NH Công thương Việt Nam" },
+                            { value: "BIDV", label: "BIDV - NH Đầu tư & Phát triển Việt Nam" },
+                            { value: "Agribank", label: "Agribank - NH Nông nghiệp & PTNT" },
+                            { value: "Techcombank", label: "Techcombank - NH Kỹ thương Việt Nam" },
+                            { value: "MB Bank", label: "MB Bank - NH Quân đội" },
+                            { value: "ACB", label: "ACB - NH Á Châu" },
+                            { value: "VPBank", label: "VPBank - NH Việt Nam Thịnh Vượng" },
+                            { value: "TPBank", label: "TPBank - NH Tiên Phong" },
+                            { value: "Sacombank", label: "Sacombank - NH Sài Gòn Thương Tín" },
+                            { value: "HDBank", label: "HDBank - NH Phát triển TP.HCM" },
+                            { value: "VIB", label: "VIB - NH Quốc tế" },
+                            { value: "SHB", label: "SHB - NH Sài Gòn - Hà Nội" },
+                            { value: "OCB", label: "OCB - NH Phương Đông" },
+                            { value: "MSB", label: "MSB - NH Hàng Hải" },
+                            { value: "SeABank", label: "SeABank - NH Đông Nam Á" },
+                            { value: "Eximbank", label: "Eximbank - NH Xuất Nhập Khẩu" },
+                            { value: "LPBank", label: "LPBank - NH Lộc Phát Việt Nam" },
+                          ];
+                          if (
+                            withdrawForm.bankName &&
+                            !majorBanks.some((b) => b.value.toLowerCase() === withdrawForm.bankName.toLowerCase())
+                          ) {
+                            return [{ value: withdrawForm.bankName, label: withdrawForm.bankName }, ...majorBanks];
+                          }
+                          return majorBanks;
+                        })()}
+                        onChange={(val) =>
                           setWithdrawForm({
                             ...withdrawForm,
-                            accountName: e.target.value,
+                            bankName: val,
                           })
                         }
-                        className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-3 font-bold text-xs focus:outline-none"
-                        required
                       />
+                      <div className="space-y-2">
+                        <label className="block text-xs font-black uppercase tracking-widest text-gray-400">
+                          Số tài khoản ngân hàng
+                        </label>
+                        <div className="flex items-stretch gap-2">
+                          <input
+                            type="text"
+                            placeholder="Nhập số tài khoản"
+                            value={withdrawForm.accountNumber}
+                            onChange={(e) => setWithdrawForm({ ...withdrawForm, accountNumber: e.target.value })}
+                            className="flex-grow bg-gray-50 border-2 border-black rounded-xl px-4 py-3 font-bold text-sm focus:outline-none"
+                            required
+                          />
+                          <button
+                            type="button"
+                            onClick={handleSaveDefaultBank}
+                            disabled={isSavingBank}
+                            className="px-4 bg-white border-2 border-black rounded-xl hover:bg-gray-100 transition-all font-black text-xs uppercase tracking-widest active:translate-y-[1px] shadow-sm select-none shrink-0 flex items-center justify-center gap-1.5 cursor-pointer"
+                            title="Lưu tài khoản này làm mặc định nhận tiền của Shop"
+                          >
+                            {isSavingBank ? (
+                              <>
+                                <Loader2 size={12} className="animate-spin" />
+                                Lưu...
+                              </>
+                            ) : (
+                              <>
+                                <Save size={12} style={{ strokeWidth: 3 }} />
+                                Lưu
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        <p className="text-xs font-bold text-gray-400 leading-normal flex items-center gap-1">
+                          <span>💡</span>
+                          <span>Nhấn nút này để lưu thông tin tài khoản cho các lần rút tiền sau.</span>
+                        </p>
+                      </div>
+                      <div className="space-y-2">
+                        <label className="block text-xs font-black uppercase tracking-widest text-gray-400">
+                          Tên chủ tài khoản (Không dấu)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Nhập tên chủ tài khoản"
+                          value={withdrawForm.accountName}
+                          onChange={(e) =>
+                            setWithdrawForm({
+                              ...withdrawForm,
+                              accountName: e.target.value,
+                            })
+                          }
+                          className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-3 font-bold text-sm focus:outline-none"
+                          required
+                        />
+                      </div>
+                      <div className="md:col-span-2 space-y-2">
+                        <label className="block text-xs font-black uppercase tracking-widest text-gray-400">
+                          Chi tiết / Lý do rút tiền (Không bắt buộc)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Nhập lý do hoặc ghi chú rút tiền"
+                          value={withdrawForm.note}
+                          onChange={(e) =>
+                            setWithdrawForm({
+                              ...withdrawForm,
+                              note: e.target.value,
+                            })
+                          }
+                          className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-3 font-bold text-sm focus:outline-none"
+                        />
+                      </div>
                     </div>
-                    <button type="submit" className="w-full py-4 bg-black text-white border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest hover:bg-primary transition-all shadow-subtle active:translate-x-[1px] active:translate-y-[1px] mt-4">
 
-                      GỬI YÊU CẦU RÚT TIỀN
-                    </button>
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-center pt-2">
+                      <div className="lg:col-span-2 bg-gray-50 border-2 border-dashed border-black rounded-xl p-4 text-xs font-bold text-gray-600">
+                        <p className="text-black font-black uppercase text-xs tracking-wider mb-1.5">💡 Quy định rút tiền:</p>
+                        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 list-disc pl-4">
+                          <li>Chỉ được rút từ <span className="text-black font-black">Số dư khả dụng</span>.</li>
+                          <li>Số tiền rút tối thiểu là <span className="text-black font-black">100.000 VNĐ</span>.</li>
+                          <li>Rút dưới <span className="text-black font-black">50.000.000 VNĐ</span> sẽ được xử lý ngay.</li>
+                          <li>Rút từ <span className="text-black font-black">50.000.000 VNĐ</span> trở lên cần Admin phê duyệt.</li>
+                        </ul>
+                      </div>
+                      <button type="submit" className="w-full py-4 bg-black text-white border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest hover:bg-primary transition-all shadow-subtle active:translate-x-[1px] active:translate-y-[1px] cursor-pointer">
+                        GỬI YÊU CẦU RÚT TIỀN
+                      </button>
+                    </div>
                   </form>
-
-                  {/* Rules note */}
-                  <div className="bg-gray-50 border-2 border-dashed border-black rounded-xl p-4 text-xs font-bold text-gray-600 space-y-2 mt-4">
-                    <p className="text-black font-black uppercase text-xs tracking-wider">💡 Quy định rút tiền:</p>
-                    <ul className="list-disc pl-4 space-y-1">
-                      <li>Chỉ được rút từ <span className="text-black font-black">Số dư khả dụng</span>.</li>
-                      <li>Số tiền rút tối thiểu là <span className="text-black font-black">100.000 VNĐ</span>.</li>
-                      <li>Rút dưới <span className="text-black font-black">50.000.000 VNĐ</span> sẽ được xử lý ngay.</li>
-                      <li>Rút từ <span className="text-black font-black">50.000.000 VNĐ</span> trở lên cần Admin phê duyệt.</li>
-                    </ul>
-                  </div>
                 </div>
 
-                {/* Column 2: Withdrawal list */}
-                <div className="lg:col-span-2 bg-white border-2 border-black rounded-[2rem] p-8 shadow-sm overflow-hidden">
-                  <h3 className="text-xl font-black uppercase tracking-tighter mb-6 pb-2 border-b-2 border-black/5">
+                {/* Section 2 (Bottom): Withdrawal list */}
+                <div className="bg-white border-2 border-black rounded-[2rem] p-8 shadow-sm">
+                  <h3 className="text-xl font-black uppercase tracking-tighter mb-6 pb-3 border-b-2 border-black/5">
                     Lịch sử rút tiền
                   </h3>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left">
+                  <div className="w-full">
+                    <table className="w-full text-left table-auto">
                       <thead>
-                        <tr className="border-b-2 border-black/5 text-xs font-black uppercase tracking-widest text-gray-400 bg-gray-50/30 whitespace-nowrap">
-                          <th className="px-6 py-4 whitespace-nowrap">Mã yêu cầu</th>
-                          <th className="px-6 py-4 whitespace-nowrap">Thời gian</th>
-                          <th className="px-6 py-4 whitespace-nowrap">Số tiền</th>
-                          <th className="px-6 py-4 whitespace-nowrap">Tài khoản thụ hưởng</th>
-                          <th className="px-6 py-4 whitespace-nowrap">Trạng thái</th>
-                          <th className="px-6 py-4 whitespace-nowrap">Chi tiết / Lý do</th>
+                        <tr className="border-b-2 border-black/5 text-xs font-black uppercase tracking-wider text-gray-400 bg-gray-50/30">
+                          <th className="px-4 py-3.5 whitespace-nowrap">Mã yêu cầu</th>
+                          <th className="px-4 py-3.5 whitespace-nowrap">Thời gian</th>
+                          <th className="px-4 py-3.5 whitespace-nowrap">Số tiền</th>
+                          <th className="px-4 py-3.5">Tài khoản thụ hưởng</th>
+                          <th className="px-4 py-3.5 whitespace-nowrap">Trạng thái</th>
+                          <th className="px-4 py-3.5">Chi tiết / Lý do</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y-2 divide-black/5 text-xs font-bold">
@@ -5167,9 +5557,11 @@ const VendorDashboard = () => {
                                     {statusLabel}
                                   </span>
                                 </td>
-                                <td className="px-6 py-4 text-xs text-gray-500 max-w-[200px] truncate" title={w.reject_reason || ""}>
+                                <td className="px-4 py-4 text-xs text-gray-600 max-w-[240px]" title={w.reject_reason || w.note || ""}>
                                   {isRejected ? (
                                     <span className="text-red-500 font-bold">Lý do: {w.reject_reason || "Không có lý do cụ thể"}</span>
+                                  ) : w.note ? (
+                                    <span className="font-semibold text-gray-700">{w.note}</span>
                                   ) : isPending && parseFloat(w.amount) >= 50000000 ? (
                                     <span className="text-gray-400 italic">Đợi duyệt (hạn mức lớn)</span>
                                   ) : (
@@ -5639,38 +6031,70 @@ const VendorDashboard = () => {
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">
-                        Ngành hàng chính
-                      </label>
-                      <input
-                        type="text"
-                        className="w-full bg-gray-50 border-2 border-black rounded-xl px-5 py-3.5 font-bold focus:outline-none focus:ring-4 focus:ring-primary/10 transition-all"
-                        value={settingsForm.industry}
-                        onChange={(e) =>
-                          setSettingsForm({
-                            ...settingsForm,
-                            industry: e.target.value,
-                          })
-                        }
-                        required
+                      <CustomSelect
+                        label="Ngành hàng chính *"
+                        value={settingsForm.primary_industry_id ?? ""}
+                        placeholder="-- Chọn ngành hàng chính --"
+                        options={rootIndustries.map((ind: any) => ({
+                          value: ind.id,
+                          label: ind.name,
+                        }))}
+                        onChange={(val) => {
+                          const nextId = Number(val);
+                          const found = rootIndustries.find((r: any) => Number(r.id) === nextId);
+                          setSettingsForm((prev) => ({
+                            ...prev,
+                            primary_industry_id: nextId,
+                            industry: found?.name || prev.industry,
+                            secondary_industry_ids: prev.secondary_industry_ids.filter((id) => id !== nextId),
+                          }));
+                        }}
                       />
                     </div>
                   </div>
 
+                  {rootIndustries.length > 1 && (
+                    <div className="space-y-2">
+                      <label className="text-xs font-black uppercase tracking-widest text-gray-400 ml-1">
+                        Ngành hàng kinh doanh phụ (Tùy chọn — có thể chọn nhiều)
+                      </label>
+                      <div className="flex flex-wrap gap-2 p-3.5 rounded-2xl border-2 border-black/15 bg-gray-50">
+                        {rootIndustries
+                          .filter((ind: any) => Number(ind.id) !== Number(settingsForm.primary_industry_id))
+                          .map((ind: any) => {
+                            const indId = Number(ind.id);
+                            const selected = settingsForm.secondary_industry_ids.includes(indId);
+                            return (
+                              <button
+                                key={ind.id}
+                                type="button"
+                                onClick={() =>
+                                  setSettingsForm((prev) => ({
+                                    ...prev,
+                                    secondary_industry_ids: selected
+                                      ? prev.secondary_industry_ids.filter((id) => id !== indId)
+                                      : [...prev.secondary_industry_ids, indId],
+                                  }))
+                                }
+                                className={`px-3 py-1.5 rounded-xl text-xs font-bold border-2 transition-all cursor-pointer ${
+                                  selected
+                                    ? "bg-black text-white border-black"
+                                    : "bg-white text-gray-700 border-black/20 hover:border-black"
+                                }`}
+                              >
+                                {selected ? `✓ ${ind.name}` : `+ ${ind.name}`}
+                              </button>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+
                   <div className="space-y-4 p-4 rounded-2xl border-2 border-black bg-gray-50/70">
                     <div className="flex items-center justify-between gap-2">
                       <label className="text-xs font-black uppercase tracking-widest text-gray-600 ml-1">
-                        Địa chỉ lấy hàng (Bắt buộc khi bàn giao UTE Express)
+                        Địa chỉ lấy hàng
                       </label>
-                      {settingsForm.pickupProvince && settingsForm.pickupWard && settingsForm.pickupStreet ? (
-                        <span className="text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
-                          Đã đủ thông tin định tuyến
-                        </span>
-                      ) : (
-                        <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-full">
-                          Chọn Tỉnh/Thành, Phường/Xã & Số nhà
-                        </span>
-                      )}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -5980,28 +6404,31 @@ const VendorDashboard = () => {
         </div>
       </main>
 
-      {/* --- MODAL TẠO MÃ GIẢM GIÁ --- */}
+      {/* --- MODAL TẠO / CẬP NHẬT MÃ GIẢM GIÁ --- */}
       {showVoucherModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-white border-4 border-black rounded-[2.5rem] w-full max-w-2xl shadow-brutal p-8 relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-white border-4 border-black rounded-[2rem] w-full max-w-4xl shadow-brutal p-6 relative">
             <button
-              onClick={() => setShowVoucherModal(false)}
-              className="absolute top-6 right-6 p-2 border-2 border-black rounded-xl hover:bg-gray-100 transition-all"
+              onClick={() => {
+                setShowVoucherModal(false);
+                setEditingVoucher(null);
+              }}
+              className="absolute top-5 right-5 p-2 border-2 border-black rounded-xl hover:bg-gray-100 transition-all cursor-pointer"
             >
               <X size={18} />
             </button>
-            <h3 className="text-2xl font-serif font-black uppercase tracking-tighter mb-6">
-              Tạo mã giảm giá mới
+            <h3 className="text-xl font-serif font-black uppercase tracking-tighter mb-4">
+              {editingVoucher ? "Cập nhật mã giảm giá" : "Tạo mã giảm giá mới"}
             </h3>
-            <form onSubmit={handleVoucherSubmit} className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-xs font-black uppercase tracking-widest text-gray-400">
+            <form onSubmit={handleVoucherSubmit} className="space-y-3.5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-black uppercase tracking-wider text-gray-500 whitespace-nowrap">
                     Mã Coupon (Ví dụ: SALE20)
                   </label>
                   <input
                     type="text"
-                    className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-3 font-bold uppercase"
+                    className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-2.5 font-bold uppercase"
                     value={voucherForm.code}
                     onChange={(e) =>
                       setVoucherForm({ ...voucherForm, code: e.target.value })
@@ -6029,7 +6456,7 @@ const VendorDashboard = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-4">
+              <div className="grid grid-cols-1 gap-3">
                 <CustomSelect
                   label="Loại sản phẩm áp dụng"
                   value={voucherForm.category_id}
@@ -6047,66 +6474,64 @@ const VendorDashboard = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <label className="text-xs font-black uppercase tracking-widest text-gray-400">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-black uppercase tracking-wider text-gray-500 whitespace-nowrap">
                     Giá trị giảm
                   </label>
-                  <input
-                    type="number"
-                    className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-3 font-bold"
+                  <CurrencyInput
+                    formatCurrency={voucherForm.discount_type !== "PERCENT"}
+                    className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-2.5 font-bold"
                     value={voucherForm.discount_value}
-                    onChange={(e) =>
+                    onValueChange={(val) =>
                       setVoucherForm({
                         ...voucherForm,
-                        discount_value: parseFloat(e.target.value || "0"),
+                        discount_value: parseFloat(val || "0"),
                       })
                     }
                     required
                   />
                 </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-black uppercase tracking-widest text-gray-400">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-black uppercase tracking-wider text-gray-500 whitespace-nowrap">
                     Đơn hàng tối thiểu (₫)
                   </label>
-                  <input
-                    type="number"
-                    className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-3 font-bold"
+                  <CurrencyInput
+                    className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-2.5 font-bold"
                     value={voucherForm.min_order_amount}
-                    onChange={(e) =>
+                    onValueChange={(val) =>
                       setVoucherForm({
                         ...voucherForm,
-                        min_order_amount: parseFloat(e.target.value || "0"),
+                        min_order_amount: parseFloat(val || "0"),
                       })
                     }
                   />
                 </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-black uppercase tracking-widest text-gray-400">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-black uppercase tracking-wider text-gray-500 whitespace-nowrap">
                     Giảm tối đa (₫)
                   </label>
-                  <input
-                    type="number"
-                    className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-3 font-bold"
+                  <CurrencyInput
+                    className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-2.5 font-bold"
                     value={voucherForm.max_discount}
-                    onChange={(e) =>
+                    onValueChange={(val) =>
                       setVoucherForm({
                         ...voucherForm,
-                        max_discount: e.target.value,
+                        max_discount: val,
                       })
                     }
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <label className="text-xs font-black uppercase tracking-widest text-gray-400">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-black uppercase tracking-wider text-gray-500 whitespace-nowrap">
                     Tổng lượt dùng tối đa
                   </label>
                   <input
                     type="number"
-                    className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-3 font-bold"
+                    className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-2.5 font-bold"
                     value={voucherForm.usage_limit}
                     onChange={(e) =>
                       setVoucherForm({
@@ -6116,13 +6541,13 @@ const VendorDashboard = () => {
                     }
                   />
                 </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-black uppercase tracking-widest text-gray-400">
-                    Giới hạn/Người dùng
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-black uppercase tracking-wider text-gray-500 whitespace-nowrap">
+                    Giới hạn / Người dùng
                   </label>
                   <input
                     type="number"
-                    className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-3 font-bold"
+                    className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-2.5 font-bold"
                     value={voucherForm.per_user_limit}
                     onChange={(e) =>
                       setVoucherForm({
@@ -6135,13 +6560,14 @@ const VendorDashboard = () => {
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <label className="text-xs font-black uppercase tracking-widest text-gray-400">
-                  Mô tả mã giảm giá
+              <div className="space-y-1.5">
+                <label className="block text-xs font-black uppercase tracking-wider text-gray-500 whitespace-nowrap">
+                  Mô tả mã giảm giá (Không bắt buộc)
                 </label>
                 <input
                   type="text"
-                  className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-3 font-bold"
+                  placeholder="VD: Giảm 25% cho đơn từ 150k..."
+                  className="w-full bg-gray-50 border-2 border-black rounded-xl px-4 py-2.5 font-bold"
                   value={voucherForm.description}
                   onChange={(e) =>
                     setVoucherForm({
@@ -6154,9 +6580,9 @@ const VendorDashboard = () => {
 
               <button
                 type="submit"
-                className="w-full btn-brutal py-4 text-xs font-black uppercase tracking-widest shadow-brutal hover:bg-primary active:translate-y-0.5 active:shadow-none"
+                className="w-full rounded-xl border-2 border-black bg-black text-white py-3 text-xs font-black uppercase tracking-widest hover:bg-primary transition-all shadow-subtle active:translate-y-0.5 active:shadow-none cursor-pointer"
               >
-                Tạo Voucher ngay
+                {editingVoucher ? "Lưu thay đổi" : "Tạo Voucher ngay"}
               </button>
             </form>
           </div>

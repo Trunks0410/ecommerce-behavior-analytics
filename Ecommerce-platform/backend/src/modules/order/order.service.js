@@ -60,6 +60,22 @@ const validateAndComputeCoupon = async ({ userId, coupon, code, subtotal, items,
     throw new Error(`Bạn chưa lưu ${label.toLowerCase()} ${code}. Vui lòng lưu mã trước khi sử dụng.`);
   }
 
+  const isNewUserVoucher = String(code || coupon.code || "").trim().toUpperCase() === "MEEMART50K";
+  if (isNewUserVoucher) {
+    const existingOrderCount = await db.ShopOrder.count({
+      where: { status: { [Op.notIn]: ["CANCELLED", "FAILED"] } },
+      include: [{
+        model: db.ParentOrder,
+        as: "parentOrder",
+        required: true,
+        where: { user_id: userId },
+      }],
+    });
+    if (existingOrderCount > 0) {
+      throw new Error(`Mã ${code} chỉ áp dụng cho đơn hàng đầu tiên của tài khoản mới`);
+    }
+  }
+
   let validSubtotal = subtotal;
   if (coupon.category_id) {
     validSubtotal = 0;
@@ -74,7 +90,7 @@ const validateAndComputeCoupon = async ({ userId, coupon, code, subtotal, items,
     }
   }
 
-  if (validSubtotal < Number(coupon.min_order_amount || 0)) {
+  if (!isNewUserVoucher && validSubtotal < Number(coupon.min_order_amount || 0)) {
     throw new Error(`Đơn hàng chưa đạt mức tối thiểu ${Number(coupon.min_order_amount).toLocaleString("vi-VN")}₫ để áp dụng ${label.toLowerCase()} ${code}`);
   }
 
@@ -634,7 +650,14 @@ const createOrder = async (userId, data) => {
   }
 
   // Dịch tên sản phẩm & màu sắc trong order_items sang tiếng Việt để đồng bộ hiển thị
-  const plainOrders = rows.map((r) => (typeof r.toJSON === "function" ? r.toJSON() : r));
+  const plainOrders = rows.map((r) => {
+    const obj = typeof r.toJSON === "function" ? r.toJSON() : { ...r };
+    if (obj.parentOrder) {
+      obj.payment_method = obj.parentOrder.payment_method || obj.payment_method || "COD";
+      obj.payment_status = obj.parentOrder.payment_status || obj.payment_status || "UNPAID";
+    }
+    return obj;
+  });
   try {
     const textsToTranslate = [];
     const textTargets = [];
@@ -1054,10 +1077,48 @@ const updateOrderStatus = async (shopOrderId, userId, newStatus, role, note = nu
 
   await shopOrder.update(updateData);
 
-  // Refund points when cancelled or failed
+const refundOrderCoupons = async (shopOrder) => {
+  const userId = shopOrder?.parentOrder?.user_id;
+  if (!userId) return;
+
+  const refundSingleCoupon = async (couponId) => {
+    if (!couponId) return;
+    const [affected] = await db.UserCoupon.update(
+      { is_used: false, used_at: null },
+      { where: { user_id: userId, coupon_id: couponId, is_used: true } },
+    );
+    if (affected > 0) {
+      await db.Coupon.decrement("used_count", {
+        by: 1,
+        where: { id: couponId, used_count: { [Op.gt]: 0 } },
+      });
+    }
+  };
+
+  if (shopOrder.shop_coupon_id) {
+    await refundSingleCoupon(shopOrder.shop_coupon_id);
+  }
+
+  const platformCouponId = shopOrder.parentOrder?.platform_coupon_id;
+  if (platformCouponId) {
+    const activeSiblingCount = await db.ShopOrder.count({
+      where: {
+        parent_order_id: shopOrder.parent_order_id,
+        id: { [Op.ne]: shopOrder.id },
+        status: { [Op.notIn]: ["CANCELLED", "FAILED"] },
+      },
+    });
+    if (activeSiblingCount === 0) {
+      await refundSingleCoupon(platformCouponId);
+    }
+  }
+};
+
+  // Refund points and coupons when cancelled or failed
   const isCancelledOrFailed = (newStatus === "CANCELLED" || newStatus === "FAILED");
   const wasCancelledOrFailed = ["CANCELLED", "FAILED"].includes(oldStatus);
   if (isCancelledOrFailed && !wasCancelledOrFailed) {
+    await refundOrderCoupons(shopOrder);
     if (shopOrder.points_used && shopOrder.points_used > 0) {
       await db.User.increment('loyalty_points', { by: shopOrder.points_used, where: { id: shopOrder.parentOrder.user_id } });
     }
@@ -1318,7 +1379,13 @@ const updateOrderStatus = async (shopOrderId, userId, newStatus, role, note = nu
     console.error("Failed to create order status update notification:", notifErr);
   }
 
-  return shopOrder;
+  const plainOrder = typeof shopOrder.toJSON === "function" ? shopOrder.toJSON() : { ...shopOrder };
+  if (plainOrder.parentOrder) {
+    plainOrder.payment_method = plainOrder.parentOrder.payment_method || plainOrder.payment_method || "COD";
+    plainOrder.payment_status = plainOrder.parentOrder.payment_status || plainOrder.payment_status || "UNPAID";
+  }
+
+  return plainOrder;
 };
 
 const bulkUpdateOrderStatus = async (shopOrderIds, userId, newStatus, role, options = {}) => {
@@ -1389,7 +1456,14 @@ const getShipperOrders = async (userId, { page = 1, limit = 10, status }) => {
   });
 
   // Dịch tên sản phẩm & màu sắc trong order_items sang tiếng Việt để đồng bộ hiển thị
-  const plainOrders = rows.map((r) => (typeof r.toJSON === "function" ? r.toJSON() : r));
+  const plainOrders = rows.map((r) => {
+    const obj = typeof r.toJSON === "function" ? r.toJSON() : { ...r };
+    if (obj.parentOrder) {
+      obj.payment_method = obj.parentOrder.payment_method || obj.payment_method || "COD";
+      obj.payment_status = obj.parentOrder.payment_status || obj.payment_status || "UNPAID";
+    }
+    return obj;
+  });
   try {
     const textsToTranslate = [];
     const textTargets = [];
@@ -1504,7 +1578,13 @@ const getOrderDetail = async (shopOrderId, userId) => {
     }
   }
 
-  return shopOrder;
+  const plainOrder = typeof shopOrder.toJSON === "function" ? shopOrder.toJSON() : { ...shopOrder };
+  if (plainOrder.parentOrder) {
+    plainOrder.payment_method = plainOrder.parentOrder.payment_method || plainOrder.payment_method || "COD";
+    plainOrder.payment_status = plainOrder.parentOrder.payment_status || plainOrder.payment_status || "UNPAID";
+  }
+
+  return plainOrder;
 };
 
 const cancelOrder = async (shopOrderId, userId, reason) => {
@@ -1520,8 +1600,9 @@ const cancelOrder = async (shopOrderId, userId, reason) => {
   const oldStatus = shopOrder.status;
   await shopOrder.update({ status: newStatus });
 
-  // Refund points when cancelled
+  // Refund points and coupons when cancelled
   if (newStatus === "CANCELLED" && oldStatus !== "CANCELLED") {
+    await refundOrderCoupons(shopOrder);
     if (shopOrder.points_used && shopOrder.points_used > 0) {
       await db.User.increment('loyalty_points', { by: shopOrder.points_used, where: { id: shopOrder.parentOrder.user_id } });
     }
@@ -1590,7 +1671,13 @@ const cancelOrder = async (shopOrderId, userId, reason) => {
     console.error("Failed to create cancelOrder notifications:", notifErr);
   }
 
-  return shopOrder;
+  const plainOrder = typeof shopOrder.toJSON === "function" ? shopOrder.toJSON() : { ...shopOrder };
+  if (plainOrder.parentOrder) {
+    plainOrder.payment_method = plainOrder.parentOrder.payment_method || plainOrder.payment_method || "COD";
+    plainOrder.payment_status = plainOrder.parentOrder.payment_status || plainOrder.payment_status || "UNPAID";
+  }
+
+  return plainOrder;
 };
 
 const autoCompleteDeliveredOrders = async () => {

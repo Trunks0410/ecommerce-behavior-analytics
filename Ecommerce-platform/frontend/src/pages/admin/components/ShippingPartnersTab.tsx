@@ -85,6 +85,31 @@ interface MonitoringData {
 const fmtCurrency = (val?: number | null) =>
   `${Number(val || 0).toLocaleString('vi-VN')}₫`;
 
+const SHIPMENT_STATUS_LABELS: Record<string, string> = {
+  AWAITING_PICKUP: 'Chờ lấy hàng',
+  READY_FOR_PICKUP: 'Chờ lấy hàng',
+  PENDING_ASSIGNMENT: 'Chờ phân công',
+  ASSIGNED: 'Đã phân công',
+  ACCEPTED: 'Đã nhận đơn',
+  PICKING_UP: 'Đang lấy hàng',
+  PICKED_UP: 'Đã lấy hàng',
+  IN_TRANSIT: 'Đang trung chuyển',
+  DELIVERING: 'Đang giao hàng',
+  OUT_FOR_DELIVERY: 'Đang giao hàng',
+  DELIVERED: 'Giao thành công',
+  DELIVERY_FAILED: 'Giao thất bại',
+  FAILED: 'Giao thất bại',
+  REDELIVERY_REQUESTED: 'Chờ giao lại',
+  RETURNING: 'Đang chuyển hoàn',
+  RETURNED: 'Đã hoàn hàng',
+  CANCELLED: 'Đã hủy',
+};
+
+const getShipmentStatusLabel = (status?: string) => {
+  const key = String(status || '').toUpperCase();
+  return SHIPMENT_STATUS_LABELS[key] || status || 'Không xác định';
+};
+
 export const ShippingPartnersTab: React.FC<Props> = ({ showToast }) => {
   const [partner, setPartner] = useState<Partner | null>(null);
   const [monitoring, setMonitoring] = useState<MonitoringData | null>(null);
@@ -205,23 +230,7 @@ export const ShippingPartnersTab: React.FC<Props> = ({ showToast }) => {
             <Truck size={22} />
           </div>
           <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-base font-bold text-[#1E293B]">{partner.name}</h2>
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-orange-50 text-[#F97316] border border-orange-200">
-                Đơn vị vận chuyển duy nhất
-              </span>
-              <span
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
-                  monitoring?.ghnConnected
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-rose-50 text-rose-700 border-rose-200'
-                }`}
-              >
-                {monitoring?.ghnConnected ? <Wifi size={11} /> : <WifiOff size={11} />}
-                {monitoring?.ghnConnected ? 'GHN Sandbox: Đang kết nối' : 'GHN Sandbox: Mất kết nối'}
-              </span>
-            </div>
-            <p className="text-slate-500 mt-1">{partner.description}</p>
+            <h2 className="text-base font-bold text-[#1E293B]">{partner.name}</h2>
           </div>
         </div>
 
@@ -390,7 +399,9 @@ export const ShippingPartnersTab: React.FC<Props> = ({ showToast }) => {
                       <span className="font-mono text-[#F97316]">({s.tracking_number})</span>
                       {s.last_sync_error && <div className="text-rose-600">{s.last_sync_error}</div>}
                     </div>
-                    <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-semibold">{s.status}</span>
+                    <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-semibold whitespace-nowrap">
+                      {getShipmentStatusLabel(s.status)}
+                    </span>
                   </div>
                 ))}
               </div>

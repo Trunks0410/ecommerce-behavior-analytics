@@ -251,14 +251,14 @@ const ProductCard = ({
           </div>
 
           {/* Rating & Sold count */}
-          <div className="flex items-center justify-between text-xs text-gray-500 dark:text-slate-400 pt-0.5">
-            <div className="flex items-center gap-1">
-              <Star size={11} className="fill-amber-400 text-amber-400" />
+          <div className="flex items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-slate-400 pt-0.5 whitespace-nowrap">
+            <div className="flex items-center gap-1 shrink-0">
+              <Star size={11} className="fill-amber-400 text-amber-400 shrink-0" />
               <span className="font-semibold text-gray-700 dark:text-slate-200">
                 {rating > 0 ? rating.toFixed(1) : "5.0"}
               </span>
             </div>
-            <span>
+            <span className="truncate">
               {t("sold")} {sales > 1000 ? `${(sales / 1000).toFixed(1)}k` : sales}
             </span>
           </div>

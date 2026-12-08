@@ -345,6 +345,11 @@ const formatGhnStatusLabel = (status) => {
   return getUteStateMeta(uteState).label;
 };
 
+const isSimulatedTracking = (trackingNumber) => {
+  const code = String(trackingNumber || "").trim().toUpperCase();
+  return !code || code.startsWith("GHN-SIM-") || code.startsWith("UTEM") || code.startsWith("UTE-");
+};
+
 const computeAvailableActions = ({ trackingNumber, ghnStatus, uteStatus, orderStatus, vendorReturnConfirmedAt }) => {
   const actions = [];
   const normOrder = String(orderStatus || "").toUpperCase();
@@ -354,7 +359,7 @@ const computeAvailableActions = ({ trackingNumber, ghnStatus, uteStatus, orderSt
 
   if (trackingNumber) {
     actions.push("SYNC");
-    if (!String(trackingNumber).startsWith("GHN-SIM-")) {
+    if (!isSimulatedTracking(trackingNumber)) {
       actions.push("PRINT_A5");
       if (!isTerminalOrder && !isTerminalUte) {
         const s = String(ghnStatus || "").toLowerCase();
@@ -372,7 +377,7 @@ const computeAvailableActions = ({ trackingNumber, ghnStatus, uteStatus, orderSt
   }
 
   if (
-    ([UTE_STATES.RETURNING, UTE_STATES.RETURNED].includes(normUte) || ["RETURN_PENDING", "RETURNED"].includes(normOrder)) &&
+    (normUte === UTE_STATES.RETURNED || normOrder === "RETURNED") &&
     !vendorReturnConfirmedAt
   ) {
     actions.push("CONFIRM_RETURN");
@@ -419,7 +424,7 @@ const getShipmentByOrder = async (req, res) => {
 
     let ghnDetail = null;
     let syncLookupError = null;
-    if (localShipment?.tracking_number && !String(localShipment.tracking_number).startsWith("GHN-SIM-")) {
+    if (!isSimulatedTracking(localShipment?.tracking_number)) {
       try {
         ghnDetail = await getGhnOrderDetail(localShipment.tracking_number);
         if (ghnDetail?.status) {
@@ -1245,7 +1250,7 @@ const createGhnOrderController = async (req, res) => {
   try {
     const shopOrder = await assertVendorOrAdminOrderAccess(req.user, req.params.orderId);
     const existingShipment = await db.Shipment.findOne({ where: { shop_order_id: shopOrder.id } });
-    if (existingShipment?.tracking_number && !existingShipment.tracking_number.startsWith("GHN-SIM-")) {
+    if (!isSimulatedTracking(existingShipment?.tracking_number)) {
       return res.status(400).json({
         message: `Đơn hàng đã có mã vận đơn GHN: ${existingShipment.tracking_number}`,
       });
@@ -1403,7 +1408,7 @@ const printGhnOrderController = async (req, res) => {
   try {
     const shopOrder = await assertVendorOrAdminOrderAccess(req.user, req.params.orderId);
     const localShipment = await db.Shipment.findOne({ where: { shop_order_id: shopOrder.id } });
-    if (!localShipment?.tracking_number || localShipment.tracking_number.startsWith("GHN-SIM-")) {
+    if (isSimulatedTracking(localShipment?.tracking_number)) {
       return res.status(400).json({ message: "Đơn hàng chưa có mã vận đơn GHN hợp lệ để in." });
     }
     const paperSize = req.body?.paperSize || "A5";
@@ -1608,8 +1613,8 @@ const confirmVendorReturnController = async (req, res) => {
       return res.status(400).json({ message: "Nhà bán hàng đã xác nhận nhận lại hàng hoàn trước đó." });
     }
     const currState = normalizeUteState(localShipment.status);
-    if (![UTE_STATES.RETURNING, UTE_STATES.RETURNED].includes(currState) && !["RETURN_PENDING", "RETURNED"].includes(shopOrder.status)) {
-      return res.status(400).json({ message: "Đơn hàng chưa ở trạng thái chuyển hoàn để xác nhận nhận lại." });
+    if (currState !== UTE_STATES.RETURNED && shopOrder.status !== "RETURNED") {
+      return res.status(400).json({ message: "Shipper chưa hoàn tất quy trình trả hàng về shop để xác nhận nhận lại." });
     }
 
     const now = new Date();
@@ -1631,6 +1636,33 @@ const confirmVendorReturnController = async (req, res) => {
 
     if (shopOrder.status !== "RETURNED") {
       await syncShopOrderFromShipment(shopOrder, { status: "RETURNED" });
+    }
+
+    // Đánh dấu yêu cầu trả hàng/hoàn tiền liên quan là COMPLETED và đồng bộ total_earned của ví shop
+    await db.ReturnRequest.update(
+      { status: "COMPLETED" },
+      {
+        where: {
+          shop_order_id: shopOrder.id,
+          status: { [db.Sequelize.Op.in]: ["PENDING", "APPROVED_BY_SHOP", "RESOLVED_BY_ADMIN"] },
+        },
+      }
+    ).catch(() => {});
+
+    const shopWallet = await db.ShopWallet.findOne({ where: { shop_id: shopOrder.shop_id } });
+    if (shopWallet) {
+      const approvedWithdrawals = Number(
+        (await db.ShopPayout.sum("amount", {
+          where: {
+            shop_id: shopOrder.shop_id,
+            status: { [db.Sequelize.Op.in]: ["COMPLETED", "APPROVED", "PENDING_APPROVAL", "PROCESSING"] },
+          },
+        })) || 0
+      );
+      const expectedTotalEarned = Math.max(0, Number(shopWallet.balance || 0) + approvedWithdrawals);
+      if (Number(shopWallet.total_earned || 0) > expectedTotalEarned) {
+        await shopWallet.update({ total_earned: expectedTotalEarned });
+      }
     }
 
     return res.status(200).json({
@@ -1898,7 +1930,7 @@ export const syncPendingGhnShipments = async () => {
   let synced = 0;
   let failed = 0;
   for (const shipment of activeShipments) {
-    if (!shipment.tracking_number || String(shipment.tracking_number).startsWith("GHN-SIM-")) continue;
+    if (isSimulatedTracking(shipment.tracking_number)) continue;
     try {
       const detail = await getGhnOrderDetail(shipment.tracking_number);
       if (detail?.status && shipment.shopOrder) {
@@ -2312,14 +2344,27 @@ const portalActionOrderController = async (req, res) => {
       });
     }
 
-    const actionToGhnStatus = {
-      accept: "picking",
-      pickup: "picked",
-      start: "storing",
-      "out-for-delivery": "delivering",
-      complete: "delivered",
-      fail: "delivery_fail",
-    };
+    const isReturnOrder =
+      ["RETURN_PENDING", "RETURNED"].includes(String(shopOrder.status || "").toUpperCase()) ||
+      ["RETURNING", "RETURNED"].includes(normalizeUteState(localShipment.status));
+
+    const actionToGhnStatus = isReturnOrder
+      ? {
+          accept: "picking",
+          pickup: "picked",
+          start: "returning",
+          "out-for-delivery": "returning",
+          complete: "returned",
+          fail: "delivery_fail",
+        }
+      : {
+          accept: "picking",
+          pickup: "picked",
+          start: "storing",
+          "out-for-delivery": "delivering",
+          complete: "delivered",
+          fail: "delivery_fail",
+        };
 
     const targetGhnStatus = actionToGhnStatus[action];
     if (!targetGhnStatus) {

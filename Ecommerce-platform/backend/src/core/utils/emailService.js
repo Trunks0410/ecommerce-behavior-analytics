@@ -8,7 +8,7 @@ const createTransporter = () => {
     secure: process.env.MAIL_SECURE === "true",
     auth: {
       user: process.env.MAIL_USER,
-      pass: process.env.MAIL_PASS,
+      pass: (process.env.MAIL_PASS || "").replace(/\s+/g, ""),
     },
     tls: {
       rejectUnauthorized: false,

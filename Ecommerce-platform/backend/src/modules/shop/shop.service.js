@@ -3,6 +3,109 @@ import { Op } from "sequelize";
 import notificationService from "../notification/notification.service.js";
 import vectorSearchService from "../product/vectorSearch.service.js";
 
+const parseSecondaryIndustryIds = (raw) => {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw.map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0);
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? parsed.map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0)
+        : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+};
+
+const resolveShopIndustries = async (shopData, transaction = null, requirePrimary = false) => {
+  const hasPrimaryId = shopData.primary_industry_id !== undefined && shopData.primary_industry_id !== null && shopData.primary_industry_id !== "";
+  const hasIndustryText = typeof shopData.industry === "string" && shopData.industry.trim() !== "";
+
+  if (!hasPrimaryId && !hasIndustryText) {
+    if (requirePrimary) {
+      throw new Error("Vui lòng chọn ngành hàng chính cho gian hàng");
+    }
+    return null;
+  }
+
+  let primaryCat = null;
+  if (hasPrimaryId) {
+    primaryCat = await db.Category.findOne({
+      where: { id: Number(shopData.primary_industry_id), parent_id: null, is_active: true },
+      transaction,
+    });
+  } else if (hasIndustryText) {
+    primaryCat = await db.Category.findOne({
+      where: { name: shopData.industry.trim(), parent_id: null, is_active: true },
+      transaction,
+    });
+  }
+
+  if (!primaryCat) {
+    throw new Error("Ngành hàng chính không hợp lệ hoặc không còn hoạt động");
+  }
+
+  const rawSecondary = parseSecondaryIndustryIds(shopData.secondary_industry_ids).filter(
+    (id) => id !== Number(primaryCat.id)
+  );
+
+  let validSecondaryIds = [];
+  if (rawSecondary.length > 0) {
+    const foundSecondary = await db.Category.findAll({
+      where: { id: { [Op.in]: rawSecondary }, parent_id: null, is_active: true },
+      attributes: ["id"],
+      transaction,
+    });
+    const validSet = new Set(foundSecondary.map((c) => Number(c.id)));
+    if (rawSecondary.some((id) => !validSet.has(id))) {
+      throw new Error("Danh sách ngành hàng kinh doanh phụ chứa ngành hàng không hợp lệ");
+    }
+    validSecondaryIds = Array.from(validSet);
+  }
+
+  return {
+    primary_industry_id: Number(primaryCat.id),
+    secondary_industry_ids: validSecondaryIds,
+    industry: primaryCat.name,
+  };
+};
+
+const getDescendantCategoryIds = async (rootIds = [], transaction = null) => {
+  const cleanRoots = rootIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0);
+  if (cleanRoots.length === 0) return new Set();
+
+  const allCategories = await db.Category.findAll({
+    where: { is_active: true },
+    attributes: ["id", "parent_id"],
+    transaction,
+  });
+
+  const childrenMap = new Map();
+  allCategories.forEach((c) => {
+    const pid = c.parent_id ? Number(c.parent_id) : null;
+    if (pid) {
+      if (!childrenMap.has(pid)) childrenMap.set(pid, []);
+      childrenMap.get(pid).push(Number(c.id));
+    }
+  });
+
+  const allowed = new Set(cleanRoots);
+  const queue = [...cleanRoots];
+  while (queue.length > 0) {
+    const curr = queue.shift();
+    const children = childrenMap.get(curr) || [];
+    for (const childId of children) {
+      if (!allowed.has(childId)) {
+        allowed.add(childId);
+        queue.push(childId);
+      }
+    }
+  }
+  return allowed;
+};
+
 const registerShop = async (userId, shopData) => {
   const transaction = await db.sequelize.transaction();
   try {
@@ -17,6 +120,8 @@ const registerShop = async (userId, shopData) => {
       transaction,
     });
 
+    const resolvedIndustries = await resolveShopIndustries(shopData, transaction, true);
+
     let shop;
     if (existingShop && existingShop.deleted_at) {
       await existingShop.restore({ transaction });
@@ -24,6 +129,9 @@ const registerShop = async (userId, shopData) => {
         shop_name: shopData.name,
         shop_logo: shopData.avatar_url || existingShop.shop_logo,
         description: shopData.description || existingShop.description,
+        industry: resolvedIndustries.industry,
+        primary_industry_id: resolvedIndustries.primary_industry_id,
+        secondary_industry_ids: resolvedIndustries.secondary_industry_ids,
         status: "PENDING",
       }, { transaction });
     } else if (existingShop && existingShop.status === "REJECTED") {
@@ -31,6 +139,9 @@ const registerShop = async (userId, shopData) => {
         shop_name: shopData.name,
         shop_logo: shopData.avatar_url || existingShop.shop_logo,
         description: shopData.description || existingShop.description,
+        industry: resolvedIndustries.industry,
+        primary_industry_id: resolvedIndustries.primary_industry_id,
+        secondary_industry_ids: resolvedIndustries.secondary_industry_ids,
         status: "PENDING",
       }, { transaction });
     } else if (existingShop) {
@@ -40,8 +151,11 @@ const registerShop = async (userId, shopData) => {
         {
           vendor_id: userId,
           shop_name: shopData.name,
-          shop_logo: shopData.avatar_url || "https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=200",
+          shop_logo: shopData.avatar_url || null,
           description: shopData.description || "",
+          industry: resolvedIndustries.industry,
+          primary_industry_id: resolvedIndustries.primary_industry_id,
+          secondary_industry_ids: resolvedIndustries.secondary_industry_ids,
           status: "PENDING",
         },
         { transaction }
@@ -179,10 +293,36 @@ const getShopByUserId = async (userId) => {
   ]);
 
   const shopJson = shop.toJSON();
+  const secondaryIds = parseSecondaryIndustryIds(shopJson.secondary_industry_ids);
+  const allowedIndustryIds = Array.from(
+    new Set(
+      [shopJson.primary_industry_id ? Number(shopJson.primary_industry_id) : null, ...secondaryIds].filter(Boolean)
+    )
+  );
+
+  let primaryIndustryName = shopJson.industry || "";
+  let secondaryIndustries = [];
+  if (allowedIndustryIds.length > 0) {
+    const industryCats = await db.Category.findAll({
+      where: { id: { [Op.in]: allowedIndustryIds } },
+      attributes: ["id", "name"],
+    });
+    const catNameMap = new Map(industryCats.map((c) => [Number(c.id), c.name]));
+    if (shopJson.primary_industry_id && catNameMap.has(Number(shopJson.primary_industry_id))) {
+      primaryIndustryName = catNameMap.get(Number(shopJson.primary_industry_id));
+    }
+    secondaryIndustries = secondaryIds.map((id) => catNameMap.get(id)).filter(Boolean);
+  }
+
   return {
     ...shopJson,
     name: shopJson.shop_name,
     avatar_url: shopJson.shop_logo,
+    industry: primaryIndustryName,
+    primary_industry_id: shopJson.primary_industry_id ? Number(shopJson.primary_industry_id) : null,
+    secondary_industry_ids: secondaryIds,
+    allowed_industry_ids: allowedIndustryIds,
+    secondary_industries: secondaryIndustries,
     phone: pickupAddress?.phone || vendor?.phone || "",
     address: formatFullAddress(pickupAddress),
     pickupProvince: pickupAddress?.province || "",
@@ -215,6 +355,30 @@ const updateShop = async (userId, shopData) => {
     }
     if (shopData.description !== undefined) {
       shopFields.description = shopData.description;
+    }
+    if (
+      shopData.primary_industry_id !== undefined ||
+      shopData.secondary_industry_ids !== undefined ||
+      shopData.industry !== undefined
+    ) {
+      const resolved = await resolveShopIndustries(
+        {
+          primary_industry_id:
+            shopData.primary_industry_id !== undefined
+              ? shopData.primary_industry_id
+              : shop.primary_industry_id,
+          secondary_industry_ids:
+            shopData.secondary_industry_ids !== undefined
+              ? shopData.secondary_industry_ids
+              : shop.secondary_industry_ids,
+          industry: shopData.industry,
+        },
+        transaction,
+        true
+      );
+      shopFields.primary_industry_id = resolved.primary_industry_id;
+      shopFields.secondary_industry_ids = resolved.secondary_industry_ids;
+      shopFields.industry = resolved.industry;
     }
     const nextLogo = shopData.avatar_url ?? shopData.shop_logo;
     if (nextLogo !== undefined) {
@@ -383,6 +547,35 @@ const getShopStatistics = async (shopId, range = "7d") => {
     });
     return { total: Math.max(0, total), ordersCount: matchedOrders.size };
   };
+
+  const calcStatusRevenue = (allowedStatuses) => {
+    let total = 0;
+    const matchedOrders = new Set();
+    for (const item of orderItems) {
+      if (allowedStatuses.includes(item.shopOrder.status)) {
+        total += parseFloat(item.unit_price * item.quantity || 0);
+        matchedOrders.add(item.shop_order_id);
+      }
+    }
+    matchedOrders.forEach((orderId) => {
+      if (returnedAmountByOrder[orderId]) {
+        total -= returnedAmountByOrder[orderId];
+      }
+    });
+    return Math.max(0, total);
+  };
+
+  const deliveredRevenue = calcStatusRevenue(["DELIVERED", "COMPLETED"]);
+  const estimatedPendingRevenue = calcStatusRevenue([
+    "PENDING",
+    "CONFIRMED",
+    "PREPARING",
+    "READY_FOR_PICKUP",
+    "PICKED_UP",
+    "IN_TRANSIT",
+    "DELIVERING",
+    "SHIPPING",
+  ]);
 
   const todayStats = calcRangeNetRevenue(todayStart, todayEnd);
   const yesterdayStats = calcRangeNetRevenue(yesterdayStart, yesterdayEnd);
@@ -563,6 +756,8 @@ const getShopStatistics = async (shopId, range = "7d") => {
 
   return {
     revenue: parseFloat(wallet.total_earned || 0),
+    deliveredRevenue,
+    estimatedPendingRevenue,
     todayRevenue,
     yesterdayRevenue,
     revenueChangePct,
@@ -651,6 +846,7 @@ const createShopProduct = async (shopId, productData) => {
       name,
       category_id,
       description,
+      highlights,
       price,
       sale_price,
       gender,
@@ -660,6 +856,33 @@ const createShopProduct = async (shopId, productData) => {
       is_new,
       is_featured,
     } = productData;
+
+    if (!category_id) {
+      throw new Error("Vui lòng chọn danh mục cụ thể cho sản phẩm");
+    }
+    const targetCategory = await db.Category.findOne({
+      where: { id: Number(category_id), is_active: true },
+      transaction,
+    });
+    if (!targetCategory) {
+      throw new Error("Danh mục sản phẩm không tồn tại hoặc đã bị ẩn");
+    }
+
+    const shopRecord = await db.Shop.findByPk(shopId, {
+      attributes: ["id", "primary_industry_id", "secondary_industry_ids"],
+      transaction,
+    });
+    const shopAllowedRoots = [
+      shopRecord?.primary_industry_id ? Number(shopRecord.primary_industry_id) : null,
+      ...parseSecondaryIndustryIds(shopRecord?.secondary_industry_ids),
+    ].filter(Boolean);
+
+    if (shopAllowedRoots.length > 0) {
+      const allowedCategoryIds = await getDescendantCategoryIds(shopAllowedRoots, transaction);
+      if (!allowedCategoryIds.has(Number(category_id))) {
+        throw new Error("Danh mục sản phẩm phải thuộc ngành hàng chính hoặc ngành hàng kinh doanh đã đăng ký của gian hàng");
+      }
+    }
 
     const slug =
       name
@@ -705,6 +928,7 @@ const createShopProduct = async (shopId, productData) => {
         category_id: category_id || null,
         slug,
         description: description || "",
+        highlights: highlights || "",
         price: finalPrice,
         sale_price: finalSalePrice,
         gender: gender || "UNISEX",
@@ -721,7 +945,7 @@ const createShopProduct = async (shopId, productData) => {
       await db.ProductVariant.bulkCreate(
         variants.map((v, i) => ({
           product_id: product.id,
-          sku: v.sku || `SKU-${product.id}-${v.size}-${v.color}-${i}-${Date.now()}`,
+          sku: (v.sku && String(v.sku).trim()) || `SKU-${product.id}-${i + 1}`,
           size: v.size || "Free Size",
           color: v.color || "Default",
           price: v.price || 0,
@@ -827,6 +1051,7 @@ const updateShopProduct = async (shopId, productId, productData) => {
       name,
       category_id,
       description,
+      highlights,
       price,
       sale_price,
       gender,
@@ -837,6 +1062,35 @@ const updateShopProduct = async (shopId, productId, productData) => {
       is_new,
       is_featured,
     } = productData;
+
+    const effectiveCategoryId = category_id !== undefined ? category_id : product.category_id;
+    if (!effectiveCategoryId) {
+      throw new Error("Vui lòng chọn danh mục cụ thể cho sản phẩm");
+    }
+    if (category_id !== undefined) {
+      const targetCategory = await db.Category.findOne({
+        where: { id: Number(category_id), is_active: true },
+        transaction,
+      });
+      if (!targetCategory) {
+        throw new Error("Danh mục sản phẩm không tồn tại hoặc đã bị ẩn");
+      }
+      const shopRecord = await db.Shop.findByPk(shopId, {
+        attributes: ["id", "primary_industry_id", "secondary_industry_ids"],
+        transaction,
+      });
+      const shopAllowedRoots = [
+        shopRecord?.primary_industry_id ? Number(shopRecord.primary_industry_id) : null,
+        ...parseSecondaryIndustryIds(shopRecord?.secondary_industry_ids),
+      ].filter(Boolean);
+
+      if (shopAllowedRoots.length > 0) {
+        const allowedCategoryIds = await getDescendantCategoryIds(shopAllowedRoots, transaction);
+        if (!allowedCategoryIds.has(Number(category_id))) {
+          throw new Error("Danh mục sản phẩm phải thuộc ngành hàng chính hoặc ngành hàng kinh doanh đã đăng ký của gian hàng");
+        }
+      }
+    }
 
     let finalPrice = price !== undefined ? price : product.price;
     let finalSalePrice = sale_price !== undefined ? sale_price : product.sale_price;
@@ -878,6 +1132,7 @@ const updateShopProduct = async (shopId, productId, productData) => {
         name: name || product.name,
         category_id: category_id || product.category_id,
         description: description !== undefined ? description : product.description,
+        highlights: highlights !== undefined ? highlights : product.highlights,
         price: finalPrice,
         sale_price: finalSalePrice,
         gender: gender || product.gender,
@@ -890,24 +1145,33 @@ const updateShopProduct = async (shopId, productId, productData) => {
     );
 
     if (variants) {
+      const existingVariants = await db.ProductVariant.findAll({
+        where: { product_id: product.id },
+        order: [["id", "ASC"]],
+        transaction,
+      });
       await db.ProductVariant.destroy({
         where: { product_id: product.id },
         transaction,
         force: true,
       });
       await db.ProductVariant.bulkCreate(
-        variants.map((v, i) => ({
-          product_id: product.id,
-          sku: v.sku || `SKU-${product.id}-${v.size}-${v.color}-${i}-${Date.now()}`,
-          size: v.size || "Free Size",
-          color: v.color || "Default",
-          price: v.price || 0,
-          sale_price: v.sale_price !== undefined && v.sale_price !== null && v.sale_price !== "" ? Number(v.sale_price) : null,
-          color_hex: v.color_hex || "#888888",
-          image_url: v.image_url || null,
-          stock_quantity: v.stock_quantity || 0,
-          is_active: true,
-        })),
+        variants.map((v, i) => {
+          const incomingSku = typeof v.sku === "string" ? v.sku.trim() : "";
+          const preservedSku = existingVariants[i]?.sku || "";
+          return {
+            product_id: product.id,
+            sku: incomingSku || preservedSku || `SKU-${product.id}-${i + 1}`,
+            size: v.size || "Free Size",
+            color: v.color || "Default",
+            price: v.price || 0,
+            sale_price: v.sale_price !== undefined && v.sale_price !== null && v.sale_price !== "" ? Number(v.sale_price) : null,
+            color_hex: v.color_hex || "#888888",
+            image_url: v.image_url || null,
+            stock_quantity: v.stock_quantity || 0,
+            is_active: true,
+          };
+        }),
         { transaction }
       );
     }
@@ -1031,7 +1295,8 @@ const replyToReview = async (shopId, reviewId, vendorReply) => {
 };
 
 const requestWithdrawal = async (shopId, withdrawData) => {
-  const { amount, bank_name, account_number, account_name } = withdrawData;
+  const { amount, bank_name, account_number, account_name, note } = withdrawData;
+  const normalizedNote = note ? String(note).trim() || null : null;
   const amt = parseFloat(amount);
   if (isNaN(amt) || amt <= 0) throw new Error("Số tiền rút không hợp lệ");
   if (amt < 100000) throw new Error("Số tiền rút tối thiểu là 100.000 VNĐ");
@@ -1075,6 +1340,7 @@ const requestWithdrawal = async (shopId, withdrawData) => {
         bank_name,
         bank_account: account_number,
         bank_account_name: account_name,
+        note: normalizedNote,
         status: "COMPLETED"
       }, { transaction });
     } else {
@@ -1084,6 +1350,7 @@ const requestWithdrawal = async (shopId, withdrawData) => {
         bank_name,
         bank_account: account_number,
         bank_account_name: account_name,
+        note: normalizedNote,
         status: "PENDING_APPROVAL"
       }, { transaction });
     }
@@ -1173,6 +1440,7 @@ const getWithdrawals = async (shopId) => {
 };
 
 const getAllShops = async (search = "", page = 1, limit = 10) => {
+  await ensureShopFollowersTable();
   const offset = (page - 1) * limit;
   const where = { status: "APPROVED" };
 
@@ -1197,12 +1465,91 @@ const getAllShops = async (search = "", page = 1, limit = 10) => {
     offset: parseInt(offset),
   });
 
+  const shopIds = rows.map((s) => s.id);
+  let followerMap = new Map();
+  if (shopIds.length > 0) {
+    const followerRows = await db.ShopFollower.findAll({
+      where: { shop_id: shopIds },
+      attributes: [
+        "shop_id",
+        [db.sequelize.fn("COUNT", db.sequelize.col("id")), "followers_count"],
+      ],
+      group: ["shop_id"],
+      raw: true,
+    });
+    followerMap = new Map(
+      followerRows.map((r) => [Number(r.shop_id), Number(r.followers_count || 0)])
+    );
+  }
+
+  const shopsWithFollowers = rows.map((s) => {
+    const plain = s.toJSON();
+    return {
+      ...plain,
+      followers_count: followerMap.get(Number(plain.id)) || 0,
+    };
+  });
+
   return {
     total: count,
     totalPages: Math.ceil(count / limit),
     currentPage: parseInt(page),
-    shops: rows,
+    shops: shopsWithFollowers,
   };
+};
+
+const getMostFavoritedProducts = async (shopId, limit = 6) => {
+  const counts = await db.Wishlist.findAll({
+    attributes: [
+      "product_id",
+      [db.sequelize.fn("COUNT", db.sequelize.col("Wishlist.id")), "wishlist_count"],
+    ],
+    include: [
+      {
+        model: db.Product,
+        as: "product",
+        where: { shop_id: shopId },
+        attributes: [],
+      },
+    ],
+    group: ["Wishlist.product_id"],
+    order: [[db.sequelize.literal("wishlist_count"), "DESC"]],
+    limit,
+    raw: true,
+  });
+
+  if (!counts.length) return [];
+
+  const countMap = new Map(
+    counts.map((row) => [Number(row.product_id), Number(row.wishlist_count || 0)])
+  );
+  const productIds = counts.map((row) => row.product_id);
+
+  const products = await db.Product.findAll({
+    where: { id: productIds },
+    attributes: ["id", "name", "slug", "price", "sale_price", "category_id", "sold_count"],
+    include: [
+      {
+        model: db.ProductImage,
+        as: "images",
+        attributes: ["image_url", "is_primary"],
+        required: false,
+      },
+    ],
+  });
+
+  const productById = new Map(products.map((p) => [Number(p.id), p.toJSON()]));
+
+  return productIds
+    .map((id) => {
+      const prod = productById.get(Number(id));
+      if (!prod) return null;
+      return {
+        ...prod,
+        wishlist_count: countMap.get(Number(id)) || 0,
+      };
+    })
+    .filter(Boolean);
 };
 
 export default {
@@ -1219,6 +1566,7 @@ export default {
   getShopProducts,
   getShopReviews,
   replyToReview,
+  getMostFavoritedProducts,
   requestWithdrawal,
   getWithdrawals,
   getTopShops,
