@@ -6,6 +6,28 @@ import ProofModal from "../components/ProofModal";
 import FailModal from "../components/FailModal";
 import WaybillDetailModal from "../components/WaybillDetailModal";
 
+const isReturnOrder = (order: ShopOrder) => {
+  const st = String(order.status || "").toUpperCase();
+  const shipSt = String(order.shipment?.status || "").toUpperCase();
+  const ordSt = String(order.order_status || "").toUpperCase();
+  const hasPriorDelivered = (order.shipment?.histories || []).some(
+    (h) => String(h?.status || "").toUpperCase() === "DELIVERED"
+  );
+  return (
+    st.includes("RETURN") ||
+    shipSt.includes("RETURN") ||
+    ["RETURN_PENDING", "RETURNED"].includes(ordSt) ||
+    hasPriorDelivered
+  );
+};
+
+const getAdvanceAction = (order: ShopOrder) => {
+  if (isReturnOrder(order) && order.status === "PICKED_UP") {
+    return { label: "Chuyển hoàn", targetTab: "RETURNING", run: shipperApi.startShipment };
+  }
+  return ACTIONS[order.status];
+};
+
 const ACTIONS: Record<string, { label: string; targetTab: string; run: (id: number) => Promise<unknown> }> = {
   AWAITING_PICKUP: { label: "Bắt đầu lấy hàng", targetTab: "AWAITING_PICKUP", run: shipperApi.acceptShipment },
   ASSIGNED: { label: "Nhận đơn", targetTab: "AWAITING_PICKUP", run: shipperApi.acceptShipment },
@@ -71,7 +93,7 @@ export const OrdersPage: React.FC = () => {
 
   const handleAdvance = async (order: ShopOrder) => {
     const shipmentId = order.shipment?.id;
-    const action = ACTIONS[order.status];
+    const action = getAdvanceAction(order);
     if (!shipmentId || !action) return;
     try {
       setBusyShipmentId(shipmentId);
@@ -172,8 +194,11 @@ export const OrdersPage: React.FC = () => {
                 const address = order.parentOrder?.shipping_address;
                 const recipient = typeof address === "object" && address ? address.recipient_name : "Khách hàng";
                 const addressLine = typeof address === "object" && address ? address.address_line : String(address || "");
-                const action = ACTIONS[order.status];
-                const isInProgress = order.status === "OUT_FOR_DELIVERY" || order.status === "DELIVERING";
+                const returnFlow = isReturnOrder(order);
+                const action = getAdvanceAction(order);
+                const isInProgress = returnFlow
+                  ? ["RETURNING", "IN_TRANSIT", "DELIVERING", "OUT_FOR_DELIVERY"].includes(order.status)
+                  : order.status === "OUT_FOR_DELIVERY" || order.status === "DELIVERING";
                 return (
                   <tr key={order.id} className="table-data-row" onClick={() => setSelectedWaybill(order)}>
                     <td className="cell-tracking text-mono">{order.shipment?.tracking_number}</td>
@@ -206,7 +231,9 @@ export const OrdersPage: React.FC = () => {
                         )}
                         {isInProgress && (
                           <>
-                            <button type="button" className="btn-table-action is-success" onClick={() => setSelectedProofOrder(order)}>Giao xong</button>
+                            <button type="button" className="btn-table-action is-success" onClick={() => setSelectedProofOrder(order)}>
+                              {returnFlow ? "Hoàn hàng xong" : "Giao xong"}
+                            </button>
                             <button type="button" className="btn-table-action is-danger" onClick={() => setSelectedFailOrder(order)}>Báo thất bại</button>
                           </>
                         )}
@@ -237,8 +264,9 @@ export const OrdersPage: React.FC = () => {
           order={selectedProofOrder}
           onClose={() => setSelectedProofOrder(null)}
           onSuccess={() => {
-            if (statusFilter !== "DELIVERED") handleTabChange("DELIVERED");
-            else void loadOrders("DELIVERED", true);
+            const target = isReturnOrder(selectedProofOrder) ? "RETURNED" : "DELIVERED";
+            if (statusFilter !== target) handleTabChange(target);
+            else void loadOrders(target, true);
           }}
         />
       )}

@@ -1,4 +1,4 @@
-﻿import React, { useState } from "react";
+import React, { useState } from "react";
 import { ShopOrder } from "../api/shipperApi";
 import StatusBadge, { getShipmentEventLabel } from "./StatusBadge";
 
@@ -43,9 +43,37 @@ export const WaybillDetailModal: React.FC<WaybillDetailModalProps> = ({
   };
 
   const statusNorm = (order.status || "").toUpperCase();
-  const canAdvance = ["ASSIGNED", "ACCEPTED", "PICKED_UP", "IN_TRANSIT"].includes(statusNorm);
-  const canComplete = statusNorm === "OUT_FOR_DELIVERY";
   const histories = order.shipment?.histories || [];
+  const rawShipmentStatus = String(order.shipment?.status || "").toUpperCase();
+  const rawOrderStatus = String(order.order_status || "").toUpperCase();
+  const hasPriorDelivered = histories.some(
+    (h: any) => String(h?.status || "").toUpperCase() === "DELIVERED"
+  );
+  const isReturnFlow =
+    statusNorm.includes("RETURN") ||
+    rawShipmentStatus.includes("RETURN") ||
+    ["RETURN_PENDING", "RETURNED"].includes(rawOrderStatus) ||
+    hasPriorDelivered;
+
+  const canAdvance = isReturnFlow
+    ? ["ASSIGNED", "ACCEPTED", "PICKED_UP"].includes(statusNorm)
+    : ["ASSIGNED", "ACCEPTED", "PICKED_UP", "IN_TRANSIT"].includes(statusNorm);
+  const canComplete = isReturnFlow
+    ? ["RETURNING", "IN_TRANSIT", "DELIVERING", "OUT_FOR_DELIVERY"].includes(statusNorm)
+    : statusNorm === "OUT_FOR_DELIVERY";
+
+  const shopName = order.shop?.shop_name || "Trung tâm Phân phối UTE Express";
+  const shopAddress =
+    order.shop?.pickup_address ||
+    "Kho vận Trung tâm, Khu Công nghệ cao, TP. Thủ Đức, TP.HCM";
+
+  const pickupName = isReturnFlow ? recipientName || "Khách hàng" : shopName;
+  const pickupPhone = isReturnFlow ? recipientPhone : "";
+  const pickupAddress = isReturnFlow ? recipientAddress : shopAddress;
+
+  const dropoffName = isReturnFlow ? shopName : recipientName || "Khách hàng";
+  const dropoffPhone = isReturnFlow ? "" : recipientPhone;
+  const dropoffAddress = isReturnFlow ? shopAddress : recipientAddress;
 
   return (
     <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
@@ -120,13 +148,16 @@ export const WaybillDetailModal: React.FC<WaybillDetailModalProps> = ({
                 <span className="route-point__dot route-point__dot--pickup" />
                 <div className="route-point__details">
                   <span className="point-tag">ĐIỂM LẤY HÀNG</span>
-                  <strong className="point-name">
-                    {order.shop?.shop_name || "Trung tâm Phân phối UTE Express"}
-                  </strong>
-                  <p className="point-address">
-                    {order.shop?.pickup_address ||
-                      "Kho vận Trung tâm, Khu Công nghệ cao, TP. Thủ Đức, TP.HCM"}
-                  </p>
+                  <strong className="point-name">{pickupName}</strong>
+                  {pickupPhone && (
+                    <div className="point-phone-row">
+                      <span className="text-mono">{pickupPhone}</span>
+                      <a href={`tel:${pickupPhone}`} className="btn-call-link">
+                        Gọi điện
+                      </a>
+                    </div>
+                  )}
+                  <p className="point-address">{pickupAddress}</p>
                 </div>
               </div>
 
@@ -136,16 +167,16 @@ export const WaybillDetailModal: React.FC<WaybillDetailModalProps> = ({
                 <span className="route-point__dot route-point__dot--dropoff" />
                 <div className="route-point__details">
                   <span className="point-tag">ĐIỂM GIAO HÀNG</span>
-                  <strong className="point-name">{recipientName || "Khách hàng"}</strong>
-                  {recipientPhone && (
+                  <strong className="point-name">{dropoffName}</strong>
+                  {dropoffPhone && (
                     <div className="point-phone-row">
-                      <span className="text-mono">{recipientPhone}</span>
-                      <a href={`tel:${recipientPhone}`} className="btn-call-link">
+                      <span className="text-mono">{dropoffPhone}</span>
+                      <a href={`tel:${dropoffPhone}`} className="btn-call-link">
                         Gọi điện
                       </a>
                     </div>
                   )}
-                  <p className="point-address">{recipientAddress}</p>
+                  <p className="point-address">{dropoffAddress}</p>
                 </div>
               </div>
             </div>
@@ -219,7 +250,7 @@ export const WaybillDetailModal: React.FC<WaybillDetailModalProps> = ({
             >
               {statusNorm === "ASSIGNED" ? "Nhận đơn hàng" :
                 statusNorm === "ACCEPTED" ? "Xác nhận đã lấy hàng" :
-                  statusNorm === "PICKED_UP" ? "Bắt đầu vận chuyển" : "Bắt đầu giao hàng"}
+                  statusNorm === "PICKED_UP" ? (isReturnFlow ? "Bắt đầu chuyển hoàn" : "Bắt đầu vận chuyển") : "Bắt đầu giao hàng"}
             </button>
           )}
 
@@ -246,7 +277,7 @@ export const WaybillDetailModal: React.FC<WaybillDetailModalProps> = ({
                     onClose();
                   }}
                 >
-                  Xác nhận giao thành công
+                  {isReturnFlow ? "Xác nhận hoàn hàng thành công" : "Xác nhận giao thành công"}
                 </button>
               )}
             </div>

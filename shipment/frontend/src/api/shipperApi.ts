@@ -60,6 +60,7 @@ export interface ShopOrder {
   id: number;
   shop_order_code: string;
   status: string;
+  order_status?: string;
   subtotal: number;
   shipping_fee: number;
   discount_amount: number;
