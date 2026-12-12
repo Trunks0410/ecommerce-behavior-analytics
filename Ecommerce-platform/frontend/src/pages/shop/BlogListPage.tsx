@@ -169,11 +169,22 @@ export const BlogListPage = () => {
     }
   };
 
-  const handleAddImageUrl = () => {
+  const handleAddImageUrl = async () => {
     const trimmed = imageUrlInput.trim();
     if (!trimmed) return;
-    setContentImages((prev) => [...prev, trimmed]);
-    setImageUrlInput("");
+    setUploadingImage(true);
+    setFormError(null);
+    try {
+      const res = await axiosClient.post("/blogs/upload-url", { url: trimmed });
+      if (res.data?.url) {
+        setContentImages((prev) => [...prev, res.data.url]);
+        setImageUrlInput("");
+      }
+    } catch (err: any) {
+      setFormError(err?.response?.data?.message || "Không thể tải ảnh từ URL này.");
+    } finally {
+      setUploadingImage(false);
+    }
   };
 
   const handleCreatePost = async (e: React.FormEvent) => {
@@ -186,9 +197,17 @@ export const BlogListPage = () => {
 
     try {
       setSubmitting(true);
+      let effectiveImages = [...contentImages];
+      if (imageUrlInput.trim()) {
+        const res = await axiosClient.post("/blogs/upload-url", { url: imageUrlInput.trim() });
+        if (res.data?.url) {
+          effectiveImages.push(res.data.url);
+          setImageUrlInput("");
+        }
+      }
       const serializedContent =
-        contentImages.length > 0
-          ? buildContentBlocks(form.content, contentImages)
+        effectiveImages.length > 0
+          ? buildContentBlocks(form.content, effectiveImages)
           : form.content.trim();
 
       await axiosClient.post("/blogs", {
@@ -257,12 +276,12 @@ export const BlogListPage = () => {
           </button>
         </div>
 
-        {/* Filters & Search: 1 hàng ngang cân đối */}
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-3.5 sm:p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5">
+        {/* Filters & Search: Các mục nằm trên, thanh tìm kiếm căn giữa bên dưới */}
+        <div className="flex flex-col items-center gap-4 rounded-2xl border border-gray-200 bg-white p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center justify-center gap-2 w-full">
             <button
               onClick={() => setSelectedCategory("")}
-              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 selectedCategory === ""
                   ? "bg-slate-900 text-white dark:bg-[#ee4d2d]"
                   : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-slate-800 dark:text-slate-200"
@@ -274,7 +293,7 @@ export const BlogListPage = () => {
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
-                className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   selectedCategory === cat
                     ? "bg-slate-900 text-white dark:bg-[#ee4d2d]"
                     : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-slate-800 dark:text-slate-200"
@@ -285,21 +304,21 @@ export const BlogListPage = () => {
             ))}
           </div>
 
-          <form onSubmit={handleSearchSubmit} className="relative w-full lg:w-52 shrink-0">
+          <form onSubmit={handleSearchSubmit} className="relative w-full max-w-md mx-auto">
             <input
               type="text"
               aria-label={t("blog_search")}
               placeholder="Tìm tiêu đề bài viết..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-gray-300 bg-gray-50 py-2 pl-3.5 pr-9 text-xs text-slate-900 focus:border-[#ee4d2d] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="w-full rounded-xl border border-gray-300 bg-gray-50 py-2.5 pl-4 pr-10 text-xs sm:text-sm text-slate-900 focus:border-[#ee4d2d] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
             <button
               type="submit"
               aria-label={t("blog_search")}
-              className="absolute right-2.5 top-2 text-gray-400 hover:text-gray-700 dark:hover:text-white"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 dark:hover:text-white cursor-pointer"
             >
-              <Search size={15} />
+              <Search size={16} />
             </button>
           </form>
         </div>

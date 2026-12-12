@@ -1,6 +1,7 @@
 import productService from "./product.service.js";
 import vectorSearchService from "./vectorSearch.service.js";
 import visualSimilarityService from "./visualSimilarity.service.js";
+import managerService from "../manager/manager.service.js";
 
 const getReqLang = (req) => {
   const queryLang = req.query.lang;
@@ -262,7 +263,17 @@ const visualSearch = async (req, res, next) => {
   }
 };
 
+const getActiveFlashSale = async (req, res, next) => {
+  try {
+    const campaign = await managerService.getActiveFlashSale();
+    return res.status(200).json({ message: "Success", data: campaign });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export default {
+  getActiveFlashSale,
   getProductSuggestions,
   getProducts,
   getProductBySlug,

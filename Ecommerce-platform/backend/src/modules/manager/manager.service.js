@@ -301,38 +301,207 @@ const deleteVoucher = async (id) => {
 
 const getCampaigns = async () => {
   return await db.Campaign.findAll({
+    include: [
+      {
+        model: db.CampaignProduct,
+        as: "products",
+        include: [
+          {
+            model: db.ProductVariant,
+            as: "variant",
+            attributes: ["id", "sku", "color", "size", "price", "stock_quantity"],
+            include: [
+              {
+                model: db.Product,
+                as: "product",
+                attributes: ["id", "name", "slug", "price", "sale_price"],
+                include: [
+                  {
+                    model: db.ProductImage,
+                    as: "images",
+                    attributes: ["image_url", "is_primary"],
+                    limit: 1,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
     order: [["id", "DESC"]],
   });
 };
 
-const createCampaign = async (campaignData) => {
-  const { title, type, date } = campaignData;
-  if (!title) throw new Error("Thiếu tên chiến dịch");
+const parseFlexibleDate = (raw) => {
+  if (!raw) return null;
+  const trimmed = String(raw).trim();
+  const ddmmyyyy = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (ddmmyyyy) {
+    const [, d, m, y] = ddmmyyyy;
+    return new Date(Number(y), Number(m) - 1, Number(d), 0, 0, 0);
+  }
+  const parsed = new Date(trimmed);
+  return isNaN(parsed.getTime()) ? null : parsed;
+};
 
-  // Map frontend type to model ENUM ("FLASH_SALE", "SEASONAL", "VOUCHER_RAIN", "OTHER")
+const createCampaign = async (campaignData, adminId = null) => {
+  const { title, type, discount_rate, start_time: rawStart, end_time: rawEnd, date, activate_now } = campaignData;
+  if (!title || !String(title).trim()) throw new Error("Thiếu tên chiến dịch");
+
   let mappedType = "OTHER";
-  if (type === "Flash sale") mappedType = "FLASH_SALE";
-  else if (type === "Banner Marketing") mappedType = "SEASONAL";
+  if (type === "Flash sale" || type === "FLASH_SALE") mappedType = "FLASH_SALE";
+  else if (type === "Banner Marketing" || type === "SEASONAL") mappedType = "SEASONAL";
+  else if (type === "VOUCHER_RAIN" || type === "Mưa Voucher") mappedType = "VOUCHER_RAIN";
 
-  let start_time = new Date();
-  let end_time = new Date(new Date().setDate(new Date().getDate() + 7)); // 7 ngày
+  let start_time = parseFlexibleDate(rawStart) || parseFlexibleDate(date) || new Date();
+  let end_time = parseFlexibleDate(rawEnd);
+  if (!end_time) {
+    end_time = new Date(start_time.getTime() + 7 * 24 * 60 * 60 * 1000);
+  }
+  if (end_time <= start_time) {
+    throw new Error("Thời gian kết thúc phải sau thời gian bắt đầu");
+  }
 
-  if (date) {
-    const parsedDate = new Date(date);
-    if (!isNaN(parsedDate.getTime())) {
-      start_time = parsedDate;
-      end_time = new Date(parsedDate.setDate(parsedDate.getDate() + 7));
+  let parsedDiscount = null;
+  if (discount_rate !== undefined && discount_rate !== null && discount_rate !== "") {
+    parsedDiscount = Number(discount_rate);
+    if (isNaN(parsedDiscount) || parsedDiscount < 0 || parsedDiscount > 99) {
+      throw new Error("Tỷ lệ giảm giá phải từ 0 đến 99%");
     }
   }
 
   return await db.Campaign.create({
-    name: title,
+    name: String(title).trim(),
     type: mappedType,
-    description: `Loại chiến dịch: ${type || 'Khác'}`,
-    start_time: start_time,
-    end_time: end_time,
-    status: "DRAFT", // ENUM defines DRAFT, ACTIVE, ENDED, CANCELLED
+    description: `Loại chiến dịch: ${type || "Khác"}`,
+    discount_rate: parsedDiscount,
+    start_time,
+    end_time,
+    status: activate_now ? "ACTIVE" : "DRAFT",
+    created_by: adminId,
   });
+};
+
+const updateCampaignStatus = async (id, status) => {
+  const validStatuses = ["DRAFT", "ACTIVE", "ENDED", "CANCELLED"];
+  if (!validStatuses.includes(status)) {
+    throw new Error("Trạng thái chiến dịch không hợp lệ");
+  }
+  const campaign = await db.Campaign.findByPk(id);
+  if (!campaign) throw new Error("Không tìm thấy chiến dịch");
+
+  await campaign.update({ status });
+  return campaign;
+};
+
+const deleteCampaign = async (id) => {
+  const campaign = await db.Campaign.findByPk(id);
+  if (!campaign) throw new Error("Không tìm thấy chiến dịch");
+
+  await db.sequelize.transaction(async (t) => {
+    await db.CampaignProduct.destroy({ where: { campaign_id: id }, transaction: t });
+    await campaign.destroy({ transaction: t });
+  });
+  return true;
+};
+
+const addCampaignProduct = async (campaignId, { variant_id, product_id, sale_price, quantity_limit }) => {
+  const campaign = await db.Campaign.findByPk(campaignId);
+  if (!campaign) throw new Error("Không tìm thấy chiến dịch");
+
+  let targetVariant = null;
+  if (variant_id) {
+    targetVariant = await db.ProductVariant.findByPk(variant_id, {
+      include: [{ model: db.Product, as: "product" }],
+    });
+  } else if (product_id) {
+    targetVariant = await db.ProductVariant.findOne({
+      where: { product_id },
+      include: [{ model: db.Product, as: "product" }],
+      order: [["id", "ASC"]],
+    });
+  }
+  if (!targetVariant) throw new Error("Không tìm thấy biến thể sản phẩm");
+
+  const basePrice = Number(targetVariant.price || targetVariant.product?.price || 0);
+  const finalSalePrice = sale_price !== undefined && sale_price !== "" && sale_price !== null
+    ? Number(sale_price)
+    : campaign.discount_rate
+      ? Math.round(basePrice * (1 - Number(campaign.discount_rate) / 100))
+      : basePrice;
+
+  if (isNaN(finalSalePrice) || finalSalePrice <= 0) {
+    throw new Error("Giá Flash Sale không hợp lệ");
+  }
+
+  const existing = await db.CampaignProduct.findOne({
+    where: { campaign_id: campaignId, variant_id: targetVariant.id },
+  });
+  if (existing) {
+    await existing.update({
+      sale_price: finalSalePrice,
+      quantity_limit: quantity_limit ? Number(quantity_limit) : null,
+      approval_status: "APPROVED",
+    });
+    return existing;
+  }
+
+  return await db.CampaignProduct.create({
+    campaign_id: campaignId,
+    variant_id: targetVariant.id,
+    sale_price: finalSalePrice,
+    quantity_limit: quantity_limit ? Number(quantity_limit) : null,
+    sold_count: 0,
+    approval_status: "APPROVED",
+  });
+};
+
+const removeCampaignProduct = async (campaignId, itemId) => {
+  const item = await db.CampaignProduct.findOne({
+    where: { id: itemId, campaign_id: campaignId },
+  });
+  if (!item) throw new Error("Không tìm thấy sản phẩm trong chiến dịch");
+  await item.destroy();
+  return true;
+};
+
+const getActiveFlashSale = async () => {
+  const now = new Date();
+  const campaign = await db.Campaign.findOne({
+    where: {
+      type: "FLASH_SALE",
+      status: "ACTIVE",
+      end_time: { [Op.gt]: now },
+    },
+    include: [
+      {
+        model: db.CampaignProduct,
+        as: "products",
+        where: { approval_status: "APPROVED" },
+        required: false,
+        include: [
+          {
+            model: db.ProductVariant,
+            as: "variant",
+            include: [
+              {
+                model: db.Product,
+                as: "product",
+                where: { approval_status: "APPROVED" },
+                include: [
+                  { model: db.ProductImage, as: "images", attributes: ["image_url", "is_primary"] },
+                  { model: db.Shop, as: "shop", attributes: ["id", "name", "slug"] },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    order: [["id", "DESC"]],
+  });
+  return campaign;
 };
 
 const getVendors = async () => {
@@ -708,6 +877,11 @@ export default {
   deleteVoucher,
   getCampaigns,
   createCampaign,
+  updateCampaignStatus,
+  deleteCampaign,
+  addCampaignProduct,
+  removeCampaignProduct,
+  getActiveFlashSale,
   getVendors,
   updateVendorStatus,
   getReviews,

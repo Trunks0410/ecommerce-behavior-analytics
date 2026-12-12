@@ -237,7 +237,7 @@ const Login = () => {
                 label="Email hoặc số điện thoại"
                 id="email_or_phone"
                 type="text"
-                placeholder="example@gmail.com"
+                placeholder="Nhập email hoặc số điện thoại"
                 value={formData.email_or_phone}
                 onChange={handleChange}
                 disabled={loading}

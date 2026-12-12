@@ -272,7 +272,7 @@ export const AdminDashboard = () => {
       { id: "finance", label: "Báo cáo tài chính", icon: <BarChart3 size={18} /> },
       { id: "reconciliation", label: "Đối soát thanh toán", icon: <Landmark size={18} /> },
       { id: "withdrawal_logs", label: "Lịch sử rút tiền", icon: <Activity size={18} /> },
-      { id: "marketing", label: "Chiến dịch Marketing", icon: <Ticket size={18} /> },
+      { id: "marketing", label: "Mã giảm giá sàn", icon: <Ticket size={18} /> },
       { id: "blogs", label: "Quản lý Diễn đàn", icon: <BookOpen size={18} /> },
       { id: "website_content", label: "Quản lý nội dung Website", icon: <Globe size={18} /> },
       { id: "settings", label: "Cấu hình hệ thống", icon: <Settings size={18} /> },

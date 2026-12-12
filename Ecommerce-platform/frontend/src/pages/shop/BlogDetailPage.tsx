@@ -121,6 +121,7 @@ export const BlogDetailPage = () => {
               <img
                 src={blog.thumbnail_url}
                 alt={t("blog_banner_alt")}
+                referrerPolicy="no-referrer"
                 className="w-full h-80 object-cover"
               />
             </div>
@@ -158,12 +159,15 @@ export const BlogDetailPage = () => {
                     </p>
                   );
                 case "IMAGE":
+                case "image": {
+                  const imgSrc = block.content || block.url;
                   return (
-                    <div key={block.id} className="space-y-2 text-center py-2">
-                      {block.content && (
+                    <div key={block.id || imgSrc} className="space-y-2 text-center py-2">
+                      {imgSrc && (
                         <img
-                          src={block.content}
+                          src={imgSrc}
                           alt={block.caption || t("blog_photo_alt")}
+                          referrerPolicy="no-referrer"
                           className="mx-auto max-h-96 rounded-2xl border border-black/10 object-cover shadow-sm dark:border-slate-600"
                         />
                       )}
@@ -174,6 +178,7 @@ export const BlogDetailPage = () => {
                       )}
                     </div>
                   );
+                }
                 default:
                   return null;
               }

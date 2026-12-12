@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import {
   Ticket,
-  Megaphone,
   Loader2,
   X,
 } from "lucide-react";
@@ -9,8 +8,6 @@ import {
   useVouchers,
   useCreateVoucher,
   useDeleteVoucher,
-  useCampaigns,
-  useCreateCampaign,
   useCategories,
 } from "@/hooks/useManager";
 import { CurrencyInput } from "@/shared/components/ui/CurrencyInput";
@@ -21,12 +18,10 @@ interface MarketingTabProps {
 
 export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) => {
   const { data: vouchers, isLoading: isVouchersLoading } = useVouchers();
-  const { data: campaigns, isLoading: isCampaignsLoading } = useCampaigns();
   const { data: categories } = useCategories();
 
   const createVoucherMutation = useCreateVoucher();
   const deleteVoucherMutation = useDeleteVoucher();
-  const createCampaignMutation = useCreateCampaign();
 
   const [newVoucher, setNewVoucher] = useState({
     code: "",
@@ -38,12 +33,6 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
     start_date: "",
     end_date: "",
     category_id: "",
-  });
-
-  const [newCampaign, setNewCampaign] = useState({
-    title: "",
-    type: "Flash sale",
-    date: "",
   });
 
   const handleCreateVoucher = (e: React.FormEvent) => {
@@ -180,44 +169,19 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
     });
   };
 
-  const handleCreateCampaign = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newCampaign.title.trim()) {
-      alert("Vui lòng nhập tên sự kiện chiến dịch!");
-      return;
-    }
-    createCampaignMutation.mutate(
-      {
-        title: newCampaign.title,
-        type: newCampaign.type,
-        date: newCampaign.date,
-      },
-      {
-        onSuccess: (data: any) => {
-          addNotification(`Kích hoạt chiến dịch marketing sàn: ${data.name || newCampaign.title}`);
-          setNewCampaign({
-            title: "",
-            type: "Flash sale",
-            date: "",
-          });
-        },
-      },
-    );
-  };
-
   return (
-    <div className="space-y-10 animate-in fade-in duration-200">
+    <div className="space-y-8 animate-in fade-in duration-200">
       <div>
         <h2 className="text-3xl font-serif font-black uppercase">
-          Chiến dịch Marketing toàn sàn
+          Quản lý mã giảm giá toàn sàn
         </h2>
         <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mt-1">
-          Thiết lập vouchers toàn sàn và theo dõi chiến dịch hoạt động
+          Thiết lập và theo dõi các mã giảm giá áp dụng trên toàn sàn
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
-        {/* Voucher Form & List */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+        {/* Cột trái: Form tạo mã giảm giá sàn */}
         <div className="bg-white border-2 border-black rounded-[2rem] p-8 shadow-sm flex flex-col gap-6">
           <h3 className="text-lg font-black uppercase tracking-tighter flex items-center gap-2 border-b border-gray-100 pb-4">
             <Ticket className="text-primary" /> Tạo mã giảm giá sàn
@@ -402,17 +366,24 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
               {createVoucherMutation.isPending ? "ĐANG PHÁT HÀNH..." : "PHÁT HÀNH VOUCHER TOÀN SÀN"}
             </button>
           </form>
+        </div>
 
-          <div className="pt-6 border-t border-dashed border-gray-200 flex-grow animate-in fade-in">
-            <h4 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-3">
-              Vouchers toàn sàn
-            </h4>
-            {isVouchersLoading ? (
-              <div className="flex justify-center py-6">
-                <Loader2 className="animate-spin text-primary" size={20} />
-              </div>
-            ) : (
-              <div className="space-y-3 max-h-[30rem] overflow-y-auto pr-1">
+        {/* Cột phải: Danh sách mã giảm giá sàn */}
+        <div className="bg-white border-2 border-black rounded-[2rem] p-8 shadow-sm flex flex-col gap-6">
+          <h3 className="text-lg font-black uppercase tracking-tighter flex items-center justify-between border-b border-gray-100 pb-4">
+            <span className="flex items-center gap-2">
+              <Ticket className="text-primary" /> Vouchers toàn sàn
+            </span>
+            <span className="text-xs font-bold text-gray-400">
+              {vouchers?.length || 0} mã
+            </span>
+          </h3>
+          {isVouchersLoading ? (
+            <div className="flex justify-center py-10">
+              <Loader2 className="animate-spin text-primary" size={24} />
+            </div>
+          ) : (
+            <div className="space-y-3 max-h-[38rem] overflow-y-auto pr-1">
                 {!vouchers || vouchers.length === 0 ? (
                   <p className="text-xs text-gray-400 italic font-bold">
                     Chưa có voucher toàn sàn nào được tạo.
@@ -496,114 +467,6 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
                 )}
               </div>
             )}
-          </div>
-        </div>
-
-        {/* Campaign Form & List */}
-        <div className="bg-white border-2 border-black rounded-[2rem] p-8 shadow-sm flex flex-col gap-6">
-          <h3 className="text-lg font-black uppercase tracking-tighter flex items-center gap-2 border-b border-gray-100 pb-4">
-            <Megaphone className="text-primary" /> Thiết lập chiến dịch Flash Sale
-          </h3>
-          <form onSubmit={handleCreateCampaign} className="space-y-4">
-            <div>
-              <label className="text-xs font-black uppercase tracking-wider block mb-2">
-                Tên chiến dịch / Sự kiện
-              </label>
-              <input
-                type="text"
-                placeholder="Ví dụ: Siêu Flash Sale 7/7"
-                value={newCampaign.title}
-                onChange={(e) =>
-                  setNewCampaign({
-                    ...newCampaign,
-                    title: e.target.value,
-                  })
-                }
-                className="w-full bg-gray-50 border-2 border-black rounded-xl p-3 text-xs font-bold"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-black uppercase tracking-wider block mb-2">
-                  Phân loại
-                </label>
-                <select
-                  value={newCampaign.type}
-                  onChange={(e) =>
-                    setNewCampaign({
-                      ...newCampaign,
-                      type: e.target.value,
-                    })
-                  }
-                  className="w-full bg-gray-50 border-2 border-black rounded-xl p-3 text-xs font-bold focus:outline-none"
-                >
-                  <option value="Flash sale">Flash Sale</option>
-                  <option value="Banner Marketing">Banner Marketing</option>
-                  <option value="Sự kiện toàn sàn">Sự kiện toàn sàn</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-xs font-black uppercase tracking-wider block mb-2">
-                  Thời gian diễn ra
-                </label>
-                <input
-                  type="text"
-                  placeholder="Ví dụ: 07/07/2026"
-                  value={newCampaign.date}
-                  onChange={(e) =>
-                    setNewCampaign({
-                      ...newCampaign,
-                      date: e.target.value,
-                    })
-                  }
-                  className="w-full bg-gray-50 border-2 border-black rounded-xl p-3 text-xs font-bold"
-                />
-              </div>
-            </div>
-            <button
-              type="submit"
-              disabled={createCampaignMutation.isPending}
-              className="w-full py-4 bg-black text-white border-2 border-black rounded-xl font-black text-xs uppercase tracking-widest hover:bg-primary transition-all shadow-subtle active:translate-y-1 disabled:opacity-50"
-            >
-              {createCampaignMutation.isPending ? "ĐANG THIẾT LẬP..." : "KÍCH HOẠT CHIẾN DỊCH HỆ THỐNG"}
-            </button>
-          </form>
-
-          <div className="pt-6 border-t border-dashed border-gray-200 flex-grow">
-            <h4 className="text-xs font-black text-gray-400 uppercase tracking-widest mb-3">
-              Danh sách chiến dịch
-            </h4>
-            {isCampaignsLoading ? (
-              <div className="flex justify-center py-6">
-                <Loader2 className="animate-spin text-primary" size={20} />
-              </div>
-            ) : (
-              <div className="space-y-3 max-h-60 overflow-y-auto">
-                {!campaigns || campaigns.length === 0 ? (
-                  <p className="text-xs text-gray-400 italic font-bold">
-                    Chưa có chiến dịch nào được tạo.
-                  </p>
-                ) : (
-                  campaigns.map((c: any) => (
-                    <div
-                      key={c.id}
-                      className="flex justify-between items-center bg-gray-50 border-2 border-black/5 rounded-xl p-4"
-                    >
-                      <div>
-                        <p className="text-xs font-black uppercase">{c.name}</p>
-                        <p className="text-xs font-bold text-gray-400 mt-0.5">
-                          {c.description} | Trạng thái: {c.status}
-                        </p>
-                      </div>
-                      <span className="text-xs font-black uppercase px-2 py-1 bg-blue-50 text-blue-600 border border-blue-100 rounded-lg">
-                        ĐANG LÊN LỊCH
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
-          </div>
         </div>
       </div>
     </div>

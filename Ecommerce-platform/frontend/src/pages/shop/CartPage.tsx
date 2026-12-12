@@ -22,7 +22,14 @@ const CartPage = () => {
   const { t } = useLanguage();
 
   const navigate = useNavigate();
-  const isAuthenticated = useAppSelector((state) => !!state.auth.accessToken);
+  const accessToken = useAppSelector((state) => state.auth.accessToken);
+  const user = useAppSelector((state) => state.auth.user);
+  const isAdmin =
+    (typeof user?.role === "string"
+      ? user.role.toLowerCase() === "admin"
+      : user?.role?.role_name?.toLowerCase() === "admin") ||
+    user?.email?.toLowerCase().includes("admin");
+  const isAuthenticated = !!accessToken && !isAdmin;
 
   const cartItems = cart?.items || [];
 

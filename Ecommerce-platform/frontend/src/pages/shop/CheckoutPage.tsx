@@ -52,7 +52,14 @@ const addressSchema = yup.object().shape({
 const CheckoutPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const isAuthenticated = useAppSelector((state) => !!state.auth.accessToken);
+  const accessToken = useAppSelector((state) => state.auth.accessToken);
+  const user = useAppSelector((state) => state.auth.user);
+  const isAdmin =
+    (typeof user?.role === "string"
+      ? user.role.toLowerCase() === "admin"
+      : user?.role?.role_name?.toLowerCase() === "admin") ||
+    user?.email?.toLowerCase().includes("admin");
+  const isAuthenticated = !!accessToken && !isAdmin;
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -829,7 +836,7 @@ const CheckoutPage = () => {
 
                     {(isAddingNewAddress || (addresses && addresses.length === 0)) && (
                       <div className="border-2 border-dashed border-black rounded-2xl p-6 bg-gray-50/50 space-y-4 mt-6">
-                        <p className="text-sm font-black uppercase">{editingAddressId ? 'Cập nhật địa chỉ' : 'Thêm địa chỉ mới (Chuẩn Shopee)'}</p>
+                        <p className="text-sm font-black uppercase">{editingAddressId ? 'Cập nhật địa chỉ' : 'Thêm địa chỉ mới'}</p>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div>
                             <label className="block text-xs font-bold text-gray-700 mb-1">Họ và tên người nhận <span className="text-red-500">*</span></label>

@@ -23,6 +23,10 @@ router.delete("/vouchers/:id", requirePermission("voucher:manage"), managerContr
 
 router.get("/campaigns", requirePermission("campaign:read"), managerController.getCampaigns);
 router.post("/campaigns", requirePermission("campaign:manage"), managerController.createCampaign);
+router.patch("/campaigns/:id/status", requirePermission("campaign:manage"), managerController.updateCampaignStatus);
+router.delete("/campaigns/:id", requirePermission("campaign:manage"), managerController.deleteCampaign);
+router.post("/campaigns/:id/products", requirePermission("campaign:manage"), managerController.addCampaignProduct);
+router.delete("/campaigns/:id/products/:itemId", requirePermission("campaign:manage"), managerController.removeCampaignProduct);
 
 router.get("/vendors", requirePermission("shop:read"), managerController.getVendors);
 router.put("/vendors/:id/status", requirePermission("shop:update"), managerController.updateVendorStatus);

@@ -126,7 +126,7 @@ const ForgotPassword = () => {
                   label="Địa chỉ email"
                   id="email"
                   type="email"
-                  placeholder="example@meemart.vn"
+                  placeholder="Nhập địa chỉ email"
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
                   disabled={recovery.loading}

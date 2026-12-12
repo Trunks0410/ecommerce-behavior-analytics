@@ -99,8 +99,9 @@ const renderContentPreview = (rawContent: string) => {
           return (
             <img
               key={i}
-              src={b.content}
+              src={b.content || b.url}
               alt={b.caption || "Ảnh nội dung"}
+              referrerPolicy="no-referrer"
               className="rounded-xl max-h-72 object-cover border border-slate-200"
             />
           );
@@ -283,11 +284,22 @@ export const AdminBlogsTab = ({ showToast, showConfirm }: AdminBlogsTabProps) =>
     }
   };
 
-  const handleAddImageUrl = () => {
+  const handleAddImageUrl = async () => {
     const trimmed = imageUrlInput.trim();
     if (!trimmed) return;
-    setContentImages((prev) => [...prev, trimmed]);
-    setImageUrlInput("");
+    setUploadingContentImg(true);
+    try {
+      const res = await managerService.uploadBlogImageFromUrl(trimmed);
+      if (res?.url) {
+        setContentImages((prev) => [...prev, res.url]);
+        setImageUrlInput("");
+        showToast("Đã tải và chèn ảnh từ URL thành công!", "success");
+      }
+    } catch (e: any) {
+      showToast(e?.response?.data?.message || "Không thể tải ảnh từ URL này", "error");
+    } finally {
+      setUploadingContentImg(false);
+    }
   };
 
   const handleSubmitForm = async (e: React.FormEvent) => {
@@ -297,7 +309,24 @@ export const AdminBlogsTab = ({ showToast, showConfirm }: AdminBlogsTabProps) =>
       return;
     }
 
-    const finalContent = serializeContentWithImages(form.content, contentImages);
+    let effectiveImages = [...contentImages];
+    if (imageUrlInput.trim()) {
+      try {
+        setUploadingContentImg(true);
+        const res = await managerService.uploadBlogImageFromUrl(imageUrlInput.trim());
+        if (res?.url) {
+          effectiveImages.push(res.url);
+          setImageUrlInput("");
+        }
+      } catch (err: any) {
+        setUploadingContentImg(false);
+        showToast(err?.response?.data?.message || "URL ảnh không hợp lệ hoặc không thể tải", "error");
+        return;
+      } finally {
+        setUploadingContentImg(false);
+      }
+    }
+    const finalContent = serializeContentWithImages(form.content, effectiveImages);
     setBusyId(editingId ?? -1);
     try {
       if (modalMode === "create") {
@@ -775,10 +804,11 @@ export const AdminBlogsTab = ({ showToast, showConfirm }: AdminBlogsTabProps) =>
                     />
                     <button
                       type="button"
-                      onClick={handleAddImageUrl}
-                      className="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer shrink-0"
+                      disabled={uploadingContentImg || !imageUrlInput.trim()}
+                      onClick={() => void handleAddImageUrl()}
+                      className="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer shrink-0"
                     >
-                      Chèn URL
+                      {uploadingContentImg ? "Đang tải..." : "Chèn URL"}
                     </button>
                   </div>
                 </div>
@@ -787,7 +817,7 @@ export const AdminBlogsTab = ({ showToast, showConfirm }: AdminBlogsTabProps) =>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
                     {contentImages.map((url, idx) => (
                       <div key={`${url}-${idx}`} className="relative rounded-lg overflow-hidden border border-slate-200 bg-white h-20">
-                        <img src={url} alt={`Ảnh nội dung ${idx + 1}`} className="w-full h-full object-cover" />
+                        <img src={url} alt={`Ảnh nội dung ${idx + 1}`} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
                         <button
                           type="button"
                           onClick={() => setContentImages((prev) => prev.filter((_, i) => i !== idx))}

@@ -200,7 +200,7 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
                      <input
                         type="email" value={form.email}
                         onChange={e => setForm({ ...form, email: e.target.value })}
-                        placeholder={`${roleTab}@meemart.vn`}
+                        placeholder="Nhập địa chỉ email"
                         className="w-full border-2 border-black rounded-xl px-4 py-3 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-red-500/10 text-black"
                      />
                   </div>

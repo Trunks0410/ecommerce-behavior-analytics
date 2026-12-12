@@ -115,8 +115,63 @@ export const useCampaigns = () => {
 export const useCreateCampaign = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (payload: { title: string; type: string; date: string }) =>
-      managerService.createCampaign(payload),
+    mutationFn: (payload: {
+      title: string;
+      type: string;
+      discount_rate?: number | null;
+      start_time?: string;
+      end_time?: string;
+      date?: string;
+      activate_now?: boolean;
+    }) => managerService.createCampaign(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["manager", "campaigns"] });
+    },
+  });
+};
+
+export const useUpdateCampaignStatus = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, status }: { id: number; status: "DRAFT" | "ACTIVE" | "ENDED" | "CANCELLED" }) =>
+      managerService.updateCampaignStatus(id, status),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["manager", "campaigns"] });
+    },
+  });
+};
+
+export const useDeleteCampaign = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => managerService.deleteCampaign(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["manager", "campaigns"] });
+    },
+  });
+};
+
+export const useAddCampaignProduct = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      campaignId,
+      payload,
+    }: {
+      campaignId: number;
+      payload: { product_id?: number; variant_id?: number; sale_price?: number | null; quantity_limit?: number | null };
+    }) => managerService.addCampaignProduct(campaignId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["manager", "campaigns"] });
+    },
+  });
+};
+
+export const useRemoveCampaignProduct = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ campaignId, itemId }: { campaignId: number; itemId: number }) =>
+      managerService.removeCampaignProduct(campaignId, itemId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["manager", "campaigns"] });
     },

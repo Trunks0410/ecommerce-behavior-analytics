@@ -168,8 +168,44 @@ const getCampaigns = async (req, res) => {
 
 const createCampaign = async (req, res) => {
   try {
-    const data = await managerService.createCampaign(req.body);
+    const data = await managerService.createCampaign(req.body, req.user?.id || null);
     return res.status(200).json({ message: "Tạo chiến dịch thành công", data });
+  } catch (error) {
+    return res.status(400).json({ message: error.message });
+  }
+};
+
+const updateCampaignStatus = async (req, res) => {
+  try {
+    const data = await managerService.updateCampaignStatus(req.params.id, req.body.status);
+    return res.status(200).json({ message: "Cập nhật trạng thái chiến dịch thành công", data });
+  } catch (error) {
+    return res.status(400).json({ message: error.message });
+  }
+};
+
+const deleteCampaign = async (req, res) => {
+  try {
+    await managerService.deleteCampaign(req.params.id);
+    return res.status(200).json({ message: "Đã xóa chiến dịch" });
+  } catch (error) {
+    return res.status(400).json({ message: error.message });
+  }
+};
+
+const addCampaignProduct = async (req, res) => {
+  try {
+    const data = await managerService.addCampaignProduct(req.params.id, req.body);
+    return res.status(200).json({ message: "Đã thêm sản phẩm vào chiến dịch", data });
+  } catch (error) {
+    return res.status(400).json({ message: error.message });
+  }
+};
+
+const removeCampaignProduct = async (req, res) => {
+  try {
+    await managerService.removeCampaignProduct(req.params.id, req.params.itemId);
+    return res.status(200).json({ message: "Đã gỡ sản phẩm khỏi chiến dịch" });
   } catch (error) {
     return res.status(400).json({ message: error.message });
   }
@@ -238,6 +274,10 @@ export default {
   deleteVoucher,
   getCampaigns,
   createCampaign,
+  updateCampaignStatus,
+  deleteCampaign,
+  addCampaignProduct,
+  removeCampaignProduct,
   getVendors,
   updateVendorStatus,
   getReturnRequests,

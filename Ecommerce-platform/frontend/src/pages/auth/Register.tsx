@@ -183,7 +183,7 @@ const Register = () => {
                 label="Địa chỉ email"
                 id="email"
                 type="email"
-                placeholder="example@meemart.vn"
+                placeholder="Nhập địa chỉ email"
                 className="[&>label]:mb-1"
                 inputClassName="!py-1.5 text-sm"
                 value={formData.email}

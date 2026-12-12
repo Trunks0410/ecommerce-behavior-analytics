@@ -50,9 +50,36 @@ export const managerService = {
     const response = await axiosClient.get("/manager/campaigns");
     return response.data.data;
   },
-  createCampaign: async (payload: { title: string; type: string; date: string }) => {
+  createCampaign: async (payload: {
+    title: string;
+    type: string;
+    discount_rate?: number | null;
+    start_time?: string;
+    end_time?: string;
+    date?: string;
+    activate_now?: boolean;
+  }) => {
     const response = await axiosClient.post("/manager/campaigns", payload);
     return response.data.data;
+  },
+  updateCampaignStatus: async (id: number, status: "DRAFT" | "ACTIVE" | "ENDED" | "CANCELLED") => {
+    const response = await axiosClient.patch(`/manager/campaigns/${id}/status`, { status });
+    return response.data.data;
+  },
+  deleteCampaign: async (id: number) => {
+    const response = await axiosClient.delete(`/manager/campaigns/${id}`);
+    return response.data;
+  },
+  addCampaignProduct: async (
+    campaignId: number,
+    payload: { product_id?: number; variant_id?: number; sale_price?: number | null; quantity_limit?: number | null },
+  ) => {
+    const response = await axiosClient.post(`/manager/campaigns/${campaignId}/products`, payload);
+    return response.data.data;
+  },
+  removeCampaignProduct: async (campaignId: number, itemId: number) => {
+    const response = await axiosClient.delete(`/manager/campaigns/${campaignId}/products/${itemId}`);
+    return response.data;
   },
   getVendors: async () => {
     const response = await axiosClient.get("/manager/vendors");
@@ -114,6 +141,10 @@ export const managerService = {
     const response = await axiosClient.post("/manager/blogs/upload", formData, {
       headers: { "Content-Type": "multipart/form-data" },
     });
+    return response.data;
+  },
+  uploadBlogImageFromUrl: async (url: string) => {
+    const response = await axiosClient.post("/manager/blogs/upload-url", { url });
     return response.data;
   },
 };
