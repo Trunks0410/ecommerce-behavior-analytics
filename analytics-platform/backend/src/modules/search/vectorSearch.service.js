@@ -3,17 +3,10 @@ import path from "path";
 import zlib from "zlib";
 import { fileURLToPath } from "url";
 import gnnService from "./gnn.service.js";
+import recommendationConfig from "./recommendationConfig.service.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-const EVENT_WEIGHTS = {
-  view_item: 1.0,
-  click_item: 1.5,
-  wishlist: 2.0,
-  add_to_cart: 3.0,
-  purchase: 5.0,
-};
 
 const COLOR_TERMS = new Set([
   "white", "black", "brown", "tan", "navy", "blue", "red", "pink",
@@ -854,8 +847,9 @@ class VectorSearchEngine {
       return { vector: null, anchorIds: [], totalWeight: 0 };
     }
 
+    const cfg = recommendationConfig.getConfig();
     const now = Number(options.now) || Date.now();
-    const lambdaPerHour = Number(options.lambdaPerHour ?? process.env.REC_TIME_DECAY_LAMBDA) || 0.03;
+    const lambdaPerHour = Number(options.lambdaPerHour ?? cfg.timeDecayLambda) || 0.03;
     const vec = new Float32Array(this.vectorDim);
     let totalWeight = 0;
     const anchorIds = [];
@@ -865,7 +859,10 @@ class VectorSearchEngine {
       const idx = this.getRowIndex(pid);
       if (idx < 0) continue;
 
-      const w = EVENT_WEIGHTS[item.eventType] || Number(item.weight) || 1.0;
+      const w = item.eventType
+        ? recommendationConfig.getEventWeight(item.eventType, Number(item.weight) || 1.0)
+        : Number(item.weight) || 1.0;
+      if (w <= 0) continue;
       const ts = Number(item.timestamp);
       const dtHours = ts > 0 ? Math.max(0, (now - ts) / 3600000) : 0;
       const decayWeight = w * Math.exp(-lambdaPerHour * dtHours);
@@ -904,9 +901,10 @@ class VectorSearchEngine {
   updateUserEmaVector(userId, interactions = [], options = {}) {
     if (!this.ready || !userId) return null;
     const key = String(userId);
+    const cfg = recommendationConfig.getConfig();
     const now = Number(options.now) || Date.now();
-    const gamma = Math.min(1, Math.max(0.05, Number(options.gamma ?? process.env.REC_EMA_GAMMA) || 0.35));
-    const lambdaPerHour = Number(options.lambdaPerHour ?? process.env.REC_TIME_DECAY_LAMBDA) || 0.03;
+    const gamma = Math.min(1, Math.max(0.05, Number(options.gamma ?? cfg.emaGamma) || 0.35));
+    const lambdaPerHour = Number(options.lambdaPerHour ?? cfg.timeDecayLambda) || 0.03;
 
     const { vector: batchVec, anchorIds } = this.computeBatchVector(interactions, { now, lambdaPerHour });
     if (!batchVec) return null;
@@ -973,11 +971,13 @@ class VectorSearchEngine {
   recommendWithBehaviorPipeline(interactions = [], limit = 10, options = {}) {
     if (!this.ready) return [];
 
+    const cfg = recommendationConfig.getConfig();
     const now = Number(options.now) || Date.now();
-    const lambdaPerHour = Number(options.lambdaPerHour ?? process.env.REC_TIME_DECAY_LAMBDA) || 0.03;
+    const lambdaPerHour = Number(options.lambdaPerHour ?? cfg.timeDecayLambda) || 0.03;
     const filterMode = String(options.filterMode || "hard").toLowerCase();
-    const excludeInCart = options.excludeInCart !== false;
-    const gamma = Math.min(1, Math.max(0.05, Number(options.gamma ?? process.env.REC_EMA_GAMMA) || 0.35));
+    // Mặc định KHÔNG loại sản phẩm đang trong giỏ hàng để gợi ý kích cầu chốt đơn (chỉ loại khi truyền excludeInCart: true)
+    const excludeInCart = options.excludeInCart === true;
+    const gamma = Math.min(1, Math.max(0.05, Number(options.gamma ?? cfg.emaGamma) || 0.35));
 
     const { vector: batchVec, anchorIds: liveAnchors } = this.computeBatchVector(interactions, { now, lambdaPerHour });
     const emaEntry = options.userId ? this.getUserEmaVector(options.userId) : null;
@@ -1059,13 +1059,16 @@ class VectorSearchEngine {
         penalty = 0.5;
       }
 
+      const bw = cfg.blendWeights;
       let baseScore = cand.cosine;
       if (hasGnn && hasCoPurchase) {
-        baseScore = 0.5 * cand.cosine + 0.35 * gnnScore + 0.15 * coScore;
+        baseScore = bw.cosine * cand.cosine + bw.gnn * gnnScore + bw.coPurchase * coScore;
       } else if (hasGnn) {
-        baseScore = 0.6 * cand.cosine + 0.4 * gnnScore;
+        const s = bw.cosine + bw.gnn || 1;
+        baseScore = (bw.cosine / s) * cand.cosine + (bw.gnn / s) * gnnScore;
       } else if (hasCoPurchase) {
-        baseScore = 0.7 * cand.cosine + 0.3 * coScore;
+        const s = bw.cosine + bw.coPurchase || 1;
+        baseScore = (bw.cosine / s) * cand.cosine + (bw.coPurchase / s) * coScore;
       }
       const score = baseScore * penalty;
 

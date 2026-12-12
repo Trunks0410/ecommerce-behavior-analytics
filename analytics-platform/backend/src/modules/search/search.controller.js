@@ -119,7 +119,7 @@ export const getRecommendations = (req, res) => {
           inCartIds: req.body?.inCartIds || [],
           viewedOftenIds: req.body?.viewedOftenIds || [],
           filterMode: req.body?.filterMode || "hard",
-          excludeInCart: req.body?.excludeInCart !== false,
+          excludeInCart: req.body?.excludeInCart === true,
           gamma: req.body?.gamma,
         })
       : vectorSearchEngine.getRecommendationsByUserHistory(

@@ -39,7 +39,7 @@ export const formatPrice = (price: number): string => {
 export const getAvatarUrl = (url: string | undefined | null) => {
    if (!url) return "";
    if (url.startsWith("http")) return url;
-   const baseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:8088";
+   const baseUrl = (typeof window !== "undefined" && window.__ENV__?.VITE_API_BASE_URL) || import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
    return `${baseUrl}${url}`;
 };
 

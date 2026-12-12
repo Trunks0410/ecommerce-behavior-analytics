@@ -20,12 +20,32 @@ app.use(cors({
 app.use(express.json({ limit: "20mb" }));
 app.use(express.urlencoded({ extended: true, limit: "20mb" }));
 
-// Request Logger đơn giản
+// Request Logger: chỉ log lỗi (4xx/5xx kèm nội dung lỗi) và request chậm (>= 1000ms)
+const SLOW_REQUEST_MS = Number(process.env.SLOW_REQUEST_MS || 1000);
+const LOG_HTTP_SUCCESS = process.env.LOG_HTTP_SUCCESS === "true";
+
 app.use((req, res, next) => {
   const start = Date.now();
+  let capturedErrorBody = null;
+  const originalJson = res.json.bind(res);
+  res.json = (body) => {
+    if (res.statusCode >= 400) {
+      capturedErrorBody = body;
+    }
+    return originalJson(body);
+  };
+
   res.on("finish", () => {
     const duration = Date.now() - start;
-    console.log(`[ANALYTICS:8088] ${req.method} ${req.originalUrl} ${res.statusCode} (${duration}ms)`);
+    const status = res.statusCode;
+    if (status >= 400) {
+      const errMsg = capturedErrorBody?.message || capturedErrorBody?.error || res.statusMessage || "Request failed";
+      console.error(`[ANALYTICS:8088 FAIL] ${status} ${req.method} ${req.originalUrl} (${duration}ms) | ${errMsg}`, capturedErrorBody ? JSON.stringify(capturedErrorBody) : "");
+    } else if (duration >= SLOW_REQUEST_MS) {
+      console.warn(`[ANALYTICS:8088 SLOW] ${status} ${req.method} ${req.originalUrl} (${duration}ms)`);
+    } else if (LOG_HTTP_SUCCESS) {
+      console.log(`[ANALYTICS:8088] ${req.method} ${req.originalUrl} ${status} (${duration}ms)`);
+    }
   });
   next();
 });

@@ -1,5 +1,6 @@
 import axios from "axios";
 import gnnService from "../search/gnn.service.js";
+import recommendationConfig from "../search/recommendationConfig.service.js";
 import analyticsScheduler from "./scheduler.service.js";
 
 const getMainBackendUrl = () =>
@@ -137,5 +138,30 @@ export const clearCronHistory = (req, res) => {
       ...result,
       snapshot: analyticsScheduler.getSnapshot(),
     },
+  });
+};
+
+export const getRecommendationConfig = (req, res) => {
+  return res.status(200).json({
+    success: true,
+    data: recommendationConfig.getConfig(),
+  });
+};
+
+export const updateRecommendationConfig = (req, res) => {
+  const updated = recommendationConfig.updateConfig(req.body || {});
+  return res.status(200).json({
+    success: true,
+    message: "Đã cập nhật cấu hình trọng số gợi ý",
+    data: updated,
+  });
+};
+
+export const resetRecommendationConfig = (req, res) => {
+  const updated = recommendationConfig.resetToDefaults();
+  return res.status(200).json({
+    success: true,
+    message: "Đã khôi phục cấu hình mặc định",
+    data: updated,
   });
 };

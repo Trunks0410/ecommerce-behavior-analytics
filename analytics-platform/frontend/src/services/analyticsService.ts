@@ -1,8 +1,16 @@
 import axios from 'axios';
-import type { CronHistoryConfig, TimeRange } from '../types/analytics.types';
+import type { CronHistoryConfig, RecommendationConfigData, TimeRange } from '../types/analytics.types';
 
-export const ANALYTICS_API_URL = (import.meta.env.VITE_ANALYTICS_API_URL || 'http://localhost:8088').replace(/\/+$/, '');
-export const ECOMMERCE_URL = (import.meta.env.VITE_ECOMMERCE_URL || 'http://localhost:5173').replace(/\/+$/, '');
+const getRuntimeEnv = (key: string, fallback: string) => {
+  const runtimeVal = typeof window !== 'undefined' ? (window as any).__ENV__?.[key] : undefined;
+  if (typeof runtimeVal === 'string' && runtimeVal.trim() !== '') return runtimeVal.trim();
+  const buildVal = (import.meta.env as Record<string, string | undefined>)?.[key];
+  if (typeof buildVal === 'string' && buildVal.trim() !== '') return buildVal.trim();
+  return fallback;
+};
+
+export const ANALYTICS_API_URL = getRuntimeEnv('VITE_ANALYTICS_API_URL', 'http://localhost:8088').replace(/\/+$/, '');
+export const ECOMMERCE_URL = getRuntimeEnv('VITE_ECOMMERCE_URL', 'http://localhost:5173').replace(/\/+$/, '');
 
 let inflightSsoPromise: Promise<any> | null = null;
 let inflightSsoCode: string | null = null;
@@ -107,4 +115,26 @@ export const analyticsService = {
       headers: { Authorization: `Bearer ${token}` },
       timeout: 10000,
     }),
+
+  getRecommendationConfig: (token: string) =>
+    axios.get(`${ANALYTICS_API_URL}/api/v1/analytics/recommendation-config`, {
+      headers: { Authorization: `Bearer ${token}` },
+      timeout: 8000,
+    }),
+
+  updateRecommendationConfig: (token: string, payload: Partial<RecommendationConfigData>) =>
+    axios.put(`${ANALYTICS_API_URL}/api/v1/analytics/recommendation-config`, payload, {
+      headers: { Authorization: `Bearer ${token}` },
+      timeout: 8000,
+    }),
+
+  resetRecommendationConfig: (token: string) =>
+    axios.post(
+      `${ANALYTICS_API_URL}/api/v1/analytics/recommendation-config/reset`,
+      {},
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 8000,
+      }
+    ),
 };

@@ -11,6 +11,7 @@ import { HourlyTab } from './components/tabs/HourlyTab';
 import { ProductsTab } from './components/tabs/ProductsTab';
 import { FraudTab } from './components/tabs/FraudTab';
 import { SchedulerTab } from './components/tabs/SchedulerTab';
+import { RecommendationConfigTab } from './components/tabs/RecommendationConfigTab';
 import type {
   ActiveTab,
   AdminUserInfo,
@@ -298,11 +299,13 @@ export const App: React.FC = () => {
           onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
           loadingData={loadingData}
           onRefresh={() => fetchDashboard(false)}
-          showTimeRange={activeTab !== 'scheduler' && activeTab !== 'fraud'}
+          showTimeRange={
+            activeTab !== 'scheduler' && activeTab !== 'fraud' && activeTab !== 'rec_config'
+          }
         />
 
         <div className="p-4 lg:p-7 space-y-6 max-w-7xl w-full mx-auto">
-          {dataError && activeTab !== 'scheduler' && (
+          {dataError && activeTab !== 'scheduler' && activeTab !== 'rec_config' && (
             <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center justify-between">
               <span>
                 Không tải được dữ liệu thực ({dataError}). Kiểm tra Ecommerce Backend (:8080) đang chạy.
@@ -383,6 +386,17 @@ export const App: React.FC = () => {
               onSnapshotChange={setCronSnapshot}
               onGnnSynced={fetchFraudInsights}
               onNotify={notify}
+            />
+          )}
+
+          {activeTab === 'rec_config' && authToken && (
+            <RecommendationConfigTab
+              authToken={authToken}
+              onNotify={notify}
+              onAfterGnnRetrain={async () => {
+                await fetchFraudInsights();
+                await fetchCronJobs();
+              }}
             />
           )}
         </div>

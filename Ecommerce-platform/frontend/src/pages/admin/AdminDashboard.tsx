@@ -144,7 +144,7 @@ export const AdminDashboard = () => {
 
    const handleOpenAnalytics = async () => {
       setShowUserDropdown(false);
-      const analyticsUrl = (import.meta.env.VITE_ANALYTICS_URL || 'http://localhost:5175').replace(/\/+$/, '');
+      const analyticsUrl = ((typeof window !== "undefined" && window.__ENV__?.VITE_ANALYTICS_URL) || import.meta.env.VITE_ANALYTICS_URL || 'http://localhost:5175').replace(/\/+$/, '');
       const popup = window.open('about:blank', '_blank');
       if (popup) {
          popup.opener = null;

@@ -147,8 +147,28 @@ test("searchController.getRecommendations supports weighted interactions, time d
   assert.equal(resHard.statusCode, 200);
   assert.equal(resHard.body.success, true);
   assert.equal(resHard.body.productIds.length, 5);
+  // Chỉ loại sản phẩm đã mua (1379); sản phẩm đang trong giỏ (278) vẫn được giữ để kích cầu chốt đơn
   assert.ok(!resHard.body.productIds.includes(1379));
-  assert.ok(!resHard.body.productIds.includes(278));
+
+  const resExcludeCart = createMockRes();
+  getRecommendations(
+    {
+      body: {
+        interactions: [
+          { productId: 1379, eventType: "add_to_cart", timestamp: now },
+          { productId: 278, eventType: "view_item", timestamp: now - 24 * 3600000 },
+        ],
+        purchasedIds: [1379],
+        inCartIds: [278],
+        filterMode: "hard",
+        excludeInCart: true,
+        limit: 5,
+      },
+      query: {},
+    },
+    resExcludeCart
+  );
+  assert.ok(!resExcludeCart.body.productIds.includes(278));
 
   const resSoft = createMockRes();
   getRecommendations(

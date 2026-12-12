@@ -82,11 +82,7 @@ jobs:
       - name: Build Ecommerce Frontend
         working-directory: ./Ecommerce-platform/frontend
         env:
-          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || '/api' }}
-          VITE_SHIPPER_PORTAL_URL: ${{ vars.VITE_SHIPPER_PORTAL_URL || '' }}
-          VITE_ANALYTICS_URL: ${{ vars.VITE_ANALYTICS_URL || '' }}
-          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID || secrets.VITE_GOOGLE_CLIENT_ID }}
-          VITE_RECAPTCHA_SITE_KEY: ${{ vars.VITE_RECAPTCHA_SITE_KEY || secrets.VITE_RECAPTCHA_SITE_KEY }}
+          VITE_API_BASE_URL: /api
         run: |
           npm ci
           npm run build
@@ -94,8 +90,7 @@ jobs:
       - name: Build Analytics Frontend
         working-directory: ./analytics-platform/frontend
         env:
-          VITE_ANALYTICS_API_URL: ${{ vars.VITE_ANALYTICS_API_URL || '/api' }}
-          VITE_ECOMMERCE_URL: ${{ vars.VITE_ECOMMERCE_URL || '' }}
+          VITE_ANALYTICS_API_URL: /api
         run: |
           npm ci
           npm run build
@@ -103,7 +98,7 @@ jobs:
       - name: Build Shipment Frontend
         working-directory: ./shipment/frontend
         env:
-          VITE_SHIPMENT_API_URL: ${{ vars.VITE_SHIPMENT_API_URL || '/api/v1' }}
+          VITE_SHIPMENT_API_URL: /api/v1
         run: |
           npm ci
           npm run build

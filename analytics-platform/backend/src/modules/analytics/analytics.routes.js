@@ -7,6 +7,9 @@ import {
   runCronJob,
   updateCronHistoryConfig,
   clearCronHistory,
+  getRecommendationConfig,
+  updateRecommendationConfig,
+  resetRecommendationConfig,
 } from "./analytics.controller.js";
 
 const router = express.Router();
@@ -29,5 +32,10 @@ router.put("/cron-jobs/history-config", updateCronHistoryConfig);
 router.delete("/cron-jobs/history", clearCronHistory);
 router.put("/cron-jobs/:jobId", updateCronJob);
 router.post("/cron-jobs/:jobId/run", runCronJob);
+
+// Recommendation weights & hyperparameters config
+router.get("/recommendation-config", getRecommendationConfig);
+router.put("/recommendation-config", updateRecommendationConfig);
+router.post("/recommendation-config/reset", resetRecommendationConfig);
 
 export default router;

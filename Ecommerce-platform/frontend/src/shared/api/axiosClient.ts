@@ -1,6 +1,7 @@
 import axios from "axios";
+import { getEnv } from "@/shared/config/env";
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
+const BASE_URL = getEnv("VITE_API_BASE_URL", "http://localhost:8080");
 
 export const publicAxios = axios.create({
   baseURL: BASE_URL,

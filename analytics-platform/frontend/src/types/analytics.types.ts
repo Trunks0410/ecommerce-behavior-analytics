@@ -1,6 +1,14 @@
 export type TimeRange = 'today' | '7d' | '30d' | '90d';
 
-export type ActiveTab = 'overview' | 'funnel' | 'rfm' | 'hourly' | 'products' | 'fraud' | 'scheduler';
+export type ActiveTab =
+  | 'overview'
+  | 'funnel'
+  | 'rfm'
+  | 'hourly'
+  | 'products'
+  | 'fraud'
+  | 'scheduler'
+  | 'rec_config';
 
 export type FraudStatus = 'Mới' | 'Đang kiểm tra' | 'Đã khóa' | 'Báo nhầm';
 
@@ -60,6 +68,34 @@ export interface CronSchedulerSnapshot {
   historyConfig: CronHistoryConfig;
   totalHistoryCount: number;
   history: CronRunHistoryItem[];
+}
+
+export interface RecommendationEventWeights {
+  view_item: number;
+  click_item: number;
+  wishlist: number;
+  add_to_cart: number;
+  purchase: number;
+}
+
+export interface RecommendationBlendWeights {
+  cosine: number;
+  gnn: number;
+  coPurchase: number;
+}
+
+export interface RecommendationConfigData {
+  eventWeights: RecommendationEventWeights;
+  emaGamma: number;
+  timeDecayLambda: number;
+  blendWeights: RecommendationBlendWeights;
+  defaults?: {
+    eventWeights: RecommendationEventWeights;
+    emaGamma: number;
+    timeDecayLambda: number;
+    blendWeights: RecommendationBlendWeights;
+  };
+  updatedAt: string | null;
 }
 
 export interface AdminUserInfo {

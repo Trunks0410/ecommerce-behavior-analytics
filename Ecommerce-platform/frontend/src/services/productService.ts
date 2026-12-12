@@ -245,7 +245,7 @@ const productService = {
   flushBehaviorBeacon: () => {
     if (typeof navigator === "undefined" || typeof navigator.sendBeacon !== "function") return;
     try {
-      const baseUrl = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8080").replace(/\/+$/, "");
+      const baseUrl = ((typeof window !== "undefined" && window.__ENV__?.VITE_API_BASE_URL) || import.meta.env.VITE_API_BASE_URL || "http://localhost:8080").replace(/\/+$/, "");
       const sessionId = productService.getBehaviorSessionId();
       const blob = new Blob([JSON.stringify({ sessionId, flush: true })], {
         type: "application/json",

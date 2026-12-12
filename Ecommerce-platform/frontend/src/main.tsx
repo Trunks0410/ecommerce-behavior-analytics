@@ -20,9 +20,9 @@ import { GoogleOAuthProvider } from "@react-oauth/google";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "@/shared/context/ThemeContext";
 import { LanguageProvider } from "@/shared/context/LanguageContext";
+import { getEnv } from "@/shared/config/env";
 
-const clientId =
-  import.meta.env.VITE_GOOGLE_CLIENT_ID || "YOUR_GOOGLE_CLIENT_ID";
+const clientId = getEnv("VITE_GOOGLE_CLIENT_ID", "YOUR_GOOGLE_CLIENT_ID");
 
 const queryClient = new QueryClient({
   defaultOptions: {

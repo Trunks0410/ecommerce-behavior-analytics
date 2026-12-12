@@ -1,6 +1,14 @@
 import axios from "axios";
 
-export const API_BASE_URL = import.meta.env.VITE_SHIPMENT_API_URL || "http://localhost:8090/api/v1";
+const runtimeShipmentUrl =
+  typeof window !== "undefined" ? (window as any).__ENV__?.VITE_SHIPMENT_API_URL : undefined;
+
+export const API_BASE_URL =
+  (typeof runtimeShipmentUrl === "string" && runtimeShipmentUrl.trim() !== ""
+    ? runtimeShipmentUrl.trim()
+    : "") ||
+  import.meta.env.VITE_SHIPMENT_API_URL ||
+  "http://localhost:8090/api/v1";
 
 export const axiosClient = axios.create({
   baseURL: API_BASE_URL,

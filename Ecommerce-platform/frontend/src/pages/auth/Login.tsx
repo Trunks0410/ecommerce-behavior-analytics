@@ -14,6 +14,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
 import { store } from "@/app/stores/store";
 import { sanitizeRedirectUrl } from "@/shared/utils/redirectUtils";
+import { getEnv } from "@/shared/config/env";
 
 const Login = () => {
   const dispatch = useDispatch<AppDispatch>();
@@ -72,7 +73,7 @@ const Login = () => {
       } else if (roleName === "vendor") {
         navigate("/vendor", { replace: true });
       } else if (roleName === "shipper") {
-        window.location.href = import.meta.env.VITE_SHIPPER_PORTAL_URL || "http://localhost:5174";
+        window.location.href = getEnv("VITE_SHIPPER_PORTAL_URL", "http://localhost:5174");
       } else {
         navigate("/", { replace: true });
       }
@@ -98,7 +99,7 @@ const Login = () => {
 
     if (roleName === "vendor") return "/vendor";
     if (roleName === "shipper") {
-      window.location.href = import.meta.env.VITE_SHIPPER_PORTAL_URL || "http://localhost:5174";
+      window.location.href = getEnv("VITE_SHIPPER_PORTAL_URL", "http://localhost:5174");
       return "/";
     }
 
@@ -172,16 +173,15 @@ const Login = () => {
     },
     onError: (err) => {
       console.error("Google Login Failed:", err);
-      setGoogleError("Đăng nhập Google thất bại hoặc đã bị hủy. Vui lòng kiểm tra lại cấu hình Google Client ID.");
+      setGoogleError("Xác thực Google thất bại hoặc đã bị hủy. Vui lòng thử lại.");
     },
   });
 
   const onClickGoogleButton = () => {
-    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    const clientId = getEnv("VITE_GOOGLE_CLIENT_ID");
     if (!clientId || clientId === "YOUR_GOOGLE_CLIENT_ID") {
-      setGoogleError(
-        "Chưa cấu hình VITE_GOOGLE_CLIENT_ID trong file Ecommerce-platform/frontend/.env. Vui lòng cập nhật Google Client ID mới."
-      );
+      console.error("[Auth] Missing VITE_GOOGLE_CLIENT_ID configuration.");
+      setGoogleError("Đăng nhập bằng Google hiện không khả dụng. Vui lòng thử lại sau.");
       return;
     }
     setGoogleError(null);

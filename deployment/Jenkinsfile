@@ -1,44 +1,13 @@
-properties([
-    parameters([
-        [
-            $class: 'ChoiceParameter',
-            choiceType: 'PT_SINGLE_SELECT',
-            description: 'Select Git tag from GitHub',
-            filterLength: 1,
-            filterable: true,
-            name: 'IMAGE_TAG',
-            script: [
-                $class: 'GroovyScript',
-                fallbackScript: [
-                    classpath: [],
-                    sandbox: true,
-                    script: "return ['']"
-                ],
-                script: [
-                    classpath: [],
-                    sandbox: false,
-                    script: '''
-                        def proc = ['git', 'ls-remote', '--tags', '--refs', 'https://github.com/Trunks0410/ecommerce-behavior-analytics.git'].execute()
-                        proc.waitFor()
-                        if (proc.exitValue() != 0) return ['']
-                        def tags = proc.in.text.readLines()
-                            .collect { it.split('refs/tags/')[-1] }
-                            .findAll { it && !it.startsWith('model-') }
-                            .reverse()
-                        return [''] + tags
-                    '''
-                ]
-            ]
-        ],
-        booleanParam(name: 'PULL_IMAGES', defaultValue: true, description: 'Pull images before deploy'),
-        booleanParam(name: 'DEPLOY_MODEL', defaultValue: false, description: 'Deploy qwen-inference model service'),
-        booleanParam(name: 'DEPLOY_NGINX', defaultValue: false, description: 'Start or recreate standalone nginx-proxy'),
-        choice(name: 'SEARCH_MODE', choices: ['ram', 'auto', 'model'], description: 'Search mode for analyze-server')
-    ])
-])
-
 pipeline {
     agent { label 'ec2-server' }
+
+    parameters {
+        string(name: 'IMAGE_TAG', defaultValue: '', trim: true, description: 'Enter image version/tag to deploy (e.g. v1.0.0)')
+        booleanParam(name: 'PULL_IMAGES', defaultValue: true, description: 'Pull images before deploy')
+        booleanParam(name: 'DEPLOY_MODEL', defaultValue: false, description: 'Deploy qwen-inference model service')
+        booleanParam(name: 'DEPLOY_NGINX', defaultValue: false, description: 'Start or recreate standalone nginx-proxy')
+        choice(name: 'SEARCH_MODE', choices: ['ram', 'auto', 'model'], description: 'Search mode for analyze-server')
+    }
 
     environment {
         DEPLOY_SRC = 'deployment'

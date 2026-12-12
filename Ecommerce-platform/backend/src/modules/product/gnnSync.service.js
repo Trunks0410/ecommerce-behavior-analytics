@@ -71,20 +71,20 @@ export const extractGnnEdgesFromDB = async (lookbackDays = 90) => {
 
   const edges = [];
   for (const v of views) {
-    edges.push({ userId: Number(v.user_id), productId: Number(v.product_id), eventType: "view_item", weight: 1.0 });
+    edges.push({ userId: Number(v.user_id), productId: Number(v.product_id), eventType: "view_item" });
   }
   for (const w of wishlists) {
-    edges.push({ userId: Number(w.user_id), productId: Number(w.product_id), eventType: "wishlist", weight: 2.0 });
+    edges.push({ userId: Number(w.user_id), productId: Number(w.product_id), eventType: "wishlist" });
   }
   for (const c of carts) {
     const pid = Number(c.variant?.product_id);
-    if (pid > 0) edges.push({ userId: Number(c.user_id), productId: pid, eventType: "add_to_cart", weight: 3.0 });
+    if (pid > 0) edges.push({ userId: Number(c.user_id), productId: pid, eventType: "add_to_cart" });
   }
   for (const oi of orderItems) {
     const pid = Number(oi.variant?.product_id);
     const uid = Number(oi.shopOrder?.parentOrder?.user_id);
     if (pid > 0 && uid > 0) {
-      edges.push({ userId: uid, productId: pid, eventType: "purchase", weight: 5.0 });
+      edges.push({ userId: uid, productId: pid, eventType: "purchase" });
     }
   }
 

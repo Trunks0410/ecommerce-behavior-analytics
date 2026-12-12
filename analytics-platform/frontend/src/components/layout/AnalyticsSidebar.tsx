@@ -7,6 +7,7 @@ import {
   ShoppingBag,
   ShieldAlert,
   CalendarClock,
+  SlidersHorizontal,
   BarChart3,
   ExternalLink,
   X,
@@ -38,6 +39,11 @@ export function buildNavItems(fraudAlertCount = 0, failedCronCount = 0): NavItem
       label: 'Lịch chạy tác vụ',
       icon: <CalendarClock size={18} />,
       badge: failedCronCount,
+    },
+    {
+      id: 'rec_config',
+      label: 'Cấu hình gợi ý',
+      icon: <SlidersHorizontal size={18} />,
     },
   ];
 }

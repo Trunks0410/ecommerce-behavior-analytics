@@ -65,9 +65,8 @@ export const HourlyTab: React.FC<HourlyTabProps> = ({
                 key={key}
                 type="button"
                 onClick={() => setHeatmapMetric(key)}
-                className={`px-2.5 py-1 rounded-lg cursor-pointer ${
-                  heatmapMetric === key ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-                }`}
+                className={`px-2.5 py-1 rounded-lg cursor-pointer ${heatmapMetric === key ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+                  }`}
               >
                 {label}
               </button>
@@ -93,8 +92,8 @@ export const HourlyTab: React.FC<HourlyTabProps> = ({
                     heatmapMetric === 'orders'
                       ? '16, 185, 129'
                       : heatmapMetric === 'conversionRate'
-                      ? '245, 158, 11'
-                      : '37, 99, 235';
+                        ? '245, 158, 11'
+                        : '37, 99, 235';
                   return (
                     <div
                       key={h}
@@ -110,9 +109,8 @@ export const HourlyTab: React.FC<HourlyTabProps> = ({
                         })
                       }
                       style={{ backgroundColor: `rgba(${rgb}, ${alpha})` }}
-                      className={`h-7 rounded-sm flex items-center justify-center text-[10px] font-mono cursor-pointer ${
-                        alpha > 0.55 ? 'text-white font-bold' : 'text-slate-700'
-                      }`}
+                      className={`h-7 rounded-sm flex items-center justify-center text-[10px] font-mono cursor-pointer ${alpha > 0.55 ? 'text-white font-bold' : 'text-slate-700'
+                        }`}
                     >
                       {val > 0 ? val : ''}
                     </div>

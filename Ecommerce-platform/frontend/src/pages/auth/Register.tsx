@@ -11,6 +11,7 @@ import { publicAxios } from "@/shared/api/axiosClient";
 import { googleLoginThunk } from "@/app/stores/slices/authSlice";
 import type { AppDispatch } from "@/app/stores/store";
 import { cartService } from "@/services/cartService";
+import { getEnv } from "@/shared/config/env";
 
 const Register = () => {
   const navigate = useNavigate();
@@ -62,16 +63,15 @@ const Register = () => {
     },
     onError: (err) => {
       console.error("Google Register Failed:", err);
-      setError("Đăng ký Google thất bại hoặc đã bị hủy. Vui lòng kiểm tra lại Google Client ID.");
+      setError("Xác thực Google thất bại hoặc đã bị hủy. Vui lòng thử lại.");
     },
   });
 
   const onClickGoogleRegister = () => {
-    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    const clientId = getEnv("VITE_GOOGLE_CLIENT_ID");
     if (!clientId || clientId === "YOUR_GOOGLE_CLIENT_ID") {
-      setError(
-        "Chưa cấu hình VITE_GOOGLE_CLIENT_ID trong file Ecommerce-platform/frontend/.env. Vui lòng cập nhật Google Client ID mới."
-      );
+      console.error("[Auth] Missing VITE_GOOGLE_CLIENT_ID configuration.");
+      setError("Đăng ký bằng Google hiện không khả dụng. Vui lòng thử lại sau.");
       return;
     }
     setError("");
@@ -229,14 +229,14 @@ const Register = () => {
 
               <div className="flex justify-center">
                 <div className="scale-[0.82] origin-center -my-2">
-                  {import.meta.env.VITE_RECAPTCHA_SITE_KEY ? (
+                  {getEnv("VITE_RECAPTCHA_SITE_KEY") ? (
                     <ReCAPTCHA
-                      sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}
+                      sitekey={getEnv("VITE_RECAPTCHA_SITE_KEY")}
                       onChange={handleRecaptchaChange}
                     />
                   ) : (
                     <p className="text-xs text-amber-600">
-                      Chưa cấu hình VITE_RECAPTCHA_SITE_KEY
+                      Không thể tải xác thực bảo mật. Vui lòng thử lại sau.
                     </p>
                   )}
                 </div>

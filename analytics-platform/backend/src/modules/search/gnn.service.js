@@ -1,17 +1,10 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import recommendationConfig from "./recommendationConfig.service.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-const EVENT_WEIGHTS = {
-  view_item: 1.0,
-  click_item: 1.5,
-  wishlist: 2.0,
-  add_to_cart: 3.0,
-  purchase: 5.0,
-};
 
 function normalizeFloat32(vec) {
   let norm = 0;
@@ -148,7 +141,9 @@ class GnnService {
       const uid = Number(e?.userId);
       const pid = Number(e?.productId);
       if (!Number.isFinite(uid) || uid <= 0 || !Number.isFinite(pid) || pid <= 0) continue;
-      const w = Number(e.weight) || EVENT_WEIGHTS[e.eventType] || 1.0;
+      const w = e.eventType
+        ? recommendationConfig.getEventWeight(e.eventType, Number(e.weight) || 1.0)
+        : Number(e.weight) || 1.0;
       if (w <= 0) continue;
 
       if (!userAdj.has(uid)) userAdj.set(uid, new Map());
@@ -443,7 +438,10 @@ class GnnService {
         const pid = Number(item?.productId);
         const iv = this.itemVectors.get(pid);
         if (!iv) continue;
-        const w = EVENT_WEIGHTS[item.eventType] || Number(item.weight) || 1.0;
+        const w = item.eventType
+          ? recommendationConfig.getEventWeight(item.eventType, Number(item.weight) || 1.0)
+          : Number(item.weight) || 1.0;
+        if (w <= 0) continue;
         for (let d = 0; d < this.embedDim; d++) acc[d] += w * iv[d];
         totalW += w;
       }

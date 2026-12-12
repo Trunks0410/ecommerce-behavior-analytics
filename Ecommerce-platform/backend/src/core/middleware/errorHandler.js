@@ -1,34 +1,76 @@
+const SENSITIVE_KEYS = new Set([
+  "password",
+  "oldPassword",
+  "newPassword",
+  "confirmPassword",
+  "confirm_password",
+  "token",
+  "accessToken",
+  "refreshToken",
+  "idToken",
+  "credential",
+  "secret",
+]);
+
+export const sanitizePayload = (payload) => {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return payload;
+  }
+  const safe = {};
+  for (const [key, value] of Object.entries(payload)) {
+    safe[key] = SENSITIVE_KEYS.has(key) ? "[REDACTED]" : value;
+  }
+  return safe;
+};
+
 export const errorHandler = (err, req, res, next) => {
   const statusCode = err.statusCode || 500;
   const message = err.message || "Internal server error";
   const isProduction = process.env.NODE_ENV === "production";
+  const timestamp = new Date().toISOString();
 
-  console.error(`\n🚨 [API ERROR] ${req.method} ${req.originalUrl} - Status: ${statusCode}`);
-  console.error(`   Message: ${message}`);
+  res.locals.errorLogged = true;
 
-  // Chi tiết lỗi từ Sequelize Database
+  const meta = {
+    timestamp,
+    statusCode,
+    method: req.method,
+    url: req.originalUrl,
+    userId: req.user?.id || null,
+    ip: req.ip,
+    errorName: err.name,
+    message,
+  };
+
+  if (req.query && Object.keys(req.query).length > 0) {
+    meta.query = req.query;
+  }
+  if (req.body && Object.keys(req.body).length > 0) {
+    meta.body = sanitizePayload(req.body);
+  }
+
+  console.error(`[API ERROR] ${statusCode} ${req.method} ${req.originalUrl} | ${message}`, JSON.stringify(meta));
+
+  // Chi tiết lỗi từ Sequelize Database (luôn ghi vào server log để debug)
   if (err.name && err.name.includes("Sequelize")) {
-    console.error(`   🔴 [Sequelize Error Type]: ${err.name}`);
+    console.error(`[DB ERROR] type=${err.name} code=${err.original?.code || err.original?.errno || "N/A"} sqlMessage=${err.original?.sqlMessage || err.original?.message || "N/A"}`);
     if (err.sql) {
-      console.error(`   📝 [Failed SQL Query]:\n      ${err.sql}`);
-    }
-    if (err.original) {
-      console.error(`   💥 [MySQL Original Error]: ${err.original.sqlMessage || err.original.message} (Code: ${err.original.code || err.original.errno})`);
+      console.error(`[DB SQL] ${err.sql}`);
     }
     if (err.errors && Array.isArray(err.errors)) {
       err.errors.forEach((e) => {
-        console.error(`   ⚠️  Validation: [${e.path}] ${e.message}`);
+        console.error(`[DB VALIDATION] ${e.path}: ${e.message}`);
       });
     }
   }
 
-  // In stack trace khi không phải production
-  if (!isProduction && err.stack) {
-    console.error(`   📚 [Stack Trace]:\n${err.stack}`);
+  // Luôn ghi stack trace ra server log (docker logs), chỉ ẩn khỏi HTTP response ở production
+  if (err.stack) {
+    console.error(err.stack);
   }
 
   res.status(statusCode).json({
-    message: isProduction ? "Đã có lỗi xảy ra trên hệ thống." : message,
+    message: isProduction && statusCode >= 500 ? "Đã có lỗi xảy ra trên hệ thống." : message,
     errorType: !isProduction ? err.name : undefined,
     sqlMessage: !isProduction && err.original ? (err.original.sqlMessage || err.original.message) : undefined,
     failedSql: !isProduction && err.sql ? err.sql : undefined,
