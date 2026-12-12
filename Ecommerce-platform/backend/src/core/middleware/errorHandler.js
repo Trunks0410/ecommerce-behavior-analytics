@@ -29,7 +29,9 @@ export const errorHandler = (err, req, res, next) => {
   const isProduction = process.env.NODE_ENV === "production";
   const timestamp = new Date().toISOString();
 
-  res.locals.errorLogged = true;
+  if (res.locals) {
+    res.locals.errorLogged = true;
+  }
 
   const meta = {
     timestamp,
