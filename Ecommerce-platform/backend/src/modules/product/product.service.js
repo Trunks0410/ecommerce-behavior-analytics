@@ -3,6 +3,7 @@ import userService from "../user/user.service.js";
 import { Op, Sequelize } from "sequelize";
 import vectorSearchService from "./vectorSearch.service.js";
 import behaviorBufferService from "./behaviorBuffer.service.js";
+import { recordSearchLog } from "../analytics/services/searchDemand.service.js";
 import { getOrSetCache } from "../../core/cache/redis.js";
 import translateService from "../translate/translate.service.js";
 
@@ -299,6 +300,15 @@ const fetchProducts = async (filters, lang = "vi") => {
 
     const enrichedProducts = await enrichProductsRating(rows);
     const translatedProducts = await enrichProductsTranslation(enrichedProducts, lang);
+
+    if (keyword && String(keyword).trim().length >= 2 && Number(page) === 1) {
+      recordSearchLog({
+        userId: filters.userId || null,
+        query: keyword,
+        products: rows,
+        totalCount: count,
+      }).catch(() => {});
+    }
 
     return {
       total: count,

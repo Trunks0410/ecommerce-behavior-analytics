@@ -7,7 +7,7 @@ import {
   AnalyticsSchedulerManager,
   validateCronExpression,
   matchesCronDate,
-} from "../src/modules/analytics/scheduler.service.js";
+} from "../src/modules/scheduler/scheduler.service.js";
 
 test("Cron parser: kiểm tra biểu thức hợp lệ và khớp thời gian theo múi giờ UTC+7", () => {
   assert.equal(validateCronExpression("*/5 * * * *"), true);

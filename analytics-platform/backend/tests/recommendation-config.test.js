@@ -6,7 +6,7 @@ import path from "node:path";
 import {
   RecommendationConfigService,
   DEFAULT_RECOMMENDATION_CONFIG,
-} from "../src/modules/search/recommendationConfig.service.js";
+} from "../src/modules/recommendation/recommendationConfig.service.js";
 
 test("RecommendationConfigService: tùy chỉnh trọng số purchase, chuẩn hóa blendWeights, lưu đĩa và khôi phục mặc định", () => {
   const tmpFile = path.join(os.tmpdir(), `rec_config_test_${Date.now()}.json`);

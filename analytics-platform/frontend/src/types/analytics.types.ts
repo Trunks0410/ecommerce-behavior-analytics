@@ -3,12 +3,9 @@ export type TimeRange = 'today' | '7d' | '30d' | '90d';
 export type ActiveTab =
   | 'overview'
   | 'funnel'
-  | 'rfm'
-  | 'hourly'
-  | 'products'
+  | 'retention'
   | 'fraud'
-  | 'scheduler'
-  | 'rec_config';
+  | 'ai_ops';
 
 export type FraudStatus = 'Mới' | 'Đang kiểm tra' | 'Đã khóa' | 'Báo nhầm';
 

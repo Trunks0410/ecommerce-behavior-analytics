@@ -4,8 +4,8 @@ import dotenv from "dotenv";
 import vectorSearchEngine from "./src/modules/search/vectorSearch.service.js";
 import searchRoutes from "./src/modules/search/search.routes.js";
 import authRoutes from "./src/modules/auth/auth.routes.js";
-import analyticsRoutes from "./src/modules/analytics/analytics.routes.js";
-import analyticsScheduler from "./src/modules/analytics/scheduler.service.js";
+import dashboardProxyRoutes from "./src/modules/dashboard-proxy/dashboardProxy.routes.js";
+import analyticsScheduler from "./src/modules/scheduler/scheduler.service.js";
 
 dotenv.config();
 
@@ -62,7 +62,7 @@ app.use("/auth", authRoutes);
 app.use("/api/v1/search", searchRoutes);
 app.use("/api/v1/vector", searchRoutes);
 app.use("/api/v1/recommendations", searchRoutes);
-app.use("/api/v1/analytics", analyticsRoutes);
+app.use("/api/v1/analytics", dashboardProxyRoutes);
 
 // Khởi tạo vector index trong RAM & bộ lập lịch riêng của Analytics
 vectorSearchEngine.init();

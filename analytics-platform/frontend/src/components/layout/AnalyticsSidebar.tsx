@@ -3,10 +3,7 @@ import {
   LayoutDashboard,
   Filter,
   Users,
-  Clock,
-  ShoppingBag,
   ShieldAlert,
-  CalendarClock,
   SlidersHorizontal,
   BarChart3,
   ExternalLink,
@@ -23,27 +20,20 @@ export interface NavItem {
 
 export function buildNavItems(fraudAlertCount = 0, failedCronCount = 0): NavItem[] {
   return [
-    { id: 'overview', label: 'Tổng quan hành vi', icon: <LayoutDashboard size={18} /> },
-    { id: 'funnel', label: 'Hành trình chuyển đổi', icon: <Filter size={18} /> },
-    { id: 'rfm', label: 'Giữ chân & Rời bỏ', icon: <Users size={18} /> },
-    { id: 'hourly', label: 'Khung giờ vàng', icon: <Clock size={18} /> },
-    { id: 'products', label: 'Sản phẩm & Combo', icon: <ShoppingBag size={18} /> },
+    { id: 'overview', label: 'Tổng quan & Khung giờ', icon: <LayoutDashboard size={18} /> },
+    { id: 'funnel', label: 'Hành trình & Đơn hàng', icon: <Filter size={18} /> },
+    { id: 'retention', label: 'Rời bỏ & Giữ chân', icon: <Users size={18} /> },
     {
       id: 'fraud',
-      label: 'Cảnh báo gian lận',
+      label: 'Giám sát gian lận',
       icon: <ShieldAlert size={18} />,
       badge: fraudAlertCount,
     },
     {
-      id: 'scheduler',
-      label: 'Lịch chạy tác vụ',
-      icon: <CalendarClock size={18} />,
-      badge: failedCronCount,
-    },
-    {
-      id: 'rec_config',
-      label: 'Cấu hình gợi ý',
+      id: 'ai_ops',
+      label: 'Gợi ý AI & Tác vụ',
       icon: <SlidersHorizontal size={18} />,
+      badge: failedCronCount,
     },
   ];
 }
@@ -66,34 +56,34 @@ export const AnalyticsSidebar: React.FC<AnalyticsSidebarProps> = ({
   onGoToMainAdmin,
 }) => (
   <>
-    <aside className="hidden lg:flex w-72 shrink-0 bg-[#1E293B] text-white border-r border-slate-800 flex-col">
+    <aside className="hidden lg:flex w-64 shrink-0 bg-[#1E293B] text-white border-r border-slate-800 flex-col">
       <div className="p-5 border-b border-slate-700/70 flex items-center gap-3">
         <div className="w-9 h-9 rounded-xl bg-[#F97316] text-white flex items-center justify-center shadow-xs">
           <BarChart3 size={18} />
         </div>
         <div>
-          <div className="text-base font-bold text-white">MeeMart Analytics</div>
-          <div className="text-xs text-slate-300">Phân tích hành vi &amp; gợi ý</div>
+          <div className="text-sm font-bold text-white">MeeMart Analytics</div>
+          <div className="text-[11px] text-slate-300">Phân tích hành vi &amp; gợi ý</div>
         </div>
       </div>
-      <nav className="p-3 space-y-1.5 flex-1">
+      <nav className="p-3 space-y-1 flex-1">
         {navItems.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => onSelectTab(item.id)}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
               activeTab === item.id
                 ? 'bg-[#F97316] text-white shadow-sm'
                 : 'text-slate-300 hover:bg-white/10 hover:text-white'
             }`}
           >
-            <span className="flex items-center gap-2.5 whitespace-nowrap">
+            <span className="flex items-center gap-2.5">
               {item.icon}
               <span>{item.label}</span>
             </span>
             {item.badge !== undefined && item.badge > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-500 text-white">
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white">
                 {item.badge}
               </span>
             )}
@@ -104,7 +94,7 @@ export const AnalyticsSidebar: React.FC<AnalyticsSidebarProps> = ({
         <button
           type="button"
           onClick={onGoToMainAdmin}
-          className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-200 bg-white/5 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer"
+          className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-200 bg-white/5 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer"
         >
           <span>Về trang Admin chính</span>
           <ExternalLink size={14} />

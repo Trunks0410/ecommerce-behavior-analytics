@@ -6,9 +6,7 @@ import { AnalyticsSidebar, buildNavItems } from './components/layout/AnalyticsSi
 import { AnalyticsHeader } from './components/layout/AnalyticsHeader';
 import { OverviewTab } from './components/tabs/OverviewTab';
 import { FunnelTab } from './components/tabs/FunnelTab';
-import { RfmTab } from './components/tabs/RfmTab';
-import { HourlyTab } from './components/tabs/HourlyTab';
-import { ProductsTab } from './components/tabs/ProductsTab';
+import { RetentionTab } from './components/tabs/RetentionTab';
 import { FraudTab } from './components/tabs/FraudTab';
 import { SchedulerTab } from './components/tabs/SchedulerTab';
 import { RecommendationConfigTab } from './components/tabs/RecommendationConfigTab';
@@ -28,6 +26,7 @@ export const App: React.FC = () => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [aiSubTab, setAiSubTab] = useState<'config' | 'scheduler'>('config');
   const [timeRange, setTimeRange] = useState<TimeRange>('30d');
 
   const [dashboard, setDashboard] = useState<any | null>(null);
@@ -300,12 +299,12 @@ export const App: React.FC = () => {
           loadingData={loadingData}
           onRefresh={() => fetchDashboard(false)}
           showTimeRange={
-            activeTab !== 'scheduler' && activeTab !== 'fraud' && activeTab !== 'rec_config'
+            activeTab !== 'ai_ops' && activeTab !== 'fraud'
           }
         />
 
-        <div className="p-4 lg:p-7 space-y-6 max-w-7xl w-full mx-auto">
-          {dataError && activeTab !== 'scheduler' && activeTab !== 'rec_config' && (
+        <div className="p-4 lg:p-5 space-y-4 max-w-7xl w-full mx-auto">
+          {dataError && activeTab !== 'ai_ops' && (
             <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center justify-between">
               <span>
                 Không tải được dữ liệu thực ({dataError}). Kiểm tra Ecommerce Backend (:8080) đang chạy.
@@ -335,7 +334,16 @@ export const App: React.FC = () => {
               timeseries={dashboard?.timeseries || []}
               categoryBreakdown={dashboard?.categoryBreakdown || []}
               promoImpact={promoImpact}
-              onSelectTab={setActiveTab}
+              searchInsights={dashboard?.searchInsights}
+              heatmapGrid={dashboard?.weekdayHourHeatmap || []}
+              hourlyBreakdown={dashboard?.hourlyBreakdown || []}
+              onDrillDown={setDrillDownItem}
+              onSelectTab={(tab: string) => {
+                if (tab === 'hourly') setActiveTab('overview');
+                else if (tab === 'rfm') setActiveTab('retention');
+                else if (tab === 'products' || tab === 'scheduler' || tab === 'rec_config') setActiveTab('ai_ops');
+                else setActiveTab(tab as ActiveTab);
+              }}
             />
           )}
 
@@ -345,27 +353,15 @@ export const App: React.FC = () => {
               prevFunnel={dashboard?.prevFunnel || []}
               paymentBreakdown={dashboard?.paymentBreakdown || []}
               timeToPurchase={dashboard?.timeToPurchase || []}
+              cancelAnalysis={dashboard?.cancelAnalysis}
             />
           )}
 
-          {activeTab === 'rfm' && (
-            <RfmTab
+          {activeTab === 'retention' && (
+            <RetentionTab
               churnDiagnostics={dashboard?.churnDiagnostics}
               cohorts={dashboard?.cohorts || []}
             />
-          )}
-
-          {activeTab === 'hourly' && (
-            <HourlyTab
-              top3GoldenHours={summary.top3GoldenHours || []}
-              heatmapGrid={dashboard?.weekdayHourHeatmap || []}
-              hourlyBreakdown={dashboard?.hourlyBreakdown || []}
-              onDrillDown={setDrillDownItem}
-            />
-          )}
-
-          {activeTab === 'products' && (
-            <ProductsTab productInsights={dashboard?.productInsights || {}} />
           )}
 
           {activeTab === 'fraud' && (
@@ -377,27 +373,59 @@ export const App: React.FC = () => {
             />
           )}
 
-          {activeTab === 'scheduler' && authToken && (
-            <SchedulerTab
-              authToken={authToken}
-              snapshot={cronSnapshot}
-              loading={loadingCron}
-              onRefresh={fetchCronJobs}
-              onSnapshotChange={setCronSnapshot}
-              onGnnSynced={fetchFraudInsights}
-              onNotify={notify}
-            />
-          )}
+          {activeTab === 'ai_ops' && authToken && (
+            <div className="space-y-4">
+              <div className="inline-flex rounded-xl bg-slate-100 p-1 gap-1">
+                <button
+                  type="button"
+                  onClick={() => setAiSubTab('config')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    aiSubTab === 'config'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Cấu hình gợi ý
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAiSubTab('scheduler')}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    aiSubTab === 'scheduler'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>Lịch chạy tác vụ</span>
+                  {failedCronCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white">
+                      {failedCronCount}
+                    </span>
+                  )}
+                </button>
+              </div>
 
-          {activeTab === 'rec_config' && authToken && (
-            <RecommendationConfigTab
-              authToken={authToken}
-              onNotify={notify}
-              onAfterGnnRetrain={async () => {
-                await fetchFraudInsights();
-                await fetchCronJobs();
-              }}
-            />
+              {aiSubTab === 'config' ? (
+                <RecommendationConfigTab
+                  authToken={authToken}
+                  onNotify={notify}
+                  onAfterGnnRetrain={async () => {
+                    await fetchFraudInsights();
+                    await fetchCronJobs();
+                  }}
+                />
+              ) : (
+                <SchedulerTab
+                  authToken={authToken}
+                  snapshot={cronSnapshot}
+                  loading={loadingCron}
+                  onRefresh={fetchCronJobs}
+                  onSnapshotChange={setCronSnapshot}
+                  onGnnSynced={fetchFraudInsights}
+                  onNotify={notify}
+                />
+              )}
+            </div>
           )}
         </div>
       </main>

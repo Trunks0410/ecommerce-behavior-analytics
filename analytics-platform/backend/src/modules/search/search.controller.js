@@ -1,5 +1,5 @@
 import vectorSearchEngine from "./vectorSearch.service.js";
-import gnnService from "./gnn.service.js";
+import gnnService from "../gnn/gnn.service.js";
 
 export const getHealth = (req, res) => {
   const status = vectorSearchEngine.getStatus();

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GnnService } from "../src/modules/search/gnn.service.js";
+import { GnnService } from "../src/modules/gnn/gnn.service.js";
 import vectorSearchEngine from "../src/modules/search/vectorSearch.service.js";
 import { trainSyncGnn, getGnnInsights } from "../src/modules/search/search.controller.js";
 

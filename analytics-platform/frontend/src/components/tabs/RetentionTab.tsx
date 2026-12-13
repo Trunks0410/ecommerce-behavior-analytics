@@ -32,12 +32,12 @@ interface ChurnDiagnosticsData {
   topReturnReasons: { reason: string; count: number }[];
 }
 
-interface RfmTabProps {
+interface RetentionTabProps {
   churnDiagnostics?: ChurnDiagnosticsData | null;
   cohorts: any[];
 }
 
-export const RfmTab: React.FC<RfmTabProps> = ({ churnDiagnostics, cohorts }) => {
+export const RetentionTab: React.FC<RetentionTabProps> = ({ churnDiagnostics, cohorts }) => {
   const summary = churnDiagnostics?.summary || {
     leftWebsiteCount: 0,
     activeButStoppedBuyingCount: 0,

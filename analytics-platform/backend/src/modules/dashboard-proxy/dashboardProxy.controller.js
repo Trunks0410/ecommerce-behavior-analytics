@@ -1,7 +1,7 @@
 import axios from "axios";
-import gnnService from "../search/gnn.service.js";
-import recommendationConfig from "../search/recommendationConfig.service.js";
-import analyticsScheduler from "./scheduler.service.js";
+import gnnService from "../gnn/gnn.service.js";
+import recommendationConfig from "../recommendation/recommendationConfig.service.js";
+import analyticsScheduler from "../scheduler/scheduler.service.js";
 
 const getMainBackendUrl = () =>
   (process.env.MAIN_BACKEND_URL || "http://localhost:8080").replace(/\/+$/, "");

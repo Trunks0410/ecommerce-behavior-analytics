@@ -924,8 +924,26 @@ CREATE TABLE `notifications` (
     FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE `search_logs` (
+  `id`                  BIGINT        NOT NULL AUTO_INCREMENT,
+  `user_id`             BIGINT        DEFAULT NULL,
+  `query`               VARCHAR(255)  NOT NULL,
+  `normalized_query`    VARCHAR(255)  NOT NULL,
+  `matched_category_id` BIGINT        DEFAULT NULL,
+  `result_count`        INT           NOT NULL DEFAULT 0,
+  `searched_at`         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_search_logs_searched_at` (`searched_at`),
+  KEY `idx_search_logs_category` (`matched_category_id`, `searched_at`),
+  KEY `idx_search_logs_norm_query` (`normalized_query`, `searched_at`),
+  CONSTRAINT `fk_search_logs_user`
+    FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_search_logs_category`
+    FOREIGN KEY (`matched_category_id`) REFERENCES `categories`(`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================================
--- END OF SCHEMA — Total tables: 45
+-- END OF SCHEMA — Total tables: 46
 -- ============================================================
 
 SET FOREIGN_KEY_CHECKS = 1;

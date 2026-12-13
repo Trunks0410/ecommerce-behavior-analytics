@@ -51,7 +51,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
   className = '',
   children,
 }) => (
-  <div className={`p-6 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-4 ${className}`}>
+  <div className={`p-4 sm:p-5 rounded-xl bg-white border border-slate-200 shadow-xs space-y-3 ${className}`}>
     {(title || rightSlot) && (
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>

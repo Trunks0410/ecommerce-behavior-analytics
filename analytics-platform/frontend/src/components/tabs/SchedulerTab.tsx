@@ -15,7 +15,6 @@ import type {
   CronHistoryConfig,
   CronJobItem,
   CronRecordStatusMode,
-  CronRetentionScope,
   CronSchedulerSnapshot,
 } from '../../types/analytics.types';
 
@@ -228,7 +227,6 @@ export const SchedulerTab: React.FC<SchedulerTabProps> = ({
 
   const [maxHistoryDraft, setMaxHistoryDraft] = useState<number>(20);
   const [recordStatusesDraft, setRecordStatusesDraft] = useState<CronRecordStatusMode>('all');
-  const [retentionScopeDraft, setRetentionScopeDraft] = useState<CronRetentionScope>('global');
   const [savingConfig, setSavingConfig] = useState(false);
   const [clearingHistory, setClearingHistory] = useState(false);
 
@@ -257,7 +255,6 @@ export const SchedulerTab: React.FC<SchedulerTabProps> = ({
     });
     setMaxHistoryDraft(snapshot.historyConfig.maxHistory);
     setRecordStatusesDraft(snapshot.historyConfig.recordStatuses);
-    setRetentionScopeDraft(snapshot.historyConfig.retentionScope);
   }, [snapshot]);
 
   const jobs = useMemo(() => snapshot?.jobs || [], [snapshot]);
@@ -376,7 +373,7 @@ export const SchedulerTab: React.FC<SchedulerTabProps> = ({
       const payload: CronHistoryConfig = {
         maxHistory: Math.min(200, Math.max(1, Number(maxHistoryDraft) || 10)),
         recordStatuses: recordStatusesDraft,
-        retentionScope: retentionScopeDraft,
+        retentionScope: 'global' as const,
       };
       const res = await analyticsService.updateCronHistoryConfig(authToken, payload);
       const nextSnap = res.data?.data?.snapshot;
@@ -442,9 +439,7 @@ export const SchedulerTab: React.FC<SchedulerTabProps> = ({
             <span className="text-2xl font-bold text-slate-900">
               {snapshot?.historyConfig.maxHistory ?? 20}
             </span>
-            <span className="text-[11px] text-slate-500">
-              {snapshot?.historyConfig.retentionScope === 'per_job' ? 'lần / tác vụ' : 'lần gần nhất'}
-            </span>
+            <span className="text-[11px] text-slate-500">lần gần nhất</span>
           </div>
         </div>
       </div>
@@ -522,7 +517,6 @@ export const SchedulerTab: React.FC<SchedulerTabProps> = ({
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-slate-600">{job.description}</p>
                     </div>
 
                     <div className="flex items-center gap-3 shrink-0">
@@ -552,7 +546,7 @@ export const SchedulerTab: React.FC<SchedulerTabProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => handleManualRun(job, false)}
+                        onClick={() => handleManualRun(job, true)}
                         disabled={isBusy}
                         className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                       >
@@ -562,16 +556,6 @@ export const SchedulerTab: React.FC<SchedulerTabProps> = ({
                           <Play size={13} />
                         )}
                         <span>{isBusy ? 'Đang chạy...' : 'Chạy ngay'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleManualRun(job, true)}
-                        disabled={isBusy}
-                        title="Bỏ qua kiểm tra thay đổi và tính toán lại toàn bộ"
-                        className="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
-                      >
-                        <span>Ép chạy lại</span>
                       </button>
                     </div>
                   </div>
@@ -858,7 +842,7 @@ export const SchedulerTab: React.FC<SchedulerTabProps> = ({
       <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
         <h2 className="text-sm font-bold text-slate-900">Cấu hình lịch sử</h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <label className="block text-xs font-semibold text-slate-700">
               Số lượng lần chạy giữ lại (1 – 200)
@@ -885,20 +869,6 @@ export const SchedulerTab: React.FC<SchedulerTabProps> = ({
               <option value="all">Tất cả</option>
               <option value="failed_only">Chỉ lần thất bại</option>
               <option value="success_only">Chỉ lần thành công</option>
-            </select>
-          </div>
-
-          <div className="space-y-2">
-            <label className="block text-xs font-semibold text-slate-700">
-              Phạm vi áp dụng giới hạn
-            </label>
-            <select
-              value={retentionScopeDraft}
-              onChange={(e) => setRetentionScopeDraft(e.target.value as CronRetentionScope)}
-              className="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-800"
-            >
-              <option value="global">Toàn hệ thống</option>
-              <option value="per_job">Theo từng tác vụ</option>
             </select>
           </div>
         </div>

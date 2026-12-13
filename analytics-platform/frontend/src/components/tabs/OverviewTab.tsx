@@ -4,11 +4,10 @@ import {
   ResponsiveContainer,
   AreaChart,
   Area,
+  BarChart,
+  Bar,
   LineChart,
   Line,
-  ScatterChart,
-  Scatter,
-  ZAxis,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -17,7 +16,8 @@ import {
 } from 'recharts';
 import { PrimaryKpiCard, SecondaryKpiCard } from '../common/KpiCard';
 import { CsvExportButton, SectionCard } from '../common/AnalyticsPrimitives';
-import type { ActiveTab } from '../../types/analytics.types';
+import { HourlyTab } from './HourlyTab';
+import type { ActiveTab, DrillDownData } from '../../types/analytics.types';
 
 interface OverviewTabProps {
   summary: any;
@@ -25,6 +25,10 @@ interface OverviewTabProps {
   timeseries: any[];
   categoryBreakdown: any[];
   promoImpact: any;
+  searchInsights?: any;
+  heatmapGrid?: any[];
+  hourlyBreakdown?: any[];
+  onDrillDown?: (item: DrillDownData) => void;
   onSelectTab: (tab: ActiveTab) => void;
 }
 
@@ -34,32 +38,38 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   timeseries,
   categoryBreakdown,
   promoImpact,
+  searchInsights,
+  heatmapGrid = [],
+  hourlyBreakdown = [],
+  onDrillDown,
   onSelectTab,
 }) => (
-  <div className="space-y-6">
-    {todos.length > 0 && (
-      <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
+  <div className="space-y-4">
+    {todos.filter((t: any) => t.severity !== 'info').length > 0 && (
+      <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs space-y-2.5">
         <div className="text-sm font-bold text-slate-900">
           Cảnh báo vận hành
         </div>
         <div className="space-y-2">
-          {todos.map((t: any, idx: number) => (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => t.targetTab && onSelectTab(t.targetTab)}
-              className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs flex items-center justify-between gap-3 cursor-pointer transition-colors ${
-                t.severity === 'high'
-                  ? 'bg-rose-50 border-rose-200 text-rose-800 hover:bg-rose-100/70'
-                  : t.severity === 'warn'
-                  ? 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100/70'
-                  : 'bg-blue-50 border-blue-200 text-blue-800 hover:bg-blue-100/70'
-              }`}
-            >
-              <span className="font-medium">{t.text}</span>
-              <ChevronRight size={14} className="shrink-0" />
-            </button>
-          ))}
+          {todos
+            .filter((t: any) => t.severity !== 'info')
+            .map((t: any, idx: number) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => t.targetTab && onSelectTab(t.targetTab)}
+                className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs flex items-center justify-between gap-3 cursor-pointer transition-colors ${
+                  t.severity === 'high'
+                    ? 'bg-rose-50 border-rose-200 text-rose-800 hover:bg-rose-100/70'
+                    : 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100/70'
+                }`}
+              >
+                <span className="font-medium">{t.text}</span>
+                <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold shrink-0">
+                  Xem <ChevronRight size={13} />
+                </span>
+              </button>
+            ))}
         </div>
       </div>
     )}
@@ -130,9 +140,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} />
               <Tooltip />
               <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Area type="monotone" dataKey="views" stackId="1" name="Lượt xem" stroke="#1E293B" fill="#CBD5E1" />
-              <Area type="monotone" dataKey="cartAdds" stackId="1" name="Thêm giỏ" stroke="#F97316" fill="#FDBA74" />
-              <Area type="monotone" dataKey="orders" stackId="1" name="Đơn hàng" stroke="#10b981" fill="#6ee7b7" />
+              <Area type="monotone" dataKey="views" name="Lượt xem" stroke="#1E293B" strokeWidth={2} fill="#CBD5E1" fillOpacity={0.35} />
+              <Area type="monotone" dataKey="cartAdds" name="Thêm giỏ" stroke="#F97316" strokeWidth={2} fill="#FDBA74" fillOpacity={0.35} />
+              <Area type="monotone" dataKey="orders" name="Đơn hàng" stroke="#10b981" strokeWidth={2} fill="#6ee7b7" fillOpacity={0.4} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -162,10 +172,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       </SectionCard>
     </div>
 
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
       <SectionCard
         className="lg:col-span-2"
-        title="Phân bố hiệu suất danh mục"
+        title="Hiệu suất danh mục hàng đầu"
         rightSlot={
           <CsvExportButton
             filename="danh-muc-hanh-vi.csv"
@@ -182,33 +192,54 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           />
         }
       >
-        <div className="h-60">
-          <ResponsiveContainer width="100%" height="100%">
-            <ScatterChart>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-              <XAxis type="number" dataKey="views" name="Lượt xem" tick={{ fontSize: 11 }} />
-              <YAxis type="number" dataKey="conversionRate" name="Chuyển đổi" unit="%" tick={{ fontSize: 11 }} />
-              <ZAxis type="number" dataKey="itemsSold" range={[80, 500]} name="SL bán" />
-              <Tooltip
-                cursor={{ strokeDasharray: '3 3' }}
-                formatter={(val: any, name: any) => [val, name]}
-                content={({ active, payload }) => {
-                  if (!active || !payload?.length) return null;
-                  const d = payload[0].payload;
-                  return (
-                    <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-md text-xs space-y-1">
-                      <div className="font-bold text-slate-900">{d.category}</div>
-                      <div>
-                        Xem: {d.views} • Bán: {d.itemsSold} • CR: {d.conversionRate}%
+        <div className="h-64">
+          {categoryBreakdown.length > 0 ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                layout="vertical"
+                data={[...categoryBreakdown]
+                  .sort((a: any, b: any) => (b.views || 0) - (a.views || 0))
+                  .slice(0, 8)}
+                margin={{ top: 4, right: 16, left: 8, bottom: 4 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+                <YAxis
+                  type="category"
+                  dataKey="category"
+                  width={145}
+                  tick={{ fontSize: 11, fill: '#334155' }}
+                  tickFormatter={(v: string) => (v && v.length > 22 ? `${v.slice(0, 21)}…` : v)}
+                />
+                <Tooltip
+                  content={({ active, payload }) => {
+                    if (!active || !payload?.length) return null;
+                    const d = payload[0].payload;
+                    return (
+                      <div className="bg-white border border-slate-200 rounded-xl p-2.5 shadow-md text-xs space-y-1">
+                        <div className="font-bold text-slate-900">{d.category}</div>
+                        <div className="text-slate-600">
+                          Lượt xem: <span className="font-mono font-semibold text-slate-900">{d.views}</span>
+                          {' • '}
+                          Đã bán: <span className="font-mono font-semibold text-[#F97316]">{d.itemsSold}</span>
+                        </div>
+                        <div className="text-emerald-600 font-semibold">
+                          Tỷ lệ chuyển đổi: {d.conversionRate}%
+                        </div>
                       </div>
-                      <div className="text-[#F97316] font-semibold">{d.quadrant}</div>
-                    </div>
-                  );
-                }}
-              />
-              <Scatter name="Danh mục" data={categoryBreakdown} fill="#F97316" />
-            </ScatterChart>
-          </ResponsiveContainer>
+                    );
+                  }}
+                />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Bar dataKey="views" name="Lượt xem" fill="#94a3b8" radius={[0, 4, 4, 0]} barSize={10} />
+                <Bar dataKey="itemsSold" name="Đã bán" fill="#F97316" radius={[0, 4, 4, 0]} barSize={10} />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="h-full flex items-center justify-center text-xs text-slate-400">
+              Chưa có dữ liệu danh mục trong kỳ này.
+            </div>
+          )}
         </div>
       </SectionCard>
 
@@ -239,5 +270,103 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         </div>
       </div>
     </div>
+
+    {searchInsights && (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <SectionCard
+          title="Danh mục tìm kiếm đang tăng"
+          rightSlot={
+            <span className="text-[11px] font-mono text-slate-500">
+              {searchInsights.summary?.totalSearches || 0} lượt · {searchInsights.summary?.matchedCategoriesCount || 0} danh mục
+            </span>
+          }
+        >
+          {(searchInsights.trendingCategories || []).length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500">
+                    <th className="py-1.5 pr-3">Danh mục &amp; Từ khóa tiêu biểu</th>
+                    <th className="py-1.5 pr-3 text-right">Lượt tìm</th>
+                    <th className="py-1.5 pr-3 text-right">Kỳ trước</th>
+                    <th className="py-1.5 text-right">Tăng trưởng</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {(searchInsights.trendingCategories || []).map((row: any) => (
+                    <tr key={row.categoryId}>
+                      <td className="py-2 pr-3">
+                        <div className="font-semibold text-slate-900">{row.categoryName}</div>
+                        {Array.isArray(row.sampleKeywords) && row.sampleKeywords.length > 0 && (
+                          <div className="text-[11px] text-slate-400 truncate max-w-xs">
+                            {row.sampleKeywords.join(', ')}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-2 pr-3 text-right font-mono">{row.count}</td>
+                      <td className="py-2 pr-3 text-right font-mono text-slate-400">{row.prevCount}</td>
+                      <td className="py-2 text-right font-mono font-semibold text-emerald-600">
+                        {row.isNew ? 'Mới' : `+${row.growthPct}%`}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400">
+              Chưa có lượt tìm kiếm nào được ghi nhận trong kỳ này.
+            </p>
+          )}
+        </SectionCard>
+
+        <SectionCard
+          title="Từ khóa không có kết quả"
+          rightSlot={
+            <span className="text-[11px] font-mono text-rose-600 font-semibold">
+              {searchInsights.summary?.zeroResultCount || 0} lượt ({searchInsights.summary?.zeroResultRate || 0}%)
+            </span>
+          }
+        >
+          {(searchInsights.zeroResultKeywords || []).length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500">
+                    <th className="py-1.5 pr-3">Từ khóa</th>
+                    <th className="py-1.5 text-right">Lượt tìm</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {(searchInsights.zeroResultKeywords || []).map((row: any) => (
+                    <tr key={row.keyword}>
+                      <td className="py-2 pr-3 font-semibold text-slate-900">{row.keyword}</td>
+                      <td className="py-2 text-right font-mono text-rose-600 font-semibold">
+                        {row.count}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400">
+              Chưa phát hiện từ khóa nào không có kết quả.
+            </p>
+          )}
+        </SectionCard>
+      </div>
+    )}
+
+    {onDrillDown && (
+      <div id="overview-hourly-section">
+        <HourlyTab
+          top3GoldenHours={summary.top3GoldenHours || []}
+          heatmapGrid={heatmapGrid}
+          hourlyBreakdown={hourlyBreakdown}
+          onDrillDown={onDrillDown}
+        />
+      </div>
+    )}
   </div>
 );

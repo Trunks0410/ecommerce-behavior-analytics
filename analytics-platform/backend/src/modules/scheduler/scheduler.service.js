@@ -3,7 +3,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import axios from "axios";
 import vectorSearchEngine from "../search/vectorSearch.service.js";
-import gnnService from "../search/gnn.service.js";
+import gnnService from "../gnn/gnn.service.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -215,14 +215,17 @@ async function pullGnnEdgesAndTrain(authHeader = null) {
     vectorSearchEngine.init();
   }
 
-  const result = gnnService.trainFromEdges(edges, {
+  const result = gnnService.trainLightGcnInMemory(edges, {
     layers: 2,
     embedDim: 64,
     persist: true,
-    productVectors: vectorSearchEngine.vectors,
-    productDim: vectorSearchEngine.vectorDim,
-    getRowIndex: (pid) => vectorSearchEngine.getRowIndex(pid),
     source: "analytics_pull_cron",
+    getItemBaseVector: (pid) => {
+      const idx = vectorSearchEngine.getRowIndex(pid);
+      if (idx < 0 || !vectorSearchEngine.vectors) return null;
+      const offset = idx * vectorSearchEngine.vectorDim;
+      return vectorSearchEngine.vectors.subarray(offset, offset + vectorSearchEngine.vectorDim);
+    },
   });
 
   const m = result.metrics || {};
@@ -249,9 +252,9 @@ export class AnalyticsSchedulerManager {
     const defaultDefinitions = options.jobDefinitions || [
       {
         id: "co_purchase_sync",
-        name: "Đồng bộ ma trận mua kèm (Co-Purchase)",
+        name: "Cập nhật gợi ý sản phẩm mua kèm",
         description:
-          "Kéo dữ liệu đơn hàng 90 ngày từ Ecommerce Backend, chuẩn hóa ma trận mua kèm và cập nhật dịch vụ gợi ý.",
+          "Tổng hợp dữ liệu đơn hàng 90 ngày gần nhất để làm mới danh sách sản phẩm thường được mua cùng nhau.",
         category: "recommendation",
         cronExpression: "0 2 * * *",
         enabled: true,
@@ -262,9 +265,9 @@ export class AnalyticsSchedulerManager {
       },
       {
         id: "gnn_graph_sync",
-        name: "Huấn luyện đồ thị GNN & Quét cụm gian lận",
+        name: "Cập nhật mô hình gợi ý & Rà soát gian lận",
         description:
-          "Kéo cạnh tương tác 90 ngày, chạy lan truyền LightGCN 2 tầng, cập nhật vector gợi ý và phát hiện cụm nghi vấn.",
+          "Tổng hợp hành vi tương tác 90 ngày gần nhất để cập nhật gợi ý cá nhân hóa và phát hiện cụm tài khoản bất thường.",
         category: "ai_graph",
         cronExpression: "30 2 * * *",
         enabled: true,

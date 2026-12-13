@@ -10,7 +10,7 @@ import {
   getRecommendationConfig,
   updateRecommendationConfig,
   resetRecommendationConfig,
-} from "./analytics.controller.js";
+} from "./dashboardProxy.controller.js";
 
 const router = express.Router();
 

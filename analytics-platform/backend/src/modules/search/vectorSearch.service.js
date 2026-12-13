@@ -2,8 +2,8 @@ import fs from "fs";
 import path from "path";
 import zlib from "zlib";
 import { fileURLToPath } from "url";
-import gnnService from "./gnn.service.js";
-import recommendationConfig from "./recommendationConfig.service.js";
+import gnnService from "../gnn/gnn.service.js";
+import recommendationConfig from "../recommendation/recommendationConfig.service.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
