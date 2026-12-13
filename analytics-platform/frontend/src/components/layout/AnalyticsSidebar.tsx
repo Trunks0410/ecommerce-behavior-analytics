@@ -56,7 +56,7 @@ export const AnalyticsSidebar: React.FC<AnalyticsSidebarProps> = ({
   onGoToMainAdmin,
 }) => (
   <>
-    <aside className="hidden lg:flex w-64 shrink-0 bg-[#1E293B] text-white border-r border-slate-800 flex-col">
+    <aside className="hidden lg:flex sticky top-0 h-dvh w-64 shrink-0 bg-[#1E293B] text-white border-r border-slate-800 flex-col">
       <div className="p-5 border-b border-slate-700/70 flex items-center gap-3">
         <div className="w-9 h-9 rounded-xl bg-[#F97316] text-white flex items-center justify-center shadow-xs">
           <BarChart3 size={18} />
@@ -66,7 +66,7 @@ export const AnalyticsSidebar: React.FC<AnalyticsSidebarProps> = ({
           <div className="text-[11px] text-slate-300">Phân tích hành vi &amp; gợi ý</div>
         </div>
       </div>
-      <nav className="p-3 space-y-1 flex-1">
+      <nav className="p-3 space-y-1 flex-1 overflow-y-auto">
         {navItems.map((item) => (
           <button
             key={item.id}
