@@ -1,4 +1,4 @@
-name: 5-Stage CI/CD Pipeline (Checkout -> Build -> Unit Test -> Docker Push -> Post Result)
+name: 6-Stage CI/CD Pipeline (Checkout -> Sonar Scan -> Build -> Unit Test -> Docker Push -> Post Result)
 
 on:
   workflow_dispatch:
@@ -52,12 +52,40 @@ jobs:
           echo "Verified ${TAG_VAL} on main."
 
   # ============================================================================
-  # STAGE 2: Build Production (3 Frontends) & Syntax Check (3 Backends)
+  # STAGE 2: Static Analysis (SonarCloud — sau Checkout, trước Build)
   # ============================================================================
-  build-check:
-    name: Stage 2 - Build & Syntax Check
+  sonar-scan:
+    name: Stage 2 - SonarCloud Static Analysis
     runs-on: ubuntu-latest
     needs: verify-main-tag
+    continue-on-error: true
+    env:
+      HAS_SONAR_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run SonarCloud Scan
+        if: ${{ env.HAS_SONAR_TOKEN == 'true' }}
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
+
+      - name: Skip notice when SONAR_TOKEN is not configured
+        if: ${{ env.HAS_SONAR_TOKEN != 'true' }}
+        run: echo "SONAR_TOKEN chưa được cấu hình trong GitHub Secrets — bỏ qua SonarCloud scan."
+
+  # ============================================================================
+  # STAGE 3: Build Production (3 Frontends) & Syntax Check (3 Backends)
+  # ============================================================================
+  build-check:
+    name: Stage 3 - Build & Syntax Check
+    runs-on: ubuntu-latest
+    needs: sonar-scan
 
     steps:
       - name: Checkout source code
@@ -125,10 +153,10 @@ jobs:
           retention-days: 1
 
   # ============================================================================
-  # STAGE 3: Unit Tests (Chạy trên node:22-alpine đồng bộ 100% với Docker)
+  # STAGE 4: Unit Tests (Chạy trên node:22-alpine đồng bộ 100% với Docker)
   # ============================================================================
   unit-test:
-    name: Stage 3 - Unit Tests (node:22-alpine)
+    name: Stage 4 - Unit Tests (node:22-alpine)
     runs-on: ubuntu-latest
     container: node:22-alpine
     needs: build-check
@@ -177,10 +205,10 @@ jobs:
           npm test
 
   # ============================================================================
-  # STAGE 4: Docker Build & Push (6 Core Services)
+  # STAGE 5: Docker Build & Push (6 Core Services)
   # ============================================================================
   build-and-push:
-    name: Stage 4 - Docker Build & Push (${{ matrix.service }})
+    name: Stage 5 - Docker Build & Push (${{ matrix.service }})
     runs-on: ubuntu-latest
     needs: [verify-main-tag, unit-test]
     strategy:
@@ -241,12 +269,12 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
   # ============================================================================
-  # STAGE 5: Post Result (Tổng hợp kết quả Pipeline lên GitHub Step Summary)
+  # STAGE 6: Post Result (Tổng hợp kết quả Pipeline lên GitHub Step Summary)
   # ============================================================================
   post-result:
-    name: Stage 5 - Post Pipeline Result
+    name: Stage 6 - Post Pipeline Result
     runs-on: ubuntu-latest
-    needs: [verify-main-tag, build-check, unit-test, build-and-push]
+    needs: [verify-main-tag, sonar-scan, build-check, unit-test, build-and-push]
     if: always()
 
     steps:
@@ -259,9 +287,10 @@ jobs:
             echo "| Stage | Status |"
             echo "|---|---|"
             echo "| 1. Checkout & Verify Tag on \`main\` | \`${{ needs.verify-main-tag.result }}\` |"
-            echo "| 2. Build (3 Frontends + 3 Backends Syntax) | \`${{ needs.build-check.result }}\` |"
-            echo "| 3. Unit Tests (Shipment + Analytics Search) | \`${{ needs.unit-test.result }}\` |"
-            echo "| 4. Docker Build & Push (6 Services) | \`${{ needs.build-and-push.result }}\` |"
+            echo "| 2. SonarCloud Static Analysis | \`${{ needs.sonar-scan.result }}\` |"
+            echo "| 3. Build (3 Frontends + 3 Backends Syntax) | \`${{ needs.build-check.result }}\` |"
+            echo "| 4. Unit Tests (Ecommerce + Shipment + Analytics) | \`${{ needs.unit-test.result }}\` |"
+            echo "| 5. Docker Build & Push (6 Services) | \`${{ needs.build-and-push.result }}\` |"
             echo ""
             echo "### Docker Images (\`${{ env.DOCKER_NAMESPACE }}\`)"
             echo "- \`${{ env.DOCKER_NAMESPACE }}/ecommerce-server:${TAG_NAME}\` & \`:latest\`"
