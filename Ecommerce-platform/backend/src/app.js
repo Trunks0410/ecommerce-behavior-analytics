@@ -28,14 +28,16 @@ process.on("unhandledRejection", (reason) => {
   process.exit(1);
 });
 
-// Giới hạn CORS domain cho các phân hệ nội bộ (Ecommerce: 5173, Shipment: 5174, Analytics: 5175)
+// Giới hạn CORS domain cho các phân hệ nội bộ (Ecommerce: 5173, Shipment: 5174, Analytics: 5175, Admin: 5176)
 const defaultAllowedOrigins = [
   'http://localhost:5173',
   'http://localhost:5174',
   'http://localhost:5175',
+  'http://localhost:5176',
   'http://127.0.0.1:5173',
   'http://127.0.0.1:5174',
   'http://127.0.0.1:5175',
+  'http://127.0.0.1:5176',
 ];
 
 const allowedOrigins = process.env.CORS_ORIGIN 
@@ -153,7 +155,7 @@ connectDB()
     await iamService.initDefaultIAM();
 
     // Kiểm tra kết nối tới Search & Analytics Microservice (Port 8088)
-    vectorSearchService.checkServiceHealth();
+    void vectorSearchService.checkServiceHealth();
 
     // Khởi động bộ quản lý cronjob có thể bật/tắt động từ trang Analytics
     if (process.env.DISABLE_IN_APP_CRON !== "true") {

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { getApiBaseUrl } from "@/shared/config/env";
 import {
   Store,
   Check,
@@ -20,7 +21,7 @@ interface ProductTabProps {
   addNotification: (msg: string) => void;
 }
 
-const API_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8088";
+const API_URL = getApiBaseUrl();
 
 export const ProductTab: React.FC<ProductTabProps> = ({ addNotification }) => {
   const [productSubTab, setProductSubTab] = useState("pending"); // "pending" | "active" | "blocked"

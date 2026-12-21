@@ -605,7 +605,7 @@ const returnService = {
     let cashRefundToUser = finalReturnAmount;
     if (isBuyerFault) {
       // Lỗi do người mua -> trừ đi phí ship chiều đi
-      cashRefundToUser = Math.max(0, finalReturnAmount - parseFloat(shopOrder.shipping_fee || 0));
+      cashRefundToUser = Math.max(0, finalReturnAmount - Number.parseFloat(shopOrder.shipping_fee || 0));
     } else {
       // Lỗi do người bán/vận chuyển -> hoàn lại 100% tiền hàng và ship
       cashRefundToUser = finalReturnAmount;
@@ -639,8 +639,8 @@ const returnService = {
         });
         const settingsMap = {};
         settings.forEach(s => settingsMap[s.setting_key] = s.setting_value);
-        const taxRate = parseFloat(settingsMap.tax_rate || "0.25");
-        const gatewayFeeRate = parseFloat(settingsMap.payment_gateway_fee || "1.00");
+        const taxRate = Number.parseFloat(settingsMap.tax_rate || "0.25");
+        const gatewayFeeRate = Number.parseFloat(settingsMap.payment_gateway_fee || "1.00");
 
         const baseAmount = Math.max(0, Number(shopOrder.subtotal) - Number(shopOrder.discount_amount));
         const taxAmount = baseAmount * (taxRate / 100);

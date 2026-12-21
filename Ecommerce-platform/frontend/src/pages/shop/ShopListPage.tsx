@@ -24,7 +24,7 @@ const ShopListPage = () => {
         setLoading(false);
       }
     };
-    fetchShops();
+    void fetchShops();
   }, [keyword]);
 
   if (loading) {

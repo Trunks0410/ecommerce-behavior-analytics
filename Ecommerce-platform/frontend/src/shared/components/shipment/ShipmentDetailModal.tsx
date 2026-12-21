@@ -171,7 +171,7 @@ export const ShipmentDetailModal: React.FC<ShipmentDetailModalProps> = ({
 
   const handleConfirmVendorReturn = () => {
     if (!window.confirm("Xác nhận bạn đã nhận lại kiện hàng hoàn từ UTE Express?")) return;
-    runAction("confirm-return", async () => {
+    void runAction("confirm-return", async () => {
       const res = await shipmentService.confirmVendorReturn(order.id);
       await onRefresh();
       setFeedback({ type: "success", text: res.message || "Đã xác nhận nhận lại hàng hoàn." });
@@ -223,7 +223,7 @@ export const ShipmentDetailModal: React.FC<ShipmentDetailModalProps> = ({
 
   const handleCreateGhnOrder = () => {
     if (!window.confirm(`Xác nhận tạo vận đơn GHN chính thức cho đơn #${order.shop_order_code}?`)) return;
-    runAction("create", async () => {
+    void runAction("create", async () => {
       const res = await shipmentService.createGhnOrder(order.id, { weight, length, width, height });
       setFeedback({
         type: "success",
@@ -271,7 +271,7 @@ export const ShipmentDetailModal: React.FC<ShipmentDetailModalProps> = ({
     if (!window.confirm(`Xác nhận HỦY vận đơn GHN ${trackingNumber}? Thao tác này không thể hoàn tác.`)) {
       return;
     }
-    runAction("cancel", async () => {
+    void runAction("cancel", async () => {
       const res = await shipmentService.cancelGhnOrder(order.id);
       setFeedback({ type: "success", text: res?.message || "Đã hủy vận đơn GHN." });
       await onRefresh();
@@ -280,7 +280,7 @@ export const ShipmentDetailModal: React.FC<ShipmentDetailModalProps> = ({
 
   const handleDeliveryAgain = () => {
     if (!window.confirm(`Xác nhận yêu cầu GHN giao lại đơn hàng ${trackingNumber}?`)) return;
-    runAction("delivery-again", async () => {
+    void runAction("delivery-again", async () => {
       const res = await shipmentService.deliveryAgainGhnOrder(order.id);
       if (res?.data?.detail) setLookupDetail(res.data.detail);
       setFeedback({ type: "success", text: res?.message || "Đã gửi yêu cầu giao lại cho GHN." });
@@ -290,7 +290,7 @@ export const ShipmentDetailModal: React.FC<ShipmentDetailModalProps> = ({
 
   const handleReturnOrder = () => {
     if (!window.confirm(`Xác nhận yêu cầu GHN chuyển hoàn đơn hàng ${trackingNumber} về cửa hàng?`)) return;
-    runAction("return", async () => {
+    void runAction("return", async () => {
       const res = await shipmentService.returnGhnOrder(order.id);
       if (res?.data?.detail) setLookupDetail(res.data.detail);
       setFeedback({ type: "success", text: res?.message || "Đã gửi yêu cầu chuyển hoàn cho GHN." });
@@ -299,7 +299,7 @@ export const ShipmentDetailModal: React.FC<ShipmentDetailModalProps> = ({
   };
 
   const copyText = (val: string) => {
-    navigator.clipboard.writeText(val);
+    void navigator.clipboard.writeText(val);
     setFeedback({ type: "info", text: `Đã sao chép: ${val}` });
   };
 

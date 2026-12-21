@@ -83,7 +83,7 @@ const VoucherCenterPage: React.FC = () => {
         key={v.id}
         className={`p-6 rounded-2xl border border-dashed ${color} transition-all hover:scale-[1.02] cursor-pointer flex flex-col justify-between`}
         onClick={() => {
-          navigator.clipboard.writeText(v.code);
+          void navigator.clipboard.writeText(v.code);
           toast.success(`${t("voucher_copied")} ${v.code}`);
         }}
         title={t("voucher_copy_title")}

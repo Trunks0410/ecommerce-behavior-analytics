@@ -73,7 +73,7 @@ export const NotificationDropdown = ({
       return;
     }
 
-    fetchNotifications();
+    void fetchNotifications();
     const unsubscribe = notificationService.subscribeStream(
       accessToken,
       (incoming) => {

@@ -30,7 +30,7 @@ const VNPayReturn = () => {
       }
     };
 
-    verifyPayment();
+    void verifyPayment();
   }, [searchParams]);
 
   return (

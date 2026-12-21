@@ -37,6 +37,7 @@ import type { RootState } from '@/app/stores/store';
 import useAuth from '@/hooks/useAuth';
 import { NotificationDropdown } from '@/shared/components/layout/NotificationDropdown';
 import { getAvatarUrl, getCurrentLocale } from '@/shared/utils/format';
+import { isAdminPortal, getAnalyticsPortalUrl, getStorefrontUrl } from '@/shared/config/env';
 
 import { UserTab } from './components/UserTab';
 import { VendorTab } from './components/VendorTab';
@@ -144,7 +145,7 @@ export const AdminDashboard = () => {
 
    const handleOpenAnalytics = async () => {
       setShowUserDropdown(false);
-      const analyticsUrl = ((typeof window !== "undefined" && window.__ENV__?.VITE_ANALYTICS_URL) || import.meta.env.VITE_ANALYTICS_URL || 'http://localhost:5175').replace(/\/+$/, '');
+      const analyticsUrl = getAnalyticsPortalUrl();
       const popup = window.open('about:blank', '_blank');
       if (popup) {
          popup.opener = null;
@@ -298,7 +299,7 @@ export const AdminDashboard = () => {
          `}>
             {/* Header thương hiệu */}
             <div className="p-5 border-b border-slate-700/60 flex items-center justify-between">
-               <a href="/admin" className="flex items-center gap-3 group" onClick={() => setIsSidebarOpen(false)}>
+               <a href={isAdminPortal() ? "/" : "/admin"} className="flex items-center gap-3 group" onClick={() => setIsSidebarOpen(false)}>
                   <div className="bg-white rounded-xl px-2 py-1 shadow-xs shrink-0 flex items-center justify-center">
                      <img src="/logo-meemart.png" alt="MeeMart" className="h-7 w-auto object-contain" />
                   </div>
@@ -371,7 +372,7 @@ export const AdminDashboard = () => {
                   <form
                      onSubmit={(e) => {
                         e.preventDefault();
-                        handleAdminLookupOrder();
+                        void handleAdminLookupOrder();
                      }}
                      className="hidden lg:flex items-center relative"
                   >
@@ -386,15 +387,16 @@ export const AdminDashboard = () => {
                   </form>
 
                   {/* Nút xem Website khách hàng */}
-                  <Link
-                     to="/"
+                  <a
+                     href={getStorefrontUrl()}
                      target="_blank"
+                     rel="noopener noreferrer"
                      className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors shadow-2xs"
                   >
                      <Store size={14} className="text-slate-400" />
                      <span>Xem website sàn</span>
                      <ExternalLink size={12} className="text-slate-400" />
-                  </Link>
+                  </a>
 
                   {/* Nút thông báo */}
                   <NotificationDropdown />
@@ -480,7 +482,7 @@ export const AdminDashboard = () => {
                            <div className="p-1.5">
                               <button
                                  type="button"
-                                 onClick={() => handleLogout("/admin/login")}
+                                 onClick={() => handleLogout(isAdminPortal() ? "/login" : "/admin/login")}
                                  className="w-full flex items-center gap-2.5 p-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                               >
                                  <LogOut size={15} />

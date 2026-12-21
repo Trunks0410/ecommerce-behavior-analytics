@@ -37,7 +37,7 @@ export const WaybillDetailModal: React.FC<WaybillDetailModalProps> = ({
   const codAmount = Number(order.final_amount || 0);
 
   const handleCopy = () => {
-    navigator.clipboard?.writeText(trackingNumber);
+    void navigator.clipboard?.writeText(trackingNumber);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

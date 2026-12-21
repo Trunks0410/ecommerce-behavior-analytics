@@ -1,4 +1,5 @@
 import "dotenv/config";
+import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,8 +12,8 @@ export async function seed() {
     throw new Error("The demo seed is disabled in production.");
   }
   await migrate();
-  const password = process.env.DEMO_SHIPPER_PASSWORD || "Shipper@123";
-  const passwordHash = await bcrypt.hash(password, 12);
+  const demoSecret = process.env.DEMO_SHIPPER_PASSWORD || crypto.randomBytes(12).toString("base64url");
+  const passwordHash = await bcrypt.hash(demoSecret, 12);
   const agents = [
     { email: "shipper01@ute-express.local", phone: "0900000001", fullName: "Nguyễn Văn An", serviceAreas: [] },
   ];

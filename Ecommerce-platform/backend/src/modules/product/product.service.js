@@ -92,8 +92,8 @@ const enrichProductRating = async (product) => {
     raw: true,
   });
 
-  const rating_average = ratingData ? parseFloat(ratingData.rating_average || 0) : 0;
-  const review_count = ratingData ? parseInt(ratingData.review_count || 0, 10) : 0;
+  const rating_average = ratingData ? Number.parseFloat(ratingData.rating_average || 0) : 0;
+  const review_count = ratingData ? Number.parseInt(ratingData.review_count || 0, 10) : 0;
 
   if (typeof product.toJSON === "function") {
     const productJson = product.toJSON();
@@ -125,8 +125,8 @@ const enrichProductsRating = async (products) => {
   const ratingMap = {};
   ratings.forEach((r) => {
     ratingMap[r.product_id] = {
-      rating_average: parseFloat(r.rating_average || 0),
-      review_count: parseInt(r.review_count || 0, 10),
+      rating_average: Number.parseFloat(r.rating_average || 0),
+      review_count: Number.parseInt(r.review_count || 0, 10),
     };
   });
 
@@ -192,8 +192,8 @@ const fetchProducts = async (filters, lang = "vi") => {
   // Lọc giá theo effective price (sale_price nếu có, nếu không dùng price)
   if (minPrice || maxPrice) {
     where.price = {};
-    if (minPrice) where.price[Op.gte] = parseFloat(minPrice);
-    if (maxPrice) where.price[Op.lte] = parseFloat(maxPrice);
+    if (minPrice) where.price[Op.gte] = Number.parseFloat(minPrice);
+    if (maxPrice) where.price[Op.lte] = Number.parseFloat(maxPrice);
   }
 
   // 2. Xây dựng include (JOIN) động
@@ -257,11 +257,16 @@ const fetchProducts = async (filters, lang = "vi") => {
     });
   }
 
-  // 3. Xác định ORDER BY
+  // 3. Xác định ORDER BY (dùng Sequelize.fn + lọc số nguyên dương để tránh SQL Injection S3649)
+  const safeVectorRankedIds = Array.isArray(vectorRankedIds)
+    ? vectorRankedIds.map((id) => Number.parseInt(String(id), 10)).filter((id) => Number.isInteger(id) && id > 0)
+    : [];
+  const vectorFieldOrder = safeVectorRankedIds.length > 0
+    ? [Sequelize.fn("FIELD", Sequelize.col("Product.id"), ...safeVectorRankedIds)]
+    : [["created_at", "DESC"]];
+
   const orderMap = {
-    relevance: vectorRankedIds && vectorRankedIds.length > 0
-      ? [Sequelize.literal(`FIELD(\`Product\`.\`id\`, ${vectorRankedIds.join(",")})`)]
-      : [["created_at", "DESC"]],
+    relevance: vectorFieldOrder,
     price_asc: [["price", "ASC"]],
     price_desc: [["price", "DESC"]],
     newest: [["created_at", "DESC"]],
@@ -271,11 +276,7 @@ const fetchProducts = async (filters, lang = "vi") => {
 
   let order = orderMap[sortBy];
   if (!order) {
-    if (vectorRankedIds && vectorRankedIds.length > 0) {
-      order = [Sequelize.literal(`FIELD(\`Product\`.\`id\`, ${vectorRankedIds.join(",")})`)];
-    } else {
-      order = [["created_at", "DESC"]];
-    }
+    order = vectorFieldOrder;
   }
 
   //4. Phân trang
@@ -287,7 +288,7 @@ const fetchProducts = async (filters, lang = "vi") => {
       where,
       include,
       order,
-      limit: parseInt(limit),
+      limit: Number.parseInt(limit),
       offset,
       distinct: true,
     });
@@ -313,7 +314,7 @@ const fetchProducts = async (filters, lang = "vi") => {
     return {
       total: count,
       totalPages: Math.ceil(count / limit),
-      currentPage: parseInt(page),
+      currentPage: Number.parseInt(page),
       products: translatedProducts,
     };
   } catch (error) {
@@ -356,8 +357,8 @@ const fetchProductBySlug = async (slug, lang = "vi") => {
     raw: true
   });
 
-  const review_count = parseInt(reviewStats?.review_count || 0, 10);
-  const rating_average = parseFloat(reviewStats?.rating_average || 0);
+  const review_count = Number.parseInt(reviewStats?.review_count || 0, 10);
+  const rating_average = Number.parseFloat(reviewStats?.rating_average || 0);
 
   const productData = { ...product.toJSON(), totalStock, review_count, rating_average };
   const [translatedProduct] = await enrichProductsTranslation([productData], lang);
@@ -371,10 +372,13 @@ const fetchSimilarProducts = async (categoryId, excludeProductId, limit = 6, lan
   // Ưu tiên lấy sản phẩm tương tự theo Cosine Vector Similarity (nếu có)
   if (vectorSearchService.isReady() && excludeProductId) {
     const similarVectorIds = await vectorSearchService.getSimilarProductIds(excludeProductId, limit);
-    if (similarVectorIds && similarVectorIds.length > 0) {
+    const safeSimilarIds = Array.isArray(similarVectorIds)
+      ? similarVectorIds.map((id) => Number.parseInt(String(id), 10)).filter((id) => Number.isInteger(id) && id > 0)
+      : [];
+    if (safeSimilarIds.length > 0) {
       const vectorProducts = await db.Product.findAll({
         where: {
-          id: { [Op.in]: similarVectorIds },
+          id: { [Op.in]: safeSimilarIds },
           approval_status: "APPROVED",
         },
         include: [
@@ -390,7 +394,7 @@ const fetchSimilarProducts = async (categoryId, excludeProductId, limit = 6, lan
             required: false,
           },
         ],
-        order: [Sequelize.literal(`FIELD(\`Product\`.\`id\`, ${similarVectorIds.join(",")})`)],
+        order: [Sequelize.fn("FIELD", Sequelize.col("Product.id"), ...safeSimilarIds)],
         limit,
       });
 
@@ -737,12 +741,12 @@ const getRecommendedProducts = async (userId, viewedIdsParam, limit = 10, lang =
   const signalWeights = {};
 
   if (Array.isArray(viewedIdsParam) && viewedIdsParam.length > 0) {
-    browserViewedIds = viewedIdsParam.map(Number).filter((n) => !isNaN(n) && n > 0);
+    browserViewedIds = viewedIdsParam.map(Number).filter((n) => !Number.isNaN(n) && n > 0);
   } else if (typeof viewedIdsParam === "string" && viewedIdsParam.trim()) {
     browserViewedIds = viewedIdsParam
       .split(",")
       .map((s) => Number(s.trim()))
-      .filter((n) => !isNaN(n) && n > 0);
+      .filter((n) => !Number.isNaN(n) && n > 0);
   }
 
   // Đọc trực tiếp RAM buffer hiện tại để trang chủ cập nhật tức thì không phải đợi 5 phút
@@ -824,12 +828,12 @@ const getRecommendedProducts = async (userId, viewedIdsParam, limit = 10, lang =
     const wishlistIds = wishlists.map((w) => Number(w.product_id));
     cartProductIds = cartItems
       .map((c) => Number(c.variant?.product_id))
-      .filter((id) => !isNaN(id) && id > 0);
+      .filter((id) => !Number.isNaN(id) && id > 0);
     purchasedIds = Array.from(
       new Set(
         orderItems
           .map((oi) => Number(oi.variant?.product_id))
-          .filter((id) => !isNaN(id) && id > 0)
+          .filter((id) => !Number.isNaN(id) && id > 0)
       )
     );
 
@@ -902,34 +906,39 @@ const getRecommendedProducts = async (userId, viewedIdsParam, limit = 10, lang =
       signalWeights
     );
     if (recommendedIds && recommendedIds.length > 0) {
-      const products = await db.Product.findAll({
-        where: {
-          id: { [Op.in]: recommendedIds },
-          approval_status: "APPROVED",
-        },
-        include: [
-          {
-            model: db.Category,
-            as: "category",
-            attributes: ["id", "name", "slug"],
-          },
-          {
-            model: db.ProductImage,
-            as: "images",
-            where: { is_primary: true },
-            required: false,
-            separate: true,
-          },
-          {
-            model: db.Shop,
-            as: "shop",
-            attributes: ["id", "shop_name", "status", "rating", "shop_logo"],
-            required: false,
-          },
-        ],
-        order: [Sequelize.literal(`FIELD(\`Product\`.\`id\`, ${recommendedIds.join(",")})`)],
-        limit: overFetchLimit,
-      });
+      const safeRecommendedIds = recommendedIds
+        .map((id) => Number.parseInt(String(id), 10))
+        .filter((id) => Number.isInteger(id) && id > 0);
+      const products = safeRecommendedIds.length > 0
+        ? await db.Product.findAll({
+            where: {
+              id: { [Op.in]: safeRecommendedIds },
+              approval_status: "APPROVED",
+            },
+            include: [
+              {
+                model: db.Category,
+                as: "category",
+                attributes: ["id", "name", "slug"],
+              },
+              {
+                model: db.ProductImage,
+                as: "images",
+                where: { is_primary: true },
+                required: false,
+                separate: true,
+              },
+              {
+                model: db.Shop,
+                as: "shop",
+                attributes: ["id", "shop_name", "status", "rating", "shop_logo"],
+                required: false,
+              },
+            ],
+            order: [Sequelize.fn("FIELD", Sequelize.col("Product.id"), ...safeRecommendedIds)],
+            limit: overFetchLimit,
+          })
+        : [];
       if (products.length > 0) {
         const interleaved = interleaveProductsByCategory(products, parsedLimit);
         const rated = await enrichProductsRating(interleaved);
@@ -946,7 +955,7 @@ const getRecommendedProducts = async (userId, viewedIdsParam, limit = 10, lang =
 const normalizeFiltersKey = (filters) => {
   if (!filters || typeof filters !== "object") return "";
   return Object.keys(filters)
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .filter((k) => filters[k] !== undefined && filters[k] !== "")
     .map((k) => `${k}=${filters[k]}`)
     .join("&");
@@ -1081,18 +1090,11 @@ const fetchProductSuggestions = async (rawQuery, limit = 6, lang = "vi") => {
     return { products: [], total: 0 };
   }
 
-  const parsedLimit = Math.min(12, Math.max(1, parseInt(limit, 10) || 6));
-  const { cleanLower, normalized, expandedTerms, translatedTerms } = expandQueryTerms(clean);
+  const parsedLimit = Math.min(12, Math.max(1, Number.parseInt(limit, 10) || 6));
 
-  // Tầng 1: Ưu tiên gọi Vector Search (Qwen3-VL /embed + Reranker) qua Analytics Service
-  const candidateMap = new Map();
-  let totalMatched = 0;
-
+  // Đồng bộ 100% với trang kết quả (fetchProducts): cùng gọi analyze-server (limit=40) và giữ nguyên thứ tự xếp hạng
   try {
-    const semanticIds = await vectorSearchService.searchProductsBySemantic(
-      clean,
-      Math.max(parsedLimit * 3, 18)
-    );
+    const semanticIds = await vectorSearchService.searchProductsBySemantic(clean, 40);
     if (Array.isArray(semanticIds) && semanticIds.length > 0) {
       const semanticProducts = await db.Product.findAll({
         where: {
@@ -1112,94 +1114,60 @@ const fetchProductSuggestions = async (rawQuery, limit = 6, lang = "vi") => {
         ],
       });
       const rankMap = new Map(semanticIds.map((id, idx) => [Number(id), idx]));
-      semanticProducts
-        .sort((a, b) => (rankMap.get(Number(a.id)) ?? 999999) - (rankMap.get(Number(b.id)) ?? 999999))
-        .forEach((p) => candidateMap.set(Number(p.id), { prod: p, semanticRank: rankMap.get(Number(p.id)) ?? 999 }));
-      totalMatched = semanticProducts.length;
+      semanticProducts.sort(
+        (a, b) => (rankMap.get(Number(a.id)) ?? 999999) - (rankMap.get(Number(b.id)) ?? 999999)
+      );
+
+      const topItems = semanticProducts.slice(0, parsedLimit);
+      const translated = await enrichProductsTranslation(topItems, lang);
+      return {
+        products: translated,
+        total: semanticProducts.length,
+      };
     }
   } catch (err) {
     console.warn("⚠️ [SUGGEST] Semantic vector search fallback:", err.message);
   }
 
-  // Tầng 2: Bổ sung / Dự phòng SQL LIKE có hậu kiểm chống khớp nhầm dấu MySQL (ví dụ "tủ" != "Artum"/"Latitude")
-  if (candidateMap.size < parsedLimit) {
-    const rawTokens = cleanLower.split(/\s+/).filter((t) => t.length >= 2);
-    const orConditions = [];
-    for (const term of expandedTerms) {
-      orConditions.push({ name: { [Op.like]: `%${term}%` } });
-    }
-    if (rawTokens.length > 1) {
-      orConditions.push({
-        [Op.and]: rawTokens.map((token) => ({
-          name: { [Op.like]: `%${token}%` },
-        })),
-      });
-    }
-
-    const sqlCandidates = await db.Product.findAll({
-      where: {
-        approval_status: "APPROVED",
-        [Op.or]: orConditions,
-      },
-      attributes: ["id", "name", "slug", "price", "sale_price", "sold_count"],
-      include: [
-        {
-          model: db.ProductImage,
-          as: "images",
-          attributes: ["image_url"],
-          where: { is_primary: true },
-          required: false,
-          separate: true,
-        },
-      ],
-      limit: 40,
-      order: [["sold_count", "DESC"], ["id", "DESC"]],
+  // Dự phòng SQL LIKE chỉ khi analyze-server không khả dụng hoặc không trả kết quả
+  const { cleanLower, normalized, expandedTerms, translatedTerms } = expandQueryTerms(clean);
+  const rawTokens = cleanLower.split(/\s+/).filter((t) => t.length >= 2);
+  const orConditions = expandedTerms.map((term) => ({ name: { [Op.like]: `%${term}%` } }));
+  if (rawTokens.length > 1) {
+    orConditions.push({
+      [Op.and]: rawTokens.map((token) => ({ name: { [Op.like]: `%${token}%` } })),
     });
-
-    const verifiedSql = sqlCandidates.filter((prod) =>
-      hasAccentSafeKeywordMatch(prod.name, cleanLower, normalized, translatedTerms)
-    );
-
-    verifiedSql.forEach((prod) => {
-      if (!candidateMap.has(Number(prod.id))) {
-        candidateMap.set(Number(prod.id), { prod, semanticRank: null });
-      }
-    });
-    totalMatched = Math.max(totalMatched, candidateMap.size);
   }
 
-  const rawTokens = cleanLower.split(/\s+/).filter((t) => t.length >= 2);
-  const scored = Array.from(candidateMap.values())
-    .map(({ prod, semanticRank }) => {
-      const nameLower = String(prod.name || "").toLowerCase();
-      let score = semanticRank !== null ? Math.max(60, 150 - semanticRank * 4) : 0;
+  const sqlCandidates = await db.Product.findAll({
+    where: {
+      approval_status: "APPROVED",
+      [Op.or]: orConditions,
+    },
+    attributes: ["id", "name", "slug", "price", "sale_price", "sold_count"],
+    include: [
+      {
+        model: db.ProductImage,
+        as: "images",
+        attributes: ["image_url"],
+        where: { is_primary: true },
+        required: false,
+        separate: true,
+      },
+    ],
+    limit: 40,
+    order: [["sold_count", "DESC"], ["id", "DESC"]],
+  });
 
-      if (nameLower.startsWith(cleanLower)) score += 120;
-      else if (hasAccentSafeKeywordMatch(prod.name, cleanLower, normalized, translatedTerms)) score += 85;
-
-      let matchedTokens = 0;
-      for (const token of rawTokens) {
-        if (hasWordBoundaryMatch(nameLower, token)) matchedTokens++;
-      }
-      score += matchedTokens * 20;
-
-      for (const term of translatedTerms) {
-        if (hasWordBoundaryMatch(nameLower, term)) {
-          score += 40;
-          break;
-        }
-      }
-      score += Math.min(15, Number(prod.sold_count || 0) / 20);
-      return { prod, score };
-    })
-    .sort((a, b) => b.score - a.score);
-
-  const topItems = scored.slice(0, parsedLimit).map((item) => item.prod);
+  const verifiedSql = sqlCandidates.filter((prod) =>
+    hasAccentSafeKeywordMatch(prod.name, cleanLower, normalized, translatedTerms)
+  );
+  const topItems = verifiedSql.slice(0, parsedLimit);
   const translated = await enrichProductsTranslation(topItems, lang);
 
   return {
     products: translated,
-    total: totalMatched,
+    total: verifiedSql.length,
   };
 };
 
@@ -1207,14 +1175,30 @@ const getProductSuggestions = (q, limit = 6, lang = "vi") => {
   const clean = String(q || "").trim();
   if (clean.length < 2) return Promise.resolve({ products: [], total: 0 });
   return getOrSetCache(
-    `products:suggest:v2:${lang}:${limit}:${clean.toLowerCase()}`,
+    `products:suggest:v3:${lang}:${limit}:${clean.toLowerCase()}`,
     () => fetchProductSuggestions(clean, limit, lang),
     60
   );
 };
 
-const getProducts = (filters = {}, lang = "vi") =>
-  getOrSetCache(`products:list:v2:${lang}:${normalizeFiltersKey(filters)}`, () => fetchProducts(filters, lang), 300);
+const getProducts = async (filters = {}, lang = "vi") => {
+  const result = await getOrSetCache(
+    `products:list:v3:${lang}:${normalizeFiltersKey(filters)}`,
+    () => fetchProducts(filters, lang),
+    300
+  );
+  const keyword = filters.keyword || filters.search;
+  const page = Number(filters.page) || 1;
+  if (keyword && String(keyword).trim().length >= 2 && page === 1) {
+    recordSearchLog({
+      userId: filters.userId || null,
+      query: keyword,
+      products: result?.products || [],
+      totalCount: result?.total ?? 0,
+    }).catch(() => {});
+  }
+  return result;
+};
 
 const getFeaturedProducts = (limit = 10, lang = "vi") =>
   getOrSetCache(`products:featured:${limit}:${lang}`, () => fetchFeaturedProducts(limit, lang), 900);

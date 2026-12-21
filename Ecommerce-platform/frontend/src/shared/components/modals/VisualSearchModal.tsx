@@ -74,7 +74,7 @@ export const VisualSearchModal: React.FC<VisualSearchModalProps> = ({ isOpen, on
         if (items[i].type.indexOf("image") !== -1) {
           const file = items[i].getAsFile();
           if (file) {
-            processSelectedImage(file);
+            void processSelectedImage(file);
             break;
           }
         }
@@ -292,7 +292,7 @@ export const VisualSearchModal: React.FC<VisualSearchModalProps> = ({ isOpen, on
   // Chọn ảnh từ tệp tin thiết bị
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      processSelectedImage(e.target.files[0]);
+      void processSelectedImage(e.target.files[0]);
     }
   };
 
@@ -311,7 +311,7 @@ export const VisualSearchModal: React.FC<VisualSearchModalProps> = ({ isOpen, on
     e.preventDefault();
     setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      processSelectedImage(e.dataTransfer.files[0]);
+      void processSelectedImage(e.dataTransfer.files[0]);
     }
   };
 
@@ -344,7 +344,7 @@ export const VisualSearchModal: React.FC<VisualSearchModalProps> = ({ isOpen, on
       ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
       canvas.toBlob((blob) => {
         if (blob) {
-          processSelectedImage(blob);
+          void processSelectedImage(blob);
         }
       }, "image/jpeg", 0.95);
     }

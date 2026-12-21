@@ -232,7 +232,7 @@ const HomePage = () => {
   const [copiedVoucher, setCopiedVoucher] = useState(false);
 
   const handleCopyVoucher = async () => {
-    navigator.clipboard?.writeText("MEEMART50K");
+    void navigator.clipboard?.writeText("MEEMART50K");
     if (!isAuthenticated) {
       alert("Vui lòng đăng nhập để lưu mã MEEMART50K vào Ví Voucher!");
       navigate("/auth/login");

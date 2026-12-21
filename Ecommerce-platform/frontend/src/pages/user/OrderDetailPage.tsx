@@ -1,4 +1,5 @@
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { getApiBaseUrl } from '@/shared/config/env';
 import { useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -441,7 +442,7 @@ const OrderDetailPage = () => {
 
     const handleCopyTracking = () => {
       if (!shipment?.tracking_number) return;
-      navigator.clipboard.writeText(shipment.tracking_number);
+      void navigator.clipboard.writeText(shipment.tracking_number);
       setCopiedTracking(true);
       setTimeout(() => setCopiedTracking(false), 2000);
     };
@@ -910,7 +911,7 @@ const OrderDetailPage = () => {
                   rawImageUrl.startsWith("http") ||
                   rawImageUrl.startsWith("data:")
                     ? rawImageUrl
-                    : `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8088"}${rawImageUrl}`;
+                    : `${getApiBaseUrl()}${rawImageUrl}`;
                 const navigateProductId =
                   product?.slug ||
                   product?.id ||
@@ -1114,7 +1115,7 @@ const OrderDetailPage = () => {
                 const finalImgUrl =
                   rawImg.startsWith("http") || rawImg.startsWith("data:")
                     ? rawImg
-                    : `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8088"}${rawImg}`;
+                    : `${getApiBaseUrl()}${rawImg}`;
                 const color =
                   selectedProductToReview.color ||
                   selectedProductToReview.variant_color;

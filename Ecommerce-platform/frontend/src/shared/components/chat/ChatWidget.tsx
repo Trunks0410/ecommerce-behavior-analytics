@@ -94,8 +94,8 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
       const linkUrl = match[2];
       
       // Nếu là link sản phẩm trên sàn, dùng react-router navigate chuyển trang không reload
-      const localProductPrefix = "http://localhost:5173/products/";
-      const isLocalProduct = linkUrl.startsWith(localProductPrefix);
+      const productPathMatch = linkUrl.match(/^https?:\/\/[^/]+\/products\/(.+)$/i);
+      const isLocalProduct = Boolean(productPathMatch);
 
       parts.push(
         <a
@@ -105,10 +105,9 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
           rel="noopener noreferrer"
           className="underline font-bold text-blue-500 hover:text-blue-700 hover:underline cursor-pointer break-all"
           onClick={(e) => {
-            if (isLocalProduct) {
+            if (isLocalProduct && productPathMatch) {
               e.preventDefault();
-              const productId = linkUrl.substring(localProductPrefix.length);
-              navigate(`/products/${productId}`);
+              navigate(`/products/${productPathMatch[1]}`);
             }
           }}
         >
@@ -197,7 +196,7 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
       }
     };
 
-    fetchUnreadCount();
+    void fetchUnreadCount();
     const interval = setInterval(fetchUnreadCount, 5000);
     return () => clearInterval(interval);
   }, [isAuthenticated, isOpen]);
@@ -219,7 +218,7 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
       }
     };
 
-    fetchConversations();
+    void fetchConversations();
     const interval = setInterval(fetchConversations, 5000);
     return () => clearInterval(interval);
   }, [isAuthenticated, isOpen, isMinimized, view, activeShop]);
@@ -276,7 +275,7 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
       }
     };
 
-    fetchChatHistory();
+    void fetchChatHistory();
     const interval = setInterval(fetchChatHistory, 3000);
     return () => clearInterval(interval);
   }, [isAuthenticated, isOpen, isMinimized, view, activeShop]);
@@ -401,7 +400,7 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
       setView("list");
       return;
     }
-    sendAiMessage(suggestion);
+    void sendAiMessage(suggestion);
   };
 
   const handleSend = async (e: React.FormEvent) => {
@@ -443,7 +442,7 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
 
   const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
-      handleSend(e);
+      void handleSend(e);
     }
   };
 
@@ -910,7 +909,7 @@ Anh/chị có thể bấm nhanh các gợi ý bên dưới hoặc nhắn trực 
                                           <button
                                             type="button"
                                             onClick={() => {
-                                              navigator.clipboard.writeText(voucher.code);
+                                              void navigator.clipboard.writeText(voucher.code);
                                               setCopiedVoucher(voucher.code);
                                               setTimeout(() => setCopiedVoucher(null), 2000);
                                             }}

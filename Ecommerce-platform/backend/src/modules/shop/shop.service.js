@@ -503,7 +503,7 @@ const getShopStatistics = async (shopId, range = "7d") => {
   completedReturns.forEach(req => {
     let reqTotal = 0;
     req.items.forEach(item => {
-      reqTotal += parseFloat(item.quantity * item.orderItem.unit_price || 0);
+      reqTotal += Number.parseFloat(item.quantity * item.orderItem.unit_price || 0);
     });
     returnedAmountByOrder[req.shop_order_id] = reqTotal;
   });
@@ -536,7 +536,7 @@ const getShopStatistics = async (shopId, range = "7d") => {
     for (const item of orderItems) {
       const itemDate = new Date(item.shopOrder.created_at);
       if (itemDate >= startDate && itemDate <= endDate) {
-        total += parseFloat(item.unit_price * item.quantity || 0);
+        total += Number.parseFloat(item.unit_price * item.quantity || 0);
         matchedOrders.add(item.shop_order_id);
       }
     }
@@ -553,7 +553,7 @@ const getShopStatistics = async (shopId, range = "7d") => {
     const matchedOrders = new Set();
     for (const item of orderItems) {
       if (allowedStatuses.includes(item.shopOrder.status)) {
-        total += parseFloat(item.unit_price * item.quantity || 0);
+        total += Number.parseFloat(item.unit_price * item.quantity || 0);
         matchedOrders.add(item.shop_order_id);
       }
     }
@@ -637,7 +637,7 @@ const getShopStatistics = async (shopId, range = "7d") => {
     where: { shop_id: shopId, status: "COMPLETED" }
   }) || 0;
 
-  const availableBalance = parseFloat(wallet.balance || 0);
+  const availableBalance = Number.parseFloat(wallet.balance || 0);
 
   // Thống kê danh sách việc cần làm (To-Do List) trực tiếp từ DB (tối ưu bằng SQL đếm trực tiếp)
   const [
@@ -755,7 +755,7 @@ const getShopStatistics = async (shopId, range = "7d") => {
       : null;
 
   return {
-    revenue: parseFloat(wallet.total_earned || 0),
+    revenue: Number.parseFloat(wallet.total_earned || 0),
     deliveredRevenue,
     estimatedPendingRevenue,
     todayRevenue,
@@ -767,9 +767,9 @@ const getShopStatistics = async (shopId, range = "7d") => {
     previousPeriodRevenue,
     periodChangePct,
     previousPeriodAvgDaily,
-    pendingBalance: parseFloat(wallet.pending_balance || 0),
+    pendingBalance: Number.parseFloat(wallet.pending_balance || 0),
     availableBalance: availableBalance,
-    withdrawnAmount: parseFloat(approvedWithdrawals || 0),
+    withdrawnAmount: Number.parseFloat(approvedWithdrawals || 0),
     netRevenue: availableBalance,
     ordersCount: orderIds.size,
     productsCount,
@@ -1297,8 +1297,8 @@ const replyToReview = async (shopId, reviewId, vendorReply) => {
 const requestWithdrawal = async (shopId, withdrawData) => {
   const { amount, bank_name, account_number, account_name, note } = withdrawData;
   const normalizedNote = note ? String(note).trim() || null : null;
-  const amt = parseFloat(amount);
-  if (isNaN(amt) || amt <= 0) throw new Error("Số tiền rút không hợp lệ");
+  const amt = Number.parseFloat(amount);
+  if (Number.isNaN(amt) || amt <= 0) throw new Error("Số tiền rút không hợp lệ");
   if (amt < 100000) throw new Error("Số tiền rút tối thiểu là 100.000 VNĐ");
   if (!bank_name || !account_number || !account_name) throw new Error("Thiếu thông tin ngân hàng");
 
@@ -1317,7 +1317,7 @@ const requestWithdrawal = async (shopId, withdrawData) => {
     defaults: { balance: 0, pending_balance: 0, total_earned: 0 }
   });
 
-  const availableBalance = parseFloat(wallet.balance || 0);
+  const availableBalance = Number.parseFloat(wallet.balance || 0);
   if (amt > availableBalance) {
     throw new Error("Số dư khả dụng không đủ để thực hiện giao dịch này");
   }
@@ -1419,15 +1419,15 @@ const getShopProducts = async (shopId, options = {}) => {
       },
     ],
     order: [["created_at", "DESC"]],
-    limit: parseInt(limit),
-    offset: parseInt(offset),
+    limit: Number.parseInt(limit),
+    offset: Number.parseInt(offset),
     distinct: true,
   });
 
   return {
     total: count,
     totalPages: Math.ceil(count / limit),
-    currentPage: parseInt(page),
+    currentPage: Number.parseInt(page),
     products: rows,
   };
 };
@@ -1461,8 +1461,8 @@ const getAllShops = async (search = "", page = 1, limit = 10) => {
     order: [
       ["rating", "DESC"],
     ],
-    limit: parseInt(limit),
-    offset: parseInt(offset),
+    limit: Number.parseInt(limit),
+    offset: Number.parseInt(offset),
   });
 
   const shopIds = rows.map((s) => s.id);
@@ -1493,7 +1493,7 @@ const getAllShops = async (search = "", page = 1, limit = 10) => {
   return {
     total: count,
     totalPages: Math.ceil(count / limit),
-    currentPage: parseInt(page),
+    currentPage: Number.parseInt(page),
     shops: shopsWithFollowers,
   };
 };

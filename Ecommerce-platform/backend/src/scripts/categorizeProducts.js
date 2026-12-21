@@ -194,7 +194,7 @@ async function run() {
       for (let i = 0; i < ids.length; i += 500) {
         const chunk = ids.slice(i, i + 500);
         await db.Product.update(
-          { category_id: parseInt(catId) },
+          { category_id: Number.parseInt(catId) },
           { where: { id: { [db.Sequelize.Op.in]: chunk } } }
         );
       }

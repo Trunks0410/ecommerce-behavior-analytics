@@ -60,7 +60,7 @@ export const ProductApprovalTab: React.FC<ProductApprovalTabProps> = ({ showToas
   };
 
   useEffect(() => {
-    fetchProducts();
+    void fetchProducts();
   }, []);
 
   const counts = useMemo(() => {

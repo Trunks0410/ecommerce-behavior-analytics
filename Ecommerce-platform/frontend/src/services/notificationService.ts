@@ -119,7 +119,7 @@ export const notificationService = {
       }
     };
 
-    connect();
+    void connect();
 
     return () => {
       closed = true;

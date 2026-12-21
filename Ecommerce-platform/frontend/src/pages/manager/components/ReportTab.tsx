@@ -237,7 +237,7 @@ export const ReportTab = () => {
                         subTab === 'slow_sellers' ? slowMonth : catMonth
                      }
                      onChange={(e) => {
-                        const val = parseInt(e.target.value);
+                        const val = Number.parseInt(e.target.value);
                         if (subTab === 'shops') setShopMonth(val);
                         else if (subTab === 'best_sellers') setBestMonth(val);
                         else if (subTab === 'slow_sellers') setSlowMonth(val);
@@ -259,7 +259,7 @@ export const ReportTab = () => {
                         subTab === 'slow_sellers' ? slowYear : catYear
                      }
                      onChange={(e) => {
-                        const val = parseInt(e.target.value);
+                        const val = Number.parseInt(e.target.value);
                         if (subTab === 'shops') setShopYear(val);
                         else if (subTab === 'best_sellers') setBestYear(val);
                         else if (subTab === 'slow_sellers') setSlowYear(val);

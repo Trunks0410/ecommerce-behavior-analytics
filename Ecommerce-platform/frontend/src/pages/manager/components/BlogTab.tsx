@@ -439,7 +439,7 @@ export const BlogTab: React.FC<BlogTabProps> = ({ addNotification }) => {
                                   className="hidden"
                                   onChange={(e) => {
                                     if (e.target.files?.[0]) {
-                                      handleBlockImageChange(block.id, e.target.files[0]);
+                                      void handleBlockImageChange(block.id, e.target.files[0]);
                                     }
                                   }}
                                   disabled={uploadingBlockId === block.id}

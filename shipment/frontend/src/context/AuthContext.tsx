@@ -13,6 +13,25 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const sanitizeShipperUser = (raw: ShipperUser): ShipperUser => ({
+  id: Number(raw.id),
+  email: String(raw.email ?? ""),
+  phone: String(raw.phone ?? ""),
+  role: String(raw.role ?? "SHIPPER"),
+  full_name: String(raw.full_name ?? ""),
+  ...(raw.avatar_url ? { avatar_url: String(raw.avatar_url) } : {}),
+  ...(raw.date_of_birth ? { date_of_birth: String(raw.date_of_birth) } : {}),
+  ...(raw.gender ? { gender: String(raw.gender) } : {}),
+  ...(Array.isArray(raw.operating_areas)
+    ? { operating_areas: raw.operating_areas.map((a) => String(a)) }
+    : {}),
+  ...(raw.availability ? { availability: raw.availability } : {}),
+  ...(typeof raw.rating === "number" ? { rating: raw.rating } : {}),
+  ...(typeof raw.completed_deliveries === "number"
+    ? { completed_deliveries: raw.completed_deliveries }
+    : {}),
+});
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<ShipperUser | null>(() => {
     const saved = localStorage.getItem("shipper_user");
@@ -27,8 +46,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!token) return;
     try {
       const profile = await shipperApi.getProfile();
-      setUser(profile);
-      localStorage.setItem("shipper_user", JSON.stringify(profile));
+      const safeProfile = sanitizeShipperUser(profile);
+      setUser(safeProfile);
+      localStorage.setItem("shipper_user", JSON.stringify(safeProfile));
     } catch (error) {
       console.error("Failed to refresh shipper profile", error);
     }
@@ -36,7 +56,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     if (token) {
-      refreshProfile().finally(() => setLoading(false));
+      void refreshProfile().finally(() => setLoading(false));
     } else {
       setLoading(false);
     }

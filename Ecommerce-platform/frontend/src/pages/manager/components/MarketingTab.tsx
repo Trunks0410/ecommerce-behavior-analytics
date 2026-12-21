@@ -51,7 +51,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
     }
 
     const dVal = Number(newVoucher.discount_value);
-    if (isNaN(dVal) || dVal <= 0) {
+    if (Number.isNaN(dVal) || dVal <= 0) {
       alert("Mức giảm giá phải lớn hơn 0!");
       return;
     }
@@ -62,7 +62,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
     }
 
     const minOrder = Number(newVoucher.min_order_amount || 0);
-    if (isNaN(minOrder) || minOrder < 0) {
+    if (Number.isNaN(minOrder) || minOrder < 0) {
       alert("Đơn tối thiểu không hợp lệ!");
       return;
     }
@@ -75,7 +75,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
     let limit: number | null = null;
     if (newVoucher.usage_limit) {
       limit = Number(newVoucher.usage_limit);
-      if (isNaN(limit) || limit <= 0) {
+      if (Number.isNaN(limit) || limit <= 0) {
         alert("Giới hạn lượt dùng phải lớn hơn 0!");
         return;
       }
@@ -84,7 +84,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
     let maxDisc: number | null = null;
     if (newVoucher.discount_type === "PERCENT" && newVoucher.max_discount) {
       maxDisc = Number(newVoucher.max_discount);
-      if (isNaN(maxDisc) || maxDisc < 0) {
+      if (Number.isNaN(maxDisc) || maxDisc < 0) {
         alert("Mức giảm tối đa không hợp lệ!");
         return;
       }
@@ -98,7 +98,7 @@ export const MarketingTab: React.FC<MarketingTabProps> = ({ addNotification }) =
     const sDate = new Date(newVoucher.start_date);
     const eDate = new Date(newVoucher.end_date);
 
-    if (isNaN(sDate.getTime()) || isNaN(eDate.getTime())) {
+    if (Number.isNaN(sDate.getTime()) || Number.isNaN(eDate.getTime())) {
       alert("Ngày bắt đầu hoặc kết thúc không đúng định dạng!");
       return;
     }

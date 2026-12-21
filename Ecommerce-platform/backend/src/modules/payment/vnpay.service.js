@@ -12,7 +12,7 @@ const sortObject = (obj) => {
       str.push(encodeURIComponent(key));
     }
   }
-  str.sort();
+  str.sort((a, b) => a.localeCompare(b));
   for (key = 0; key < str.length; key++) {
     sorted[str[key]] = encodeURIComponent(obj[str[key]]).replace(/%20/g, "+");
   }

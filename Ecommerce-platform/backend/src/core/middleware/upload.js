@@ -29,10 +29,15 @@ const chatStorage = new CloudinaryStorage({
   },
 });
 
-const upload = multer({ storage: storage });
-const uploadChatAttachment = multer({ 
+const MAX_UPLOAD_SIZE_BYTES = 8 * 1024 * 1024; // Giới hạn 8MB (chuẩn an toàn Sonar S5693)
+
+const upload = multer({
+  storage: storage,
+  limits: { fileSize: MAX_UPLOAD_SIZE_BYTES },
+});
+const uploadChatAttachment = multer({
   storage: chatStorage,
-  limits: { fileSize: 10 * 1024 * 1024 } // Giới hạn 10MB
+  limits: { fileSize: MAX_UPLOAD_SIZE_BYTES },
 });
 
 export { uploadChatAttachment };

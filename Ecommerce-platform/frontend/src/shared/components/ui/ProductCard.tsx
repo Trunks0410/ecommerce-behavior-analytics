@@ -1,6 +1,7 @@
 import { Star, Plus, Minus, X, ShoppingCart, Loader2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { formatPrice } from "@/shared/utils/format";
+import { getApiBaseUrl } from "@/shared/config/env";
 import { useState, useEffect } from "react";
 import { useProductDetail } from "@/hooks/useProducts";
 import { useAddToCart } from "@/hooks/useCart";
@@ -46,7 +47,7 @@ const ProductCard = ({
 
   const rawImage = image.startsWith('http') || image.startsWith('data:') || image.startsWith('/placeholder')
     ? image
-    : `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8080"}${image.startsWith('/') ? '' : '/'}${image}`;
+    : `${getApiBaseUrl()}${image.startsWith('/') ? '' : '/'}${image}`;
 
   const finalImage = rawImage.includes("cloudinary.com") && rawImage.includes("/upload/")
     ? rawImage.replace("/upload/", "/upload/w_350,h_350,c_fill,q_auto,f_auto/")
@@ -346,7 +347,7 @@ const AddToCartModal = ({
     ? "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?q=80&w=400"
     : (currentImage.startsWith('http') || currentImage.startsWith('data:') || currentImage.startsWith('/placeholder')
       ? currentImage
-      : `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8088"}${currentImage.startsWith('/') ? '' : '/'}${currentImage}`);
+      : `${getApiBaseUrl()}${currentImage.startsWith('/') ? '' : '/'}${currentImage}`);
 
   const currentStock = activeVariant
     ? activeVariant.stock_quantity

@@ -6,6 +6,7 @@ import AuthGuard from "@/hocs/AuthGuard";
 import NotFound from "@/pages/NotFound";
 import { useWebsiteContent } from "@/hooks/useSystemSettings";
 import { normalizePagePath } from "@/shared/config/websiteContent";
+import { isAdminPortal, getAdminPortalUrl } from "@/shared/config/env";
 import Login from "@/pages/auth/Login";
 import Register from "@/pages/auth/Register";
 import VerifyOTP from "@/pages/auth/VerifyOTP";
@@ -70,6 +71,17 @@ const PageFallback = () => (
     <div className="w-8 h-8 border-3 border-[#ee4d2d] border-t-transparent rounded-full animate-spin" />
   </div>
 );
+
+const ExternalAdminRedirect = () => {
+  const location = useLocation();
+  React.useEffect(() => {
+    const subPath = location.pathname.replace(/^\/admin\/?/, "");
+    const targetBase = getAdminPortalUrl();
+    const targetPath = subPath ? `/${subPath}` : "";
+    window.location.replace(`${targetBase}${targetPath}${location.search}`);
+  }, [location.pathname, location.search]);
+  return <PageFallback />;
+};
 
 const withSuspense = (Component: React.ComponentType) => (
   <RouteErrorBoundary>
@@ -317,16 +329,12 @@ export const getRoutes = (role: string = "GUEST"): RouteObject[] => {
       ),
     },
     {
-      path: "admin/login",
-      element: withSuspense(AdminLoginPage),
+      path: "admin/*",
+      element: <ExternalAdminRedirect />,
     },
     {
       path: "admin",
-      element: (
-        <AuthGuard allowedRoles={["admin"]} redirectTo="/admin/login">
-          {withSuspense(AdminDashboard)}
-        </AuthGuard>
-      ),
+      element: <ExternalAdminRedirect />,
     },
     {
       path: "login",
@@ -342,12 +350,35 @@ export const getRoutes = (role: string = "GUEST"): RouteObject[] => {
     },
   ];
 
-  const adminRoutes: RouteObject[] = [];
-
-  switch (role) {
-    case "ADMIN":
-      return [...publicRoutes, ...adminRoutes];
-    default:
-      return publicRoutes;
+  // Khi truy cập trên domain quản trị riêng (admin.meemart.click hoặc VITE_APP_MODE=admin)
+  if (isAdminPortal()) {
+    return [
+      {
+        path: "/login",
+        element: withSuspense(AdminLoginPage),
+      },
+      {
+        path: "/admin/login",
+        element: <Navigate to="/login" replace />,
+      },
+      {
+        path: "/admin",
+        element: <Navigate to="/" replace />,
+      },
+      {
+        path: "/",
+        element: (
+          <AuthGuard allowedRoles={["admin"]} redirectTo="/login">
+            {withSuspense(AdminDashboard)}
+          </AuthGuard>
+        ),
+      },
+      {
+        path: "*",
+        element: <Navigate to="/" replace />,
+      },
+    ];
   }
+
+  return publicRoutes;
 };

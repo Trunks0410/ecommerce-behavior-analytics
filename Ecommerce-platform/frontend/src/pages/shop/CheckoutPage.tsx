@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from "@/shared/config/env";
 import {
   MapPin,
   Truck,
@@ -265,7 +266,7 @@ const CheckoutPage = () => {
   const [isLoadingWards, setIsLoadingWards] = useState(false);
 
   useEffect(() => {
-    getProvinces34().then(setProvincesList);
+    void getProvinces34().then(setProvincesList);
   }, []);
 
   useEffect(() => {
@@ -274,7 +275,7 @@ const CheckoutPage = () => {
       return;
     }
     setIsLoadingWards(true);
-    getWardsByProvinceCode(selectedProvinceCode)
+    void getWardsByProvinceCode(selectedProvinceCode)
       .then(setWardsList)
       .finally(() => setIsLoadingWards(false));
   }, [selectedProvinceCode]);
@@ -1345,7 +1346,7 @@ const CheckoutPage = () => {
                           return (
                             <div key={item.id} className="flex gap-3 items-center">
                               <div className="w-14 h-14 bg-gray-50 dark:bg-slate-900 rounded-xs overflow-hidden border border-gray-200 dark:border-slate-700 shrink-0">
-                                <img src={imageUrl.startsWith("http") ? imageUrl : `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8088"}${imageUrl}`} alt={product?.name} className="w-full h-full object-cover" />
+                                <img src={imageUrl.startsWith("http") ? imageUrl : `${getApiBaseUrl()}${imageUrl}`} alt={product?.name} className="w-full h-full object-cover" />
                               </div>
                               <div className="flex-grow min-w-0">
                                 <p className="text-[13px] font-medium text-gray-800 dark:text-slate-200 truncate">{product?.name}</p>
@@ -1393,7 +1394,7 @@ const CheckoutPage = () => {
                                   {shopCouponsList.map((c: any) => (
                                     <li
                                       key={c.id}
-                                      onClick={() => { handleSelectShopVoucher(group.shop?.id, c); setOpenShopCouponDropdownId(null); }}
+                                      onClick={() => { void handleSelectShopVoucher(group.shop?.id, c); setOpenShopCouponDropdownId(null); }}
                                       className={`px-3 py-2 rounded-xs cursor-pointer flex flex-col transition-colors mt-0.5 ${c.code === currentCouponCode ? 'bg-[#fef0ed] text-[#ee4d2d] font-semibold' : 'hover:bg-gray-50 dark:hover:bg-slate-700/60 text-gray-700 dark:text-slate-200'}`}
                                     >
                                       <span className="font-bold uppercase tracking-wider">{c.code}</span>

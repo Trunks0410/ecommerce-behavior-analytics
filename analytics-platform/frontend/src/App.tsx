@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { analyticsService, ECOMMERCE_URL } from './services/analyticsService';
+import { analyticsService, ADMIN_URL } from './services/analyticsService';
 import { DrillDownModal } from './components/common/AnalyticsPrimitives';
 import { LoginScreen } from './components/layout/LoginScreen';
 import { AnalyticsSidebar, buildNavItems } from './components/layout/AnalyticsSidebar';
@@ -55,13 +55,24 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const verifyTokenWithBackend = async (token: string): Promise<boolean> => {
+    const JWT_TOKEN_REGEX = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+
+    const verifyTokenWithBackend = async (rawToken: string): Promise<boolean> => {
+      const trimmedToken = typeof rawToken === 'string' ? rawToken.trim() : '';
+      if (!JWT_TOKEN_REGEX.test(trimmedToken)) {
+        clearSession();
+        return false;
+      }
       try {
-        const res = await analyticsService.verifyToken(token);
+        const res = await analyticsService.verifyToken(trimmedToken);
         const user = res.data?.data?.user;
         if (user) {
-          sessionStorage.setItem('analytics_session_token', token);
-          setAuthToken(token);
+          const verifiedToken =
+            typeof res.data?.data?.accessToken === 'string' && JWT_TOKEN_REGEX.test(res.data.data.accessToken)
+              ? res.data.data.accessToken
+              : trimmedToken;
+          sessionStorage.setItem('analytics_session_token', verifiedToken);
+          setAuthToken(verifiedToken);
           setAdminUser({
             email: user.email || '',
             role: user.role === 'admin' ? 'Quản trị viên' : 'Nhân sự vận hành',
@@ -112,7 +123,7 @@ export const App: React.FC = () => {
       setAuthChecking(false);
     };
 
-    initAuth();
+    void initAuth();
   }, [clearSession]);
 
   useEffect(() => {
@@ -196,20 +207,20 @@ export const App: React.FC = () => {
 
   const handleGoToMainAdmin = async () => {
     if (!authToken) {
-      window.location.href = `${ECOMMERCE_URL}/admin`;
+      window.location.href = `${ADMIN_URL}/login`;
       return;
     }
     try {
       const res = await analyticsService.createSsoCode(authToken);
       const code = res.data?.data?.code;
       if (code) {
-        window.location.href = `${ECOMMERCE_URL}/admin?sso_code=${encodeURIComponent(code)}`;
+        window.location.href = `${ADMIN_URL}/?sso_code=${encodeURIComponent(code)}`;
         return;
       }
     } catch {
       // Fallback không gắn JWT lên URL để bảo mật
     }
-    window.location.href = `${ECOMMERCE_URL}/admin`;
+    window.location.href = `${ADMIN_URL}/`;
   };
 
   const handleRefreshFraud = async () => {

@@ -1,4 +1,5 @@
 import ProductCard from "@/shared/components/ui/ProductCard";
+import { getApiBaseUrl } from "@/shared/config/env";
 import {
   Star,
   Heart,
@@ -184,7 +185,7 @@ const ProductDetailPage = () => {
       if (!imgUrl) return "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?q=80&w=600";
       return imgUrl.startsWith("http") || imgUrl.startsWith("data:")
         ? imgUrl
-        : `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8088"}${imgUrl.startsWith("/") ? "" : "/"}${imgUrl}`;
+        : `${getApiBaseUrl()}${imgUrl.startsWith("/") ? "" : "/"}${imgUrl}`;
     });
   }, [product]);
 
@@ -196,7 +197,7 @@ const ProductDetailPage = () => {
       if (!v.image_url) return false;
       const formattedUrl = v.image_url.startsWith("http") || v.image_url.startsWith("data:")
         ? v.image_url
-        : `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8088"}${v.image_url.startsWith("/") ? "" : "/"}${v.image_url}`;
+        : `${getApiBaseUrl()}${v.image_url.startsWith("/") ? "" : "/"}${v.image_url}`;
       return formattedUrl === currentImgUrl;
     });
     if (matchedVariant && matchedVariant.color && matchedVariant.color !== selectedColor) {
@@ -214,7 +215,7 @@ const ProductDetailPage = () => {
       if (variantWithImg && variantWithImg.image_url) {
         const formattedUrl = variantWithImg.image_url.startsWith("http") || variantWithImg.image_url.startsWith("data:")
           ? variantWithImg.image_url
-          : `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8088"}${variantWithImg.image_url.startsWith("/") ? "" : "/"}${variantWithImg.image_url}`;
+          : `${getApiBaseUrl()}${variantWithImg.image_url.startsWith("/") ? "" : "/"}${variantWithImg.image_url}`;
 
         const idx = imgs.indexOf(formattedUrl);
         if (idx !== -1) {
@@ -428,7 +429,7 @@ const ProductDetailPage = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    navigator.clipboard?.writeText(window.location.href);
+                    void navigator.clipboard?.writeText(window.location.href);
                     alert("Đã sao chép liên kết sản phẩm!");
                   }}
                   className="p-2 rounded-full border border-gray-200 dark:border-slate-700 text-gray-500 hover:text-[#ee4d2d] hover:border-[#ee4d2d] transition-colors cursor-pointer"
@@ -999,7 +1000,7 @@ const ProductDetailPage = () => {
                                 src={
                                   review.user.profile.avatar_url.startsWith("http")
                                     ? review.user.profile.avatar_url
-                                    : `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8088"}${review.user.profile.avatar_url}`
+                                    : `${getApiBaseUrl()}${review.user.profile.avatar_url}`
                                 }
                                 alt="User Avatar"
                                 className="w-full h-full object-cover"

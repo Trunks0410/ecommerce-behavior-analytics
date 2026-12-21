@@ -111,7 +111,7 @@ export const AddressMapPicker: React.FC<AddressMapPickerProps> = ({
           );
           const data = await res.json();
           if (Array.isArray(data) && data.length > 0) {
-            found = { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+            found = { lat: Number.parseFloat(data[0].lat), lng: Number.parseFloat(data[0].lon) };
             break;
           }
         }

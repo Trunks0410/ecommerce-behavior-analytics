@@ -171,8 +171,8 @@ const resetPassword = (resetToken, newPassword, confirmPassword) => {
 
         if (sig !== expectedSig) throw new Error('Invalid signature');
 
-        userId = parseInt(id);
-        issuedAt = parseInt(ts);
+        userId = Number.parseInt(id);
+        issuedAt = Number.parseInt(ts);
       } catch {
         return resolve({ status: 400, message: 'Invalid or tampered reset token.' });
       }

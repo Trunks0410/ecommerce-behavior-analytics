@@ -91,7 +91,7 @@ export const NotificationsPage = () => {
   };
 
   useEffect(() => {
-    fetchOverview();
+    void fetchOverview();
   }, [page, statusFilter, categoryFilter, searchQuery]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {

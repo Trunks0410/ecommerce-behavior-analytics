@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { getApiBaseUrl, getShipperPortalUrl } from "@/shared/config/env";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
   ShoppingBag,
@@ -36,7 +37,7 @@ import { useLanguage } from "@/shared/context/LanguageContext";
 import { useWebsiteContent } from "@/hooks/useSystemSettings";
 import { VisualSearchModal } from "@/shared/components/modals/VisualSearchModal";
 
-const API_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8088";
+const API_URL = getApiBaseUrl();
 
 const Header = () => {
   const user = useAppSelector((state) => state.auth.user);
@@ -376,14 +377,14 @@ const Header = () => {
                       </Link>
 
                       {isShipper && (
-                        <Link
-                          to="/shipper"
+                        <a
+                          href={getShipperPortalUrl()}
                           onClick={() => setShowUserDropdown(false)}
                           className="flex items-center gap-2.5 px-3.5 py-2 text-blue-600 dark:text-blue-400 hover:bg-[#fafafa] dark:hover:bg-slate-700/70 transition-colors"
                         >
                           <Truck size={14} />
                           <span>Dashboard Shipper</span>
-                        </Link>
+                        </a>
                       )}
 
                       {isVendor && (
@@ -402,7 +403,7 @@ const Header = () => {
                         type="button"
                         onClick={() => {
                           setShowUserDropdown(false);
-                          handleLogout();
+                          void handleLogout();
                         }}
                         className="w-full text-left flex items-center gap-2.5 px-3.5 py-2 text-red-600 dark:text-red-400 hover:bg-red-50/60 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
                       >

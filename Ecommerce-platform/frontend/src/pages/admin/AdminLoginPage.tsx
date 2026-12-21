@@ -14,6 +14,7 @@ import { loginThunk } from '@/app/stores/slices/authSlice';
 import type { AppDispatch } from '@/app/stores/store';
 import { store } from '@/app/stores/store';
 import { sanitizeRedirectUrl } from '@/shared/utils/redirectUtils';
+import { isAdminPortal } from '@/shared/config/env';
 
 export const AdminLoginPage: React.FC = () => {
   const dispatch = useDispatch<AppDispatch>();
@@ -38,7 +39,8 @@ export const AdminLoginPage: React.FC = () => {
 
       if (roleName === 'admin') {
         const params = new URLSearchParams(location.search);
-        const redirectUrl = sanitizeRedirectUrl(params.get('redirect'), '/admin');
+        const defaultTarget = isAdminPortal() ? '/' : '/admin';
+        const redirectUrl = sanitizeRedirectUrl(params.get('redirect'), defaultTarget);
         navigate(redirectUrl, { replace: true });
       }
     }
@@ -75,7 +77,8 @@ export const AdminLoginPage: React.FC = () => {
         }
 
         const params = new URLSearchParams(location.search);
-        const redirectUrl = sanitizeRedirectUrl(params.get('redirect'), '/admin');
+        const defaultTarget = isAdminPortal() ? '/' : '/admin';
+        const redirectUrl = sanitizeRedirectUrl(params.get('redirect'), defaultTarget);
         navigate(redirectUrl, { replace: true });
       } else {
         setErrorMsg((result.payload as string) || 'Email hoặc mật khẩu không chính xác.');
@@ -91,13 +94,20 @@ export const AdminLoginPage: React.FC = () => {
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col justify-between font-sans antialiased">
       {/* Header bar */}
       <header className="w-full max-w-7xl mx-auto px-6 py-6 flex items-center justify-between">
-        <button
-          onClick={() => navigate('/')}
-          className="flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
-        >
-          <ChevronLeft size={16} />
-          <span>Về trang chủ MeeMart</span>
-        </button>
+        {isAdminPortal() ? (
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
+            <Shield size={15} className="text-slate-900" />
+            <span>MeeMart Admin Portal</span>
+          </div>
+        ) : (
+          <button
+            onClick={() => navigate('/')}
+            className="flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+          >
+            <ChevronLeft size={16} />
+            <span>Về trang chủ MeeMart</span>
+          </button>
+        )}
 
         <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
           <Shield size={14} className="text-slate-600" />

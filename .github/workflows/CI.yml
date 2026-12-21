@@ -1,4 +1,4 @@
-name: 6-Stage CI/CD Pipeline (Checkout -> Sonar Scan -> Build -> Unit Test -> Docker Push -> Post Result)
+name: MeeMart CI Pipeline
 
 on:
   workflow_dispatch:

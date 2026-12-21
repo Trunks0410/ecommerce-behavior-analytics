@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -544,7 +545,7 @@ export class AnalyticsSchedulerManager {
     this.runningJobs.add(jobId);
     const startedAt = new Date();
     const startMs = Date.now();
-    const runId = `${jobId}_${startMs}_${Math.random().toString(36).slice(2, 7)}`;
+    const runId = `${jobId}_${startMs}_${crypto.randomBytes(4).toString("hex")}`;
 
     job.lastStatus = "running";
     job.lastTrigger = trigger;

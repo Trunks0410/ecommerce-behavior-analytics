@@ -52,8 +52,8 @@ const getNotificationsByUserId = async (userId) => {
 };
 
 const getNotificationsOverview = async (userId, query = {}) => {
-  const page = Math.max(1, parseInt(query.page, 10) || 1);
-  const limit = Math.min(50, Math.max(1, parseInt(query.limit, 10) || 10));
+  const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
+  const limit = Math.min(50, Math.max(1, Number.parseInt(query.limit, 10) || 10));
   const offset = (page - 1) * limit;
   const status = query.status || "all";
   const category = query.category || "all";

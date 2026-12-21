@@ -16,6 +16,7 @@ class VectorSearchClient {
     this.timeoutMs = Number(process.env.ANALYTICS_SERVICE_TIMEOUT_MS) || 45000;
     this.isAvailable = false;
     this.lastHealthCheck = null;
+    this._healthRetryTimer = null;
   }
 
   getMode() {
@@ -38,6 +39,10 @@ class VectorSearchClient {
       if (response.status === 200 && response.data?.status === "UP") {
         this.isAvailable = true;
         this.lastHealthCheck = Date.now();
+        if (this._healthRetryTimer) {
+          clearTimeout(this._healthRetryTimer);
+          this._healthRetryTimer = null;
+        }
         console.log(
           `✅ [SEARCH CLIENT] Đã kết nối tới Analytics & Search Microservice (${this.serviceUrl}) | Model: ${
             response.data.model || "Multimodal Vector Model"
@@ -47,18 +52,29 @@ class VectorSearchClient {
       }
     } catch (error) {
       this.isAvailable = false;
+      this.lastHealthCheck = Date.now();
       console.warn(
-        `⚠️ [SEARCH CLIENT] Chưa kết nối được tới Analytics & Search Service (${this.serviceUrl}): ${error.message}. Hệ thống sẽ tự động fallback sang SQL query.`
+        `⚠️ [SEARCH CLIENT] Chưa kết nối được tới Analytics & Search Service (${this.serviceUrl}): ${error.message}. Sẽ tự động thử kết nối lại sau 10 giây.`
       );
+      if (!this._healthRetryTimer) {
+        this._healthRetryTimer = setTimeout(() => {
+          this._healthRetryTimer = null;
+          void this.checkServiceHealth();
+        }, 10000);
+        this._healthRetryTimer.unref?.();
+      }
     }
     return false;
   }
 
   init() {
-    this.checkServiceHealth();
+    void this.checkServiceHealth();
   }
 
   isReady() {
+    if (!this.isAvailable && (!this.lastHealthCheck || Date.now() - this.lastHealthCheck > 10000)) {
+      void this.checkServiceHealth();
+    }
     return this.isAvailable;
   }
 
@@ -67,13 +83,18 @@ class VectorSearchClient {
       const response = await axios.get(`${this.serviceUrl}/health`, {
         timeout: 3000,
       });
+      const ready = response.data?.status === "UP";
+      this.isAvailable = ready;
+      this.lastHealthCheck = Date.now();
       return {
         mode: "microservice",
-        ready: response.data?.status === "UP",
+        ready,
         serviceUrl: this.serviceUrl,
         ...response.data,
       };
     } catch (error) {
+      this.isAvailable = false;
+      this.lastHealthCheck = Date.now();
       return {
         mode: "microservice",
         ready: false,
@@ -182,11 +203,12 @@ class VectorSearchClient {
    * @param {number} productId
    */
   async upsertProductVector(productId) {
-    if (!productId) return null;
+    const safeProductId = Number.parseInt(String(productId), 10);
+    if (!Number.isInteger(safeProductId) || safeProductId <= 0) return null;
 
     try {
       const response = await axios.post(
-        `${this.serviceUrl}/api/v1/vector/upsert/${productId}`,
+        `${this.serviceUrl}/api/v1/vector/upsert/${encodeURIComponent(String(safeProductId))}`,
         {},
         { timeout: 10000 }
       );
@@ -201,11 +223,12 @@ class VectorSearchClient {
    * @param {number} productId
    */
   async deleteProductVector(productId) {
-    if (!productId) return null;
+    const safeProductId = Number.parseInt(String(productId), 10);
+    if (!Number.isInteger(safeProductId) || safeProductId <= 0) return null;
 
     try {
       const response = await axios.delete(
-        `${this.serviceUrl}/api/v1/vector/${productId}`,
+        `${this.serviceUrl}/api/v1/vector/${encodeURIComponent(String(safeProductId))}`,
         { timeout: 10000 }
       );
       return response.data;

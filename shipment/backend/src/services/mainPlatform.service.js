@@ -8,7 +8,15 @@ const getMainBackendConfig = () => {
 
 const requestMain = async (method, path, body = undefined) => {
   const { baseUrl, apiKey } = getMainBackendConfig();
-  const res = await fetch(`${baseUrl}${path}`, {
+  if (typeof path !== "string" || !path.startsWith("/") || path.includes("..") || path.includes("://")) {
+    throw new ServiceError(400, "INVALID_REQUEST_PATH", "Đường dẫn API nội bộ không hợp lệ.");
+  }
+  const baseOrigin = new URL(baseUrl).origin;
+  const targetUrl = new URL(`${baseUrl}${path}`);
+  if (targetUrl.origin !== baseOrigin) {
+    throw new ServiceError(400, "INVALID_REQUEST_ORIGIN", "Origin API nội bộ không hợp lệ.");
+  }
+  const res = await fetch(targetUrl.toString(), {
     method,
     headers: {
       "Content-Type": "application/json",
@@ -44,7 +52,11 @@ export const executePortalGlobalAction = async (action, payload = {}) => {
 };
 
 export const executePortalOrderAction = async (orderId, action, payload = {}) => {
-  return requestMain("POST", `/shipments/portal/orders/${orderId}/action`, {
+  const safeOrderId = Number.parseInt(String(orderId), 10);
+  if (!Number.isInteger(safeOrderId) || safeOrderId <= 0) {
+    throw new ServiceError(400, "INVALID_ORDER_ID", "Mã đơn hàng không hợp lệ.");
+  }
+  return requestMain("POST", `/shipments/portal/orders/${encodeURIComponent(String(safeOrderId))}/action`, {
     action,
     ...payload,
   });

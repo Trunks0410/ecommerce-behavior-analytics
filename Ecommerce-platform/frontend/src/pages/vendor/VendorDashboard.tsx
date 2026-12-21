@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from "@/shared/config/env";
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -4289,7 +4290,7 @@ const VendorDashboard = () => {
                                                 {v.image_url ? (
                                                   <div className="w-8 h-8 rounded border border-black overflow-hidden bg-gray-50 shrink-0 relative group">
                                                     <img
-                                                      src={v.image_url.startsWith('http') || v.image_url.startsWith('data:') ? v.image_url : `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8088"}${v.image_url.startsWith('/') ? '' : '/'}${v.image_url}`}
+                                                      src={v.image_url.startsWith('http') || v.image_url.startsWith('data:') ? v.image_url : `${getApiBaseUrl()}${v.image_url.startsWith('/') ? '' : '/'}${v.image_url}`}
                                                       alt="variant"
                                                       className="w-full h-full object-cover"
                                                     />

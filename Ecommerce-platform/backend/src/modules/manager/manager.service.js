@@ -224,7 +224,7 @@ const createVoucher = async (voucherData) => {
   }
 
   const dVal = Number(discount_value);
-  if (isNaN(dVal) || dVal <= 0) {
+  if (Number.isNaN(dVal) || dVal <= 0) {
     throw new Error("Mức giảm phải lớn hơn 0");
   }
 
@@ -233,7 +233,7 @@ const createVoucher = async (voucherData) => {
   }
 
   const minOrder = Number(min_order_amount || 0);
-  if (isNaN(minOrder) || minOrder < 0) {
+  if (Number.isNaN(minOrder) || minOrder < 0) {
     throw new Error("Đơn tối thiểu không hợp lệ");
   }
 
@@ -244,7 +244,7 @@ const createVoucher = async (voucherData) => {
   let limit = null;
   if (usage_limit !== undefined && usage_limit !== null && usage_limit !== "") {
     limit = Number(usage_limit);
-    if (isNaN(limit) || limit <= 0) {
+    if (Number.isNaN(limit) || limit <= 0) {
       throw new Error("Giới hạn lượt dùng phải lớn hơn 0");
     }
   }
@@ -252,7 +252,7 @@ const createVoucher = async (voucherData) => {
   let maxDisc = null;
   if (discount_type === "PERCENT" && max_discount !== undefined && max_discount !== null && max_discount !== "") {
     maxDisc = Number(max_discount);
-    if (isNaN(maxDisc) || maxDisc < 0) {
+    if (Number.isNaN(maxDisc) || maxDisc < 0) {
       throw new Error("Mức giảm tối đa không hợp lệ");
     }
   }
@@ -264,7 +264,7 @@ const createVoucher = async (voucherData) => {
   const sDate = new Date(start_date);
   const eDate = new Date(end_date);
 
-  if (isNaN(sDate.getTime()) || isNaN(eDate.getTime())) {
+  if (Number.isNaN(sDate.getTime()) || Number.isNaN(eDate.getTime())) {
     throw new Error("Định dạng ngày bắt đầu hoặc ngày kết thúc không hợp lệ");
   }
 
@@ -342,7 +342,7 @@ const parseFlexibleDate = (raw) => {
     return new Date(Number(y), Number(m) - 1, Number(d), 0, 0, 0);
   }
   const parsed = new Date(trimmed);
-  return isNaN(parsed.getTime()) ? null : parsed;
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 };
 
 const createCampaign = async (campaignData, adminId = null) => {
@@ -366,7 +366,7 @@ const createCampaign = async (campaignData, adminId = null) => {
   let parsedDiscount = null;
   if (discount_rate !== undefined && discount_rate !== null && discount_rate !== "") {
     parsedDiscount = Number(discount_rate);
-    if (isNaN(parsedDiscount) || parsedDiscount < 0 || parsedDiscount > 99) {
+    if (Number.isNaN(parsedDiscount) || parsedDiscount < 0 || parsedDiscount > 99) {
       throw new Error("Tỷ lệ giảm giá phải từ 0 đến 99%");
     }
   }
@@ -431,7 +431,7 @@ const addCampaignProduct = async (campaignId, { variant_id, product_id, sale_pri
       ? Math.round(basePrice * (1 - Number(campaign.discount_rate) / 100))
       : basePrice;
 
-  if (isNaN(finalSalePrice) || finalSalePrice <= 0) {
+  if (Number.isNaN(finalSalePrice) || finalSalePrice <= 0) {
     throw new Error("Giá Flash Sale không hợp lệ");
   }
 
@@ -594,8 +594,8 @@ const getReportOverview = async (month, year) => {
   const { Op } = db.Sequelize;
 
   const now = new Date();
-  const activeMonth = month ? parseInt(month) : (now.getMonth() + 1);
-  const activeYear = year ? parseInt(year) : now.getFullYear();
+  const activeMonth = month ? Number.parseInt(month) : (now.getMonth() + 1);
+  const activeYear = year ? Number.parseInt(year) : now.getFullYear();
 
   const startDate = new Date(activeYear, activeMonth - 1, 1, 0, 0, 0, 0);
   const endDate = new Date(activeYear, activeMonth, 0, 23, 59, 59, 999);
@@ -639,7 +639,7 @@ const getReportOverview = async (month, year) => {
   orderItems.forEach((item) => {
     const shopId = item.shopOrder.shop_id;
     if (!shopRevenueMap[shopId]) shopRevenueMap[shopId] = 0;
-    shopRevenueMap[shopId] += parseFloat(item.unit_price) * item.quantity;
+    shopRevenueMap[shopId] += Number.parseFloat(item.unit_price) * item.quantity;
   });
 
   // 3. Tính số đơn hàng và tổng hoa hồng của từng shop (không tính CANCELLED)
@@ -666,8 +666,8 @@ const getReportOverview = async (month, year) => {
   const orderCountMap = {};
   const commissionMap = {};
   shopOrderCounts.forEach((row) => {
-    orderCountMap[row.shop_id] = parseInt(row.orderCount || 0);
-    commissionMap[row.shop_id] = parseFloat(row.commissionSum || 0);
+    orderCountMap[row.shop_id] = Number.parseInt(row.orderCount || 0);
+    commissionMap[row.shop_id] = Number.parseFloat(row.commissionSum || 0);
   });
 
   // 4. Lấy lịch sử rút tiền đã duyệt (COMPLETED)
@@ -681,7 +681,7 @@ const getReportOverview = async (month, year) => {
   const paidPayoutMap = {};
   completedPayouts.forEach((p) => {
     if (!paidPayoutMap[p.shop_id]) paidPayoutMap[p.shop_id] = 0;
-    paidPayoutMap[p.shop_id] += parseFloat(p.amount);
+    paidPayoutMap[p.shop_id] += Number.parseFloat(p.amount);
   });
 
   // 5. Lấy lịch sử rút tiền đang chờ duyệt (PENDING, PROCESSING)
@@ -695,7 +695,7 @@ const getReportOverview = async (month, year) => {
   const pendingPayoutMap = {};
   pendingPayouts.forEach((p) => {
     if (!pendingPayoutMap[p.shop_id]) pendingPayoutMap[p.shop_id] = 0;
-    pendingPayoutMap[p.shop_id] += parseFloat(p.amount);
+    pendingPayoutMap[p.shop_id] += Number.parseFloat(p.amount);
   });
 
   // 6. Tính toán báo cáo cho từng Shop
@@ -786,7 +786,7 @@ const getReportOverview = async (month, year) => {
     const prodId = item.variant?.product_id;
     if (prodId) {
       const qty = item.quantity || 0;
-      const price = parseFloat(item.unit_price || item.variant.price || 0);
+      const price = Number.parseFloat(item.unit_price || item.variant.price || 0);
 
       if (!salesMap[prodId]) salesMap[prodId] = 0;
       salesMap[prodId] += qty;
@@ -823,7 +823,7 @@ const getReportOverview = async (month, year) => {
     const totalRevenue = revenueMap[product.id] || 0;
     const avgPrice = priceCountMap[product.id]
       ? priceSumMap[product.id] / priceCountMap[product.id]
-      : parseFloat(product.price || 0);
+      : Number.parseFloat(product.price || 0);
     const totalStock = product.variants?.reduce((sum, v) => sum + (v.stock_quantity || 0), 0) || 0;
 
     return {

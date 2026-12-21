@@ -395,12 +395,13 @@ const buildSystemPromptAndContext = async (userMessage, userId) => {
   }
 
   // Ngữ cảnh sản phẩm
+  const frontendBaseUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
   let productsContext = "";
   if (products.length > 0) {
     productsContext = products
       .map(
         (p) =>
-          `- [${p.name}](http://localhost:5173/products/${p.slug}) | Giá: ${p.price.toLocaleString("vi-VN")}đ ${p.sale_price ? `(Sale: ${p.sale_price.toLocaleString("vi-VN")}đ)` : ""} | Shop: ${p.shop_name} | Đã bán: ${p.sold_count}`
+          `- [${p.name}](${frontendBaseUrl}/products/${p.slug}) | Giá: ${p.price.toLocaleString("vi-VN")}đ ${p.sale_price ? `(Sale: ${p.sale_price.toLocaleString("vi-VN")}đ)` : ""} | Shop: ${p.shop_name} | Đã bán: ${p.sold_count}`
       )
       .join("\n");
   }
@@ -427,7 +428,7 @@ QUY ĐỊNH TRẢ LỜI:
 1. Xưng hô thân thiện, lịch sự, tôn trọng (Dạ em chào anh/chị...).
 2. Nếu khách hỏi về đơn hàng: Dựa vào [DỮ LIỆU ĐƠN HÀNG CỦA KHÁCH] để cung cấp mã đơn, tiến trình vận chuyển UTE Express rõ ràng. Nếu chưa đăng nhập, khuyên khách đăng nhập để tra cứu.
 3. Nếu khách hỏi về voucher/khuyến mãi: Giới thiệu các mã trong danh sách trên để khách sao chép sử dụng.
-4. Nếu khách tìm sản phẩm: Giới thiệu sản phẩm phù hợp kèm link định dạng [Tên sản phẩm](http://localhost:5173/products/slug) chuẩn xác từ dữ liệu.
+4. Nếu khách tìm sản phẩm: Giới thiệu sản phẩm phù hợp kèm link định dạng [Tên sản phẩm](${frontendBaseUrl}/products/slug) chuẩn xác từ dữ liệu.
 5. Không hạn chế câu trả lời ở ngành hàng thời trang hay nhắc đến chọn size/giặt ủi khi khách hỏi về đồ công nghệ, gia dụng hoặc mỹ phẩm.
 6. Câu trả lời súc tích, định dạng markdown đẹp mắt, dùng icon trực quan.`;
 
@@ -650,13 +651,14 @@ const generateLocalFallbackResponse = async (message, context, language = "vi") 
 
   // 6. Tìm kiếm sản phẩm
   if (products.length > 0) {
+    const frontendBaseUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
     let reply = isEn
       ? `Hello! Here are some matching products I found on MeeMart:\n\n`
       : `Dạ chào bạn! Em đã tìm thấy một số sản phẩm rất phù hợp với nhu cầu của mình trên sàn MeeMart đây ạ:\n\n`;
     products.forEach((p) => {
       reply += isEn
-        ? `- **[${p.name}](http://localhost:5173/products/${p.slug})** | Price: **${p.price.toLocaleString("en-US")}đ** (${p.shop_name})\n`
-        : `- **[${p.name}](http://localhost:5173/products/${p.slug})** | Giá: **${p.price.toLocaleString("vi-VN")}đ** (${p.shop_name})\n`;
+        ? `- **[${p.name}](${frontendBaseUrl}/products/${p.slug})** | Price: **${p.price.toLocaleString("en-US")}đ** (${p.shop_name})\n`
+        : `- **[${p.name}](${frontendBaseUrl}/products/${p.slug})** | Giá: **${p.price.toLocaleString("vi-VN")}đ** (${p.shop_name})\n`;
     });
     reply += isEn
       ? `\nClick any product card below to view images and place an order!`

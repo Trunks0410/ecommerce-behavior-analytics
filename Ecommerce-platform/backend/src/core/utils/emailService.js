@@ -4,7 +4,7 @@ const createTransporter = () => {
   console.log("Creating email transporter with user:", process.env.MAIL_USER);
   return nodemailer.createTransport({
     host: process.env.MAIL_HOST || "smtp.gmail.com",
-    port: parseInt(process.env.MAIL_PORT || "587"),
+    port: Number.parseInt(process.env.MAIL_PORT || "587"),
     secure: process.env.MAIL_SECURE === "true",
     auth: {
       user: process.env.MAIL_USER,

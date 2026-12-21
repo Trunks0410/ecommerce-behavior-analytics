@@ -2,7 +2,7 @@ import { type PropsWithChildren } from "react";
 import useAuth from "@/hooks/useAuth";
 import { Navigate } from "react-router-dom";
 
-export type GuestGuardProps = PropsWithChildren & {};
+export type GuestGuardProps = PropsWithChildren;
 const GuestGuard = ({ children }: GuestGuardProps) => {
   const { isAuthenticated, user } = useAuth();
   const roleName =

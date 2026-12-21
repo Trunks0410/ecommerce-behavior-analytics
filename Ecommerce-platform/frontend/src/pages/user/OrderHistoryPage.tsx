@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from "@/shared/config/env";
 import {
   Package,
   Truck,
@@ -550,7 +551,7 @@ const OrderHistoryPage = () => {
                                   src={
                                     imageUrl.startsWith("http") || imageUrl.startsWith("data:")
                                       ? imageUrl
-                                      : `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8088"}${imageUrl}`
+                                      : `${getApiBaseUrl()}${imageUrl}`
                                   }
                                   alt={item.product_name || product?.name}
                                   className="h-full w-full object-cover"

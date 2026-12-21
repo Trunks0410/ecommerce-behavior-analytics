@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import db from "../../database/models/index.js";
 import vectorSearchService from "./vectorSearch.service.js";
 import userService from "../user/user.service.js";
@@ -81,7 +82,7 @@ class BehaviorBufferService {
 
     // Lưu vào ring buffer toàn cục cho Analytics Dashboard
     this.recentGlobalEvents.unshift({
-      id: `live-${ts}-${pid}-${Math.floor(Math.random() * 1000)}`,
+      id: `live-${ts}-${pid}-${crypto.randomInt(0, 1000)}`,
       timestamp: new Date(ts).toISOString(),
       userId: bucket.userId ? `user_${bucket.userId}` : `guest_${(bucket.sessionId || "anon").slice(0, 8)}`,
       eventType: normalizedType,

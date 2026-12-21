@@ -304,7 +304,7 @@ const VendorShopPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    navigator.clipboard?.writeText(window.location.href);
+                    void navigator.clipboard?.writeText(window.location.href);
                     alert("Đã sao chép liên kết cửa hàng!");
                   }}
                   className="p-2 border border-gray-200 dark:border-slate-700 rounded-lg text-gray-500 hover:text-[#ee4d2d] hover:border-[#ee4d2d] transition-colors cursor-pointer"

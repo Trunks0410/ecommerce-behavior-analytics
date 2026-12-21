@@ -149,7 +149,7 @@ const productService = {
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed)
-        ? parsed.map(Number).filter((n) => !isNaN(n) && n > 0).slice(0, 100)
+        ? parsed.map(Number).filter((n) => !Number.isNaN(n) && n > 0).slice(0, 100)
         : [];
     } catch {
       return [];
@@ -186,7 +186,10 @@ const productService = {
       const key = "meemart_behavior_session_id";
       let sid = sessionStorage.getItem(key);
       if (!sid) {
-        sid = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        const randBytes = new Uint8Array(6);
+        globalThis.crypto.getRandomValues(randBytes);
+        const randHex = Array.from(randBytes, (b) => b.toString(16).padStart(2, "0")).join("");
+        sid = `sess_${Date.now()}_${randHex}`;
         sessionStorage.setItem(key, sid);
       }
       return sid;

@@ -511,7 +511,8 @@ const ProductListPage = () => {
                           <strong className="text-gray-900 dark:text-slate-100">
                             {(
                               visualSearchData.visualFeatures?.smartTags ||
-                              visualSearchData.queryFeatures?.categoryKeywords
+                              visualSearchData.queryFeatures?.categoryKeywords ||
+                              []
                             ).join(", ")}
                           </strong>
                         </>

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import db from "../../database/models/index.js";
 import bcrypt from "bcryptjs";
 import { Op } from "sequelize";
@@ -32,7 +33,7 @@ const createUser = async (adminId, { email, password, full_name, role, phone, ge
 
     // Tìm role theo ID hoặc theo role_name
     let dbRole;
-    if (typeof targetRoleIdentifier === "number" || (!isNaN(targetRoleIdentifier) && typeof targetRoleIdentifier === "string" && !targetRoleIdentifier.includes("_") && !["admin", "user", "vendor", "shipper"].includes(targetRoleIdentifier))) {
+    if (typeof targetRoleIdentifier === "number" || (!Number.isNaN(Number(targetRoleIdentifier)) && typeof targetRoleIdentifier === "string" && !targetRoleIdentifier.includes("_") && !["admin", "user", "vendor", "shipper"].includes(targetRoleIdentifier))) {
       dbRole = await db.Role.findByPk(targetRoleIdentifier, { transaction });
     }
     if (!dbRole) {
@@ -41,13 +42,13 @@ const createUser = async (adminId, { email, password, full_name, role, phone, ge
     if (!dbRole) throw new Error(`Không tìm thấy vai trò '${role}' trong hệ thống`);
     const targetRoleName = dbRole.role_name;
 
-    // Tạo mật khẩu ngẫu nhiên cho shipper nếu chưa có
+    // Tạo mật khẩu ngẫu nhiên an toàn (CSPRNG) cho shipper nếu chưa có
     let finalPassword = password;
     if (targetRoleName === "shipper" && !finalPassword) {
       const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
       finalPassword = "";
       for (let i = 0; i < 8; i++) {
-        finalPassword += chars.charAt(Math.floor(Math.random() * chars.length));
+        finalPassword += chars.charAt(crypto.randomInt(0, chars.length));
       }
     }
 
@@ -641,9 +642,9 @@ const getFinancialReport = async (dateFrom, dateTo, groupBy, shopMonth, shopYear
   const settingsMap = {};
   settings.forEach(s => { settingsMap[s.setting_key] = s.setting_value; });
 
-  const commissionRate = parseFloat(settingsMap.default_commission_rate || "10.00");
-  const gatewayFee = parseFloat(settingsMap.payment_gateway_fee || "5.00");
-  const taxRate = parseFloat(settingsMap.tax_rate || "1.50");
+  const commissionRate = Number.parseFloat(settingsMap.default_commission_rate || "10.00");
+  const gatewayFee = Number.parseFloat(settingsMap.payment_gateway_fee || "5.00");
+  const taxRate = Number.parseFloat(settingsMap.tax_rate || "1.50");
 
   // Xác định khoảng thời gian thực tế để query tối ưu hiệu năng
   let start, end;
@@ -724,14 +725,14 @@ const getFinancialReport = async (dateFrom, dateTo, groupBy, shopMonth, shopYear
   const shopRevenueMap = {};
 
   for (const order of deliveredOrders) {
-    const finalAmount = parseFloat(order.final_amount || 0); // Tiền khách thực trả
+    const finalAmount = Number.parseFloat(order.final_amount || 0); // Tiền khách thực trả
 
     // Phí vận chuyển
-    const shippingFee = parseFloat(order.shipping_fee || 0);
+    const shippingFee = Number.parseFloat(order.shipping_fee || 0);
     totalShippingFee += shippingFee;
 
     // Cơ sở tính doanh thu, chiết khấu và thuế: subtotal - shop_discount (KHÔNG BAO GỒM TIỀN SHIP)
-    const baseAmount = Math.max(0, parseFloat(order.subtotal || 0) - parseFloat(order.discount_amount || 0));
+    const baseAmount = Math.max(0, Number.parseFloat(order.subtotal || 0) - Number.parseFloat(order.discount_amount || 0));
     
     // Chi phí voucher sàn (Sàn tài trợ): baseAmount + shippingFee - finalAmount
     const voucherCost = Math.max(0, baseAmount + shippingFee - finalAmount);
@@ -742,7 +743,7 @@ const getFinancialReport = async (dateFrom, dateTo, groupBy, shopMonth, shopYear
     
     totalRevenue += revenueToReport;
 
-    const commission = parseFloat(order.commission_amount || 0);
+    const commission = Number.parseFloat(order.commission_amount || 0);
     const tax = baseAmount * (taxRate / 100);
     
     // Shop nhận về = Cơ sở - Chiết khấu - Thuế
@@ -829,8 +830,9 @@ const getFinancialReport = async (dateFrom, dateTo, groupBy, shopMonth, shopYear
   const dailyRevenue = [];
 
   if (activeGroupBy === "day") {
-    const current = new Date(start);
-    while (current <= end) {
+    let current = new Date(start);
+    const endTime = end.getTime();
+    while (current.getTime() <= endTime) {
       const dayStart = new Date(current);
       dayStart.setHours(0, 0, 0, 0);
       const dayEnd = new Date(current);
@@ -840,7 +842,7 @@ const getFinancialReport = async (dateFrom, dateTo, groupBy, shopMonth, shopYear
       for (const order of deliveredOrders) {
         const orderDate = new Date(order.delivered_at || order.updated_at);
         if (orderDate >= dayStart && orderDate <= dayEnd) {
-          dayTotal += parseFloat(order.final_amount || 0);
+          dayTotal += Number.parseFloat(order.final_amount || 0);
         }
       }
 
@@ -852,7 +854,7 @@ const getFinancialReport = async (dateFrom, dateTo, groupBy, shopMonth, shopYear
         revenue: dayTotal,
       });
 
-      current.setDate(current.getDate() + 1);
+      current = new Date(current.getFullYear(), current.getMonth(), current.getDate() + 1);
     }
   } else if (activeGroupBy === "week") {
     // Chia tuần: Nếu start và end thuộc cùng một tháng và là trọn tháng (ngày 1 -> ngày cuối tháng)
@@ -875,7 +877,7 @@ const getFinancialReport = async (dateFrom, dateTo, groupBy, shopMonth, shopYear
         for (const order of deliveredOrders) {
           const orderDate = new Date(order.delivered_at || order.updated_at);
           if (orderDate >= w.start && orderDate <= w.end) {
-            revenue += parseFloat(order.final_amount || 0);
+            revenue += Number.parseFloat(order.final_amount || 0);
           }
         }
         dailyRevenue.push({
@@ -885,9 +887,10 @@ const getFinancialReport = async (dateFrom, dateTo, groupBy, shopMonth, shopYear
       }
     } else {
       // Chia 7 ngày bắt đầu từ ngày start
-      const current = new Date(start);
+      let current = new Date(start);
+      const endTime = end.getTime();
       let weekNum = 1;
-      while (current <= end) {
+      while (current.getTime() <= endTime) {
         const wStart = new Date(current);
         wStart.setHours(0, 0, 0, 0);
 
@@ -902,7 +905,7 @@ const getFinancialReport = async (dateFrom, dateTo, groupBy, shopMonth, shopYear
         for (const order of deliveredOrders) {
           const orderDate = new Date(order.delivered_at || order.updated_at);
           if (orderDate >= wStart && orderDate <= wEnd) {
-            revenue += parseFloat(order.final_amount || 0);
+            revenue += Number.parseFloat(order.final_amount || 0);
           }
         }
 
@@ -913,14 +916,14 @@ const getFinancialReport = async (dateFrom, dateTo, groupBy, shopMonth, shopYear
         });
 
         weekNum++;
-        current.setDate(current.getDate() + 7);
+        current = new Date(current.getFullYear(), current.getMonth(), current.getDate() + 7);
       }
     }
   } else if (activeGroupBy === "month") {
-    const current = new Date(start);
-    current.setDate(1);
+    let current = new Date(start.getFullYear(), start.getMonth(), 1);
+    const endTime = end.getTime();
 
-    while (current <= end) {
+    while (current.getTime() <= endTime) {
       const mStart = new Date(current.getFullYear(), current.getMonth(), 1, 0, 0, 0, 0);
       const mEnd = new Date(current.getFullYear(), current.getMonth() + 1, 0, 23, 59, 59, 999);
 
@@ -928,7 +931,7 @@ const getFinancialReport = async (dateFrom, dateTo, groupBy, shopMonth, shopYear
       for (const order of deliveredOrders) {
         const orderDate = new Date(order.delivered_at || order.updated_at);
         if (orderDate >= mStart && orderDate <= mEnd) {
-          revenue += parseFloat(order.final_amount || 0);
+          revenue += Number.parseFloat(order.final_amount || 0);
         }
       }
 
@@ -938,7 +941,7 @@ const getFinancialReport = async (dateFrom, dateTo, groupBy, shopMonth, shopYear
         revenue: revenue
       });
 
-      current.setMonth(current.getMonth() + 1);
+      current = new Date(current.getFullYear(), current.getMonth() + 1, 1);
     }
   } else if (activeGroupBy === "year") {
     const current = new Date(start);
@@ -950,7 +953,7 @@ const getFinancialReport = async (dateFrom, dateTo, groupBy, shopMonth, shopYear
       for (const order of deliveredOrders) {
         const orderDate = new Date(order.delivered_at || order.updated_at);
         if (orderDate >= yStart && orderDate <= yEnd) {
-          revenue += parseFloat(order.final_amount || 0);
+          revenue += Number.parseFloat(order.final_amount || 0);
         }
       }
 
@@ -967,8 +970,8 @@ const getFinancialReport = async (dateFrom, dateTo, groupBy, shopMonth, shopYear
 
   // --- Tính toán shop_reports theo tháng/năm được chọn ---
   const now = new Date();
-  const activeShopMonth = shopMonth ? parseInt(shopMonth) : (now.getMonth() + 1);
-  const activeShopYear = shopYear ? parseInt(shopYear) : now.getFullYear();
+  const activeShopMonth = shopMonth ? Number.parseInt(shopMonth) : (now.getMonth() + 1);
+  const activeShopYear = shopYear ? Number.parseInt(shopYear) : now.getFullYear();
 
   const shopRangeStart = new Date(activeShopYear, activeShopMonth - 1, 1, 0, 0, 0, 0);
   const shopRangeEnd = new Date(activeShopYear, activeShopMonth, 0, 23, 59, 59, 999);
@@ -999,7 +1002,7 @@ const getFinancialReport = async (dateFrom, dateTo, groupBy, shopMonth, shopYear
 
   const localMap = {};
   for (const order of shopOrders) {
-    const amount = parseFloat(order.final_amount || 0);
+    const amount = Number.parseFloat(order.final_amount || 0);
     const isCOD = order.parentOrder?.payment_method === "COD";
     const sId = order.shop_id;
     if (!localMap[sId]) {
@@ -1128,9 +1131,9 @@ const getPaymentReconciliation = async () => {
   const settings = await db.SystemSetting.findAll();
   const settingsMap = {};
   settings.forEach(s => { settingsMap[s.setting_key] = s.setting_value; });
-  const commissionRate = parseFloat(settingsMap.default_commission_rate || "10.00");
-  const gatewayFee = parseFloat(settingsMap.payment_gateway_fee || "5.00");
-  const taxRate = parseFloat(settingsMap.tax_rate || "1.50");
+  const commissionRate = Number.parseFloat(settingsMap.default_commission_rate || "10.00");
+  const gatewayFee = Number.parseFloat(settingsMap.payment_gateway_fee || "5.00");
+  const taxRate = Number.parseFloat(settingsMap.tax_rate || "1.50");
 
   const result = [];
   for (const shop of shops) {
@@ -1148,9 +1151,9 @@ const getPaymentReconciliation = async () => {
       }
     }
 
-    const availableBalance = shop.wallet ? parseFloat(shop.wallet.balance || 0) : 0;
-    const pendingBalance = shop.wallet ? parseFloat(shop.wallet.pending_balance || 0) : 0;
-    const totalEarned = shop.wallet ? parseFloat(shop.wallet.total_earned || 0) : 0;
+    const availableBalance = shop.wallet ? Number.parseFloat(shop.wallet.balance || 0) : 0;
+    const pendingBalance = shop.wallet ? Number.parseFloat(shop.wallet.pending_balance || 0) : 0;
+    const totalEarned = shop.wallet ? Number.parseFloat(shop.wallet.total_earned || 0) : 0;
 
     result.push({
       shop_id: shop.id,
@@ -1167,7 +1170,7 @@ const getPaymentReconciliation = async () => {
       reconciliation_status,
       latest_payout: latestPayout ? {
         id: latestPayout.id,
-        amount: parseFloat(latestPayout.amount),
+        amount: Number.parseFloat(latestPayout.amount),
         status: latestPayout.status,
         created_at: latestPayout.created_at,
       } : null,
@@ -1211,13 +1214,13 @@ const getShopWalletBreakdown = async () => {
 
     const orderCount = orders.length;
     const todayOrderCount = todayOrders.length;
-    const todayRevenue = todayOrders.reduce((sum, o) => sum + parseFloat(o.final_amount || 0), 0);
-    const totalRevenue = orders.reduce((sum, o) => sum + parseFloat(o.final_amount || 0), 0);
-    const totalShippingFee = orders.reduce((sum, o) => sum + parseFloat(o.shipping_fee || 0), 0);
-    const commissionAmount = orders.reduce((sum, o) => sum + parseFloat(o.commission_amount || 0), 0);
+    const todayRevenue = todayOrders.reduce((sum, o) => sum + Number.parseFloat(o.final_amount || 0), 0);
+    const totalRevenue = orders.reduce((sum, o) => sum + Number.parseFloat(o.final_amount || 0), 0);
+    const totalShippingFee = orders.reduce((sum, o) => sum + Number.parseFloat(o.shipping_fee || 0), 0);
+    const commissionAmount = orders.reduce((sum, o) => sum + Number.parseFloat(o.commission_amount || 0), 0);
 
-    const availableBalance = shop.wallet ? parseFloat(shop.wallet.balance || 0) : 0;
-    const pendingBalance = shop.wallet ? parseFloat(shop.wallet.pending_balance || 0) : 0;
+    const availableBalance = shop.wallet ? Number.parseFloat(shop.wallet.balance || 0) : 0;
+    const pendingBalance = shop.wallet ? Number.parseFloat(shop.wallet.pending_balance || 0) : 0;
 
     result.push({
       shop_id: shop.id,
@@ -1471,14 +1474,14 @@ const disburseShopWallet = async (shopId) => {
     const wallet = await db.ShopWallet.findOne({ where: { shop_id: shopId }, transaction });
     if (!wallet) throw new Error("Không tìm thấy ví của shop");
 
-    const pending = parseFloat(wallet.pending_balance || 0);
+    const pending = Number.parseFloat(wallet.pending_balance || 0);
     if (pending <= 0) {
       throw new Error("Không có số dư đóng băng nào để giải ngân");
     }
 
     await wallet.update({
       pending_balance: 0,
-      balance: parseFloat(wallet.balance || 0) + pending
+      balance: Number.parseFloat(wallet.balance || 0) + pending
     }, { transaction });
 
     await transaction.commit();
@@ -1594,8 +1597,8 @@ const rejectShopPayout = async (processorId, payoutId, reason) => {
     // 2. Hoàn lại số dư khả dụng vào ví của Shop
     const wallet = await db.ShopWallet.findOne({ where: { shop_id: payout.shop_id }, transaction });
     if (wallet) {
-      const currentBalance = parseFloat(wallet.balance || 0);
-      const refundAmount = parseFloat(payout.amount || 0);
+      const currentBalance = Number.parseFloat(wallet.balance || 0);
+      const refundAmount = Number.parseFloat(payout.amount || 0);
       await wallet.update({
         balance: currentBalance + refundAmount
       }, { transaction });
@@ -1658,14 +1661,14 @@ const getPaymentLogs = async (page = 1, limit = 20, filters = {}) => {
   const { rows, count } = await db.PaymentLog.findAndCountAll({
     where,
     order: [["transaction_time", "DESC"]],
-    limit: parseInt(limit),
+    limit: Number.parseInt(limit),
     offset,
   });
 
   return {
     logs: rows,
     total: count,
-    page: parseInt(page),
+    page: Number.parseInt(page),
     totalPages: Math.ceil(count / limit),
   };
 };
@@ -1725,14 +1728,14 @@ const getWithdrawalLogs = async (page = 1, limit = 20, filters = {}) => {
     where,
     include,
     order: [["created_at", "DESC"]],
-    limit: parseInt(limit),
+    limit: Number.parseInt(limit),
     offset,
   });
 
   return {
     logs: rows,
     total: count,
-    page: parseInt(page),
+    page: Number.parseInt(page),
     totalPages: Math.ceil(count / limit),
   };
 };

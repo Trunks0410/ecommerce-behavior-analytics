@@ -490,7 +490,7 @@ export const FinanceTab = () => {
                      <span className="text-xs font-black uppercase text-gray-400">Tháng</span>
                      <select
                         value={shopMonth}
-                        onChange={(e) => setShopMonth(parseInt(e.target.value))}
+                        onChange={(e) => setShopMonth(Number.parseInt(e.target.value))}
                         className="border-2 border-black rounded-xl px-3 py-1.5 font-bold text-xs bg-white text-black focus:outline-none"
                      >
                         {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
@@ -502,7 +502,7 @@ export const FinanceTab = () => {
                      <span className="text-xs font-black uppercase text-gray-400">Năm</span>
                      <select
                         value={shopYear}
-                        onChange={(e) => setShopYear(parseInt(e.target.value))}
+                        onChange={(e) => setShopYear(Number.parseInt(e.target.value))}
                         className="border-2 border-black rounded-xl px-3 py-1.5 font-bold text-xs bg-white text-black focus:outline-none"
                      >
                         {[2024, 2025, 2026, 2027].map((y) => (

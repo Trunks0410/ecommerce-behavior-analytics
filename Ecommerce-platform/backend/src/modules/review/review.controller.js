@@ -23,8 +23,8 @@ const createReview = async (req, res) => {
 const getProductReviews = async (req, res) => {
   try {
     const { id: productId } = req.params;
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
+    const page = Number.parseInt(req.query.page) || 1;
+    const limit = Number.parseInt(req.query.limit) || 10;
 
     const data = await reviewService.getProductReviews(productId, page, limit);
 

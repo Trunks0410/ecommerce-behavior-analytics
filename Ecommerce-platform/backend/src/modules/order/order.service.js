@@ -587,7 +587,7 @@ const createOrder = async (userId, data) => {
   if (parentIds.length > 0) {
     where.parent_order_id = { [db.Sequelize.Op.in]: parentIds };
   } else {
-    return { total: 0, totalPages: 0, currentPage: parseInt(page), orders: [] };
+    return { total: 0, totalPages: 0, currentPage: Number.parseInt(page), orders: [] };
   }
 
   const offset = (page - 1) * limit;
@@ -619,7 +619,7 @@ const createOrder = async (userId, data) => {
       { model: db.ReturnRequest, as: "returnRequests" },
     ],
     order: [["created_at", "DESC"]],
-    limit: parseInt(limit),
+    limit: Number.parseInt(limit),
     offset,
     distinct: true,
   });
@@ -689,7 +689,7 @@ const createOrder = async (userId, data) => {
   return {
     total: count,
     totalPages: Math.ceil(count / limit),
-    currentPage: parseInt(page),
+    currentPage: Number.parseInt(page),
     orders: plainOrders,
   };
 };
@@ -1014,8 +1014,8 @@ const updateOrderStatus = async (shopOrderId, userId, newStatus, role, note = nu
     });
     const settingsMap = {};
     settings.forEach(s => settingsMap[s.setting_key] = s.setting_value);
-    const taxRate = parseFloat(settingsMap.tax_rate || "1.50");
-    const gatewayFeeRate = parseFloat(settingsMap.payment_gateway_fee || "5.00");
+    const taxRate = Number.parseFloat(settingsMap.tax_rate || "1.50");
+    const gatewayFeeRate = Number.parseFloat(settingsMap.payment_gateway_fee || "5.00");
 
     const baseAmount = Math.max(0, Number(shopOrder.subtotal) - Number(shopOrder.discount_amount));
     const taxAmount = baseAmount * (taxRate / 100);
@@ -1041,8 +1041,8 @@ const updateOrderStatus = async (shopOrderId, userId, newStatus, role, note = nu
     });
     const settingsMap = {};
     settings.forEach(s => settingsMap[s.setting_key] = s.setting_value);
-    const taxRate = parseFloat(settingsMap.tax_rate || "1.50");
-    const gatewayFeeRate = parseFloat(settingsMap.payment_gateway_fee || "5.00");
+    const taxRate = Number.parseFloat(settingsMap.tax_rate || "1.50");
+    const gatewayFeeRate = Number.parseFloat(settingsMap.payment_gateway_fee || "5.00");
 
     const baseAmount = Math.max(0, Number(shopOrder.subtotal) - Number(shopOrder.discount_amount));
     const taxAmount = baseAmount * (taxRate / 100);
@@ -1450,7 +1450,7 @@ const getShipperOrders = async (userId, { page = 1, limit = 10, status }) => {
       }
     ],
     order: [["updated_at", "DESC"]],
-    limit: parseInt(limit),
+    limit: Number.parseInt(limit),
     offset,
     distinct: true,
   });
@@ -1495,7 +1495,7 @@ const getShipperOrders = async (userId, { page = 1, limit = 10, status }) => {
   return {
     total: count,
     totalPages: Math.ceil(count / limit),
-    currentPage: parseInt(page),
+    currentPage: Number.parseInt(page),
     orders: plainOrders,
   };
 };
@@ -1683,7 +1683,7 @@ const cancelOrder = async (shopOrderId, userId, reason) => {
 const autoCompleteDeliveredOrders = async () => {
   try {
     const setting = await db.SystemSetting.findOne({ where: { setting_key: 'order_confirm_period_days' } });
-    const periodDays = setting ? parseFloat(setting.setting_value) : 15; // default 15 days if customer doesn't respond
+    const periodDays = setting ? Number.parseFloat(setting.setting_value) : 15; // default 15 days if customer doesn't respond
 
     const deliveredOrders = await db.ShopOrder.findAll({
       where: { status: 'DELIVERED' },

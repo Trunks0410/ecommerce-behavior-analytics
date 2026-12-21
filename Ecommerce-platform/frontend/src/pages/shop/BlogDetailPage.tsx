@@ -41,7 +41,7 @@ export const BlogDetailPage = () => {
         setLoading(false);
       }
     };
-    fetchBlogDetail();
+    void fetchBlogDetail();
   }, [slug]);
 
   if (loading) {

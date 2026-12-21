@@ -9,8 +9,29 @@ const getRuntimeEnv = (key: string, fallback: string) => {
   return fallback;
 };
 
+const getDefaultEcommerceUrl = () => {
+  if (typeof window !== 'undefined') {
+    const { protocol, hostname } = window.location;
+    if (hostname && hostname !== 'localhost' && hostname !== '127.0.0.1') {
+      return `${protocol}//${hostname.replace(/^analytics\./i, '')}`;
+    }
+  }
+  return 'http://localhost:5173';
+};
+
+const getDefaultAdminUrl = () => {
+  if (typeof window !== 'undefined') {
+    const { protocol, hostname } = window.location;
+    if (hostname && hostname !== 'localhost' && hostname !== '127.0.0.1') {
+      return `${protocol}//admin.${hostname.replace(/^analytics\./i, '')}`;
+    }
+  }
+  return 'http://localhost:5176';
+};
+
 export const ANALYTICS_API_URL = getRuntimeEnv('VITE_ANALYTICS_API_URL', 'http://localhost:8088').replace(/\/+$/, '');
-export const ECOMMERCE_URL = getRuntimeEnv('VITE_ECOMMERCE_URL', 'http://localhost:5173').replace(/\/+$/, '');
+export const ECOMMERCE_URL = getRuntimeEnv('VITE_ECOMMERCE_URL', getDefaultEcommerceUrl()).replace(/\/+$/, '');
+export const ADMIN_URL = getRuntimeEnv('VITE_ADMIN_URL', getDefaultAdminUrl()).replace(/\/+$/, '');
 
 let inflightSsoPromise: Promise<any> | null = null;
 let inflightSsoCode: string | null = null;

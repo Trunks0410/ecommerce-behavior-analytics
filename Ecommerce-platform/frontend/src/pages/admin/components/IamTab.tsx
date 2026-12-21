@@ -108,7 +108,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
   };
 
   useEffect(() => {
-    fetchAllIamData();
+    void fetchAllIamData();
   }, []);
 
   const loadUserPermissions = async (userId: string) => {
@@ -129,7 +129,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
 
   useEffect(() => {
     if (selectedUserId) {
-      loadUserPermissions(selectedUserId);
+      void loadUserPermissions(selectedUserId);
     }
   }, [selectedUserId]);
 
@@ -143,7 +143,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
       await adminService.createIamRole(roleForm);
       showToast("Tạo Role mới thành công!", "success");
       setRoleForm({ role_name: "", description: "", policy_ids: [] });
-      fetchAllIamData();
+      void fetchAllIamData();
     } catch (err: any) {
       showToast(err?.response?.data?.message || "Không thể tạo Role", "error");
     }
@@ -159,7 +159,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
       await adminService.attachPolicyToRole(roleId, Number(policyId));
       showToast("Đã gắn Policy vào Role", "success");
       setAttachPolicyByRole((prev) => ({ ...prev, [roleId]: "" }));
-      fetchAllIamData();
+      void fetchAllIamData();
     } catch (err: any) {
       showToast(err?.response?.data?.message || "Không thể gắn Policy", "error");
     }
@@ -170,7 +170,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
       try {
         await adminService.detachPolicyFromRole(roleId, policyId);
         showToast("Đã gỡ Policy khỏi Role", "success");
-        fetchAllIamData();
+        void fetchAllIamData();
       } catch (err: any) {
         showToast(err?.response?.data?.message || "Lỗi gỡ Policy", "error");
       }
@@ -182,7 +182,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
       try {
         await adminService.deleteIamRole(role.id);
         showToast("Đã xóa Role", "success");
-        fetchAllIamData();
+        void fetchAllIamData();
       } catch (err: any) {
         showToast(err?.response?.data?.message || "Không thể xóa Role", "error");
       }
@@ -208,7 +208,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
       await adminService.createIamPolicy(policyForm);
       showToast("Tạo Policy thành công!", "success");
       setPolicyForm({ name: "", code: "", description: "", effect: "ALLOW", actions: [] });
-      fetchAllIamData();
+      void fetchAllIamData();
     } catch (err: any) {
       showToast(err?.response?.data?.message || "Không thể tạo Policy", "error");
     }
@@ -219,7 +219,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
       try {
         await adminService.deleteIamPolicy(policy.id);
         showToast("Đã xóa Policy", "success");
-        fetchAllIamData();
+        void fetchAllIamData();
       } catch (err: any) {
         showToast(err?.response?.data?.message || "Không thể xóa Policy", "error");
       }
@@ -231,8 +231,8 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
     try {
       await adminService.assignRoleToUser(selectedUserId, Number(selectedUserRoleId));
       showToast("Cập nhật Role cho User thành công", "success");
-      loadUserPermissions(selectedUserId);
-      fetchAllIamData();
+      void loadUserPermissions(selectedUserId);
+      void fetchAllIamData();
     } catch (err: any) {
       showToast(err?.response?.data?.message || "Không thể đổi Role cho User", "error");
     }
@@ -247,7 +247,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
       await adminService.attachPolicyToUser(selectedUserId, Number(selectedDirectPolicyId));
       showToast("Đã gán Policy trực tiếp cho User", "success");
       setSelectedDirectPolicyId("");
-      loadUserPermissions(selectedUserId);
+      void loadUserPermissions(selectedUserId);
     } catch (err: any) {
       showToast(err?.response?.data?.message || "Không thể gán Policy", "error");
     }
@@ -259,7 +259,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
       try {
         await adminService.detachPolicyFromUser(selectedUserId, policyId);
         showToast("Đã gỡ Policy trực tiếp", "success");
-        loadUserPermissions(selectedUserId);
+        void loadUserPermissions(selectedUserId);
       } catch (err: any) {
         showToast(err?.response?.data?.message || "Không thể gỡ Policy", "error");
       }

@@ -130,12 +130,12 @@ export const BlogListPage = () => {
   };
 
   useEffect(() => {
-    fetchBlogs();
+    void fetchBlogs();
   }, [selectedCategory]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchBlogs();
+    void fetchBlogs();
   };
 
   const handleOpenCreate = () => {

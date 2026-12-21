@@ -31,7 +31,7 @@ const SePayReturn = () => {
       }
     };
 
-    verifyPayment();
+    void verifyPayment();
   }, [searchParams]);
 
   return (
