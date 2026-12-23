@@ -55,23 +55,29 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const JWT_TOKEN_REGEX = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+    const JWT_TOKEN_REGEX = /^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/;
+    const SSO_CODE_REGEX = /^[A-Za-z0-9_-]{8,128}$/;
 
-    const verifyTokenWithBackend = async (rawToken: string): Promise<boolean> => {
+    const verifyTokenWithBackend = async (rawToken: string, persistToSession = false): Promise<boolean> => {
       const trimmedToken = typeof rawToken === 'string' ? rawToken.trim() : '';
-      if (!JWT_TOKEN_REGEX.test(trimmedToken)) {
+      const inputMatch = JWT_TOKEN_REGEX.exec(trimmedToken);
+      if (!inputMatch) {
         clearSession();
         return false;
       }
+      const normalizedInputToken = `${inputMatch[1]}.${inputMatch[2]}.${inputMatch[3]}`;
       try {
-        const res = await analyticsService.verifyToken(trimmedToken);
+        const res = await analyticsService.verifyToken(normalizedInputToken);
         const user = res.data?.data?.user;
         if (user) {
-          const verifiedToken =
-            typeof res.data?.data?.accessToken === 'string' && JWT_TOKEN_REGEX.test(res.data.data.accessToken)
-              ? res.data.data.accessToken
-              : trimmedToken;
-          sessionStorage.setItem('analytics_session_token', verifiedToken);
+          const serverTokenRaw = typeof res.data?.data?.accessToken === 'string' ? res.data.data.accessToken.trim() : '';
+          const serverMatch = JWT_TOKEN_REGEX.exec(serverTokenRaw);
+          const verifiedToken = serverMatch
+            ? `${serverMatch[1]}.${serverMatch[2]}.${serverMatch[3]}`
+            : normalizedInputToken;
+          if (persistToSession) {
+            sessionStorage.setItem('analytics_session_token', verifiedToken);
+          }
           setAuthToken(verifiedToken);
           setAdminUser({
             email: user.email || '',
@@ -90,9 +96,9 @@ export const App: React.FC = () => {
     const initAuth = async () => {
       setAuthChecking(true);
       const urlParams = new URLSearchParams(window.location.search);
-      const ssoCode = urlParams.get('sso_code');
+      const rawSsoCode = urlParams.get('sso_code');
 
-      if (ssoCode || urlParams.has('token')) {
+      if (rawSsoCode || urlParams.has('token')) {
         urlParams.delete('sso_code');
         urlParams.delete('token');
         const remaining = urlParams.toString();
@@ -100,12 +106,13 @@ export const App: React.FC = () => {
         window.history.replaceState({}, document.title, cleanUrl);
       }
 
-      if (ssoCode) {
+      const validSsoCode = rawSsoCode && SSO_CODE_REGEX.test(rawSsoCode.trim()) ? rawSsoCode.trim() : null;
+      if (validSsoCode) {
         try {
-          const exchangeRes = await analyticsService.exchangeSsoCodeOnce(ssoCode);
+          const exchangeRes = await analyticsService.exchangeSsoCodeOnce(validSsoCode);
           const exchangedToken = exchangeRes.data?.data?.accessToken;
           if (exchangedToken) {
-            await verifyTokenWithBackend(exchangedToken);
+            await verifyTokenWithBackend(exchangedToken, true);
             setAuthChecking(false);
             return;
           }
@@ -116,7 +123,7 @@ export const App: React.FC = () => {
 
       const sessionToken = sessionStorage.getItem('analytics_session_token');
       if (sessionToken) {
-        await verifyTokenWithBackend(sessionToken);
+        await verifyTokenWithBackend(sessionToken, false);
       } else {
         clearSession();
       }

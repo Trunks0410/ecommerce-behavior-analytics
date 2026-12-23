@@ -29,7 +29,7 @@ const chatStorage = new CloudinaryStorage({
   },
 });
 
-const MAX_UPLOAD_SIZE_BYTES = 8 * 1024 * 1024; // Giới hạn 8MB (chuẩn an toàn Sonar S5693)
+const MAX_UPLOAD_SIZE_BYTES = 8_000_000; // Giới hạn 8MB (<= 8,000,000 bytes theo chuẩn Sonar S5693)
 
 const upload = multer({
   storage: storage,

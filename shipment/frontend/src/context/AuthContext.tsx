@@ -23,7 +23,7 @@ const sanitizeShipperUser = (raw: ShipperUser): ShipperUser => ({
   ...(raw.date_of_birth ? { date_of_birth: String(raw.date_of_birth) } : {}),
   ...(raw.gender ? { gender: String(raw.gender) } : {}),
   ...(Array.isArray(raw.operating_areas)
-    ? { operating_areas: raw.operating_areas.map((a) => String(a)) }
+    ? { operating_areas: raw.operating_areas.map(String) }
     : {}),
   ...(raw.availability ? { availability: raw.availability } : {}),
   ...(typeof raw.rating === "number" ? { rating: raw.rating } : {}),
@@ -46,9 +46,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!token) return;
     try {
       const profile = await shipperApi.getProfile();
-      const safeProfile = sanitizeShipperUser(profile);
-      setUser(safeProfile);
-      localStorage.setItem("shipper_user", JSON.stringify(safeProfile));
+      setUser(sanitizeShipperUser(profile));
     } catch (error) {
       console.error("Failed to refresh shipper profile", error);
     }

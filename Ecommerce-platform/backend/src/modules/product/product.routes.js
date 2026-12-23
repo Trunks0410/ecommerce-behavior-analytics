@@ -8,7 +8,7 @@ const router = express.Router();
 
 const memoryUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 8 * 1024 * 1024 }, // 8MB (chuẩn an toàn Sonar S5693)
+  limits: { fileSize: 8_000_000 }, // 8MB (<= 8,000,000 bytes theo chuẩn Sonar S5693)
 });
 
 router.use("/:id/reviews", reviewRoute);
