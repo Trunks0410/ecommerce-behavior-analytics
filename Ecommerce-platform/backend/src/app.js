@@ -128,9 +128,10 @@ app.use((req, res, next) => {
 // Serve static files
 app.use("/public", express.static("src/public"));
 
+app.use("/api/v1", appRouter);
 app.use(appRouter);
 
-app.get("/brands", (req, res) => {
+const brandsHandler = (req, res) => {
   return res.status(200).json({
     message: "Success",
     data: [
@@ -141,7 +142,9 @@ app.get("/brands", (req, res) => {
       { id: 5, name: "MeeMart Original" },
     ],
   });
-});
+};
+app.get("/api/v1/brands", brandsHandler);
+app.get("/brands", brandsHandler);
 
 app.use(errorHandler);
 
