@@ -9,6 +9,7 @@ import sequelize from "./src/db/sequelize.js";
 import { migrate } from "./src/db/migrate.js";
 import shipmentRoutes from "./src/routes/shipment.routes.js";
 import shipperRoutes from "./src/routes/shipper.routes.js";
+import ghnRoutes from "./src/routes/ghn.routes.js";
 
 const app = express();
 const port = Number(process.env.PORT_SHIPMENT || 8090);
@@ -54,6 +55,7 @@ app.get("/health", async (_req, res) => {
 
 app.use("/api/v1/shipments", shipmentRoutes);
 app.use("/api/v1/shipper", shipperRoutes);
+app.use("/api/v1/ghn", ghnRoutes);
 app.use((err, _req, res, _next) => {
   if (err.name === "MulterError" || err.message?.startsWith("Only JPG, PNG")) {
     return res.status(400).json({ code: "UPLOAD_INVALID", message: err.message });
