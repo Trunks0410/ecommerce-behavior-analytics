@@ -83,6 +83,11 @@ const ExternalAdminRedirect = () => {
   return <PageFallback />;
 };
 
+const AdminPortalLegacyRedirect = () => {
+  const location = useLocation();
+  return <Navigate to={`/${location.search}`} replace />;
+};
+
 const withSuspense = (Component: React.ComponentType) => (
   <RouteErrorBoundary>
     <Suspense fallback={<PageFallback />}>
@@ -363,7 +368,15 @@ export const getRoutes = (role: string = "GUEST"): RouteObject[] => {
       },
       {
         path: "/admin",
-        element: <Navigate to="/" replace />,
+        element: <AdminPortalLegacyRedirect />,
+      },
+      {
+        path: "/notifications",
+        element: (
+          <AuthGuard allowedRoles={["admin"]} redirectTo="/login">
+            {withSuspense(NotificationsPage)}
+          </AuthGuard>
+        ),
       },
       {
         path: "/",

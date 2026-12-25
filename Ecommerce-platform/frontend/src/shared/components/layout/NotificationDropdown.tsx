@@ -131,7 +131,11 @@ export const NotificationDropdown = ({
     const targetUrl = getTargetUrl(notif);
     if (targetUrl) {
       setIsOpen(false);
-      navigate(targetUrl);
+      if (/^https?:\/\//i.test(targetUrl)) {
+        window.open(targetUrl, "_blank", "noopener,noreferrer");
+      } else {
+        navigate(targetUrl);
+      }
     } else {
       setSelectedNotif(notif);
     }

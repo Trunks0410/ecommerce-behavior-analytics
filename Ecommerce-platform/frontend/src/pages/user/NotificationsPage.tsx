@@ -150,7 +150,11 @@ export const NotificationsPage = () => {
     await handleMarkAsRead(notif);
     const targetUrl = resolveNotificationTarget(notif, userRole);
     if (targetUrl) {
-      navigate(targetUrl);
+      if (/^https?:\/\//i.test(targetUrl)) {
+        window.open(targetUrl, "_blank", "noopener,noreferrer");
+      } else {
+        navigate(targetUrl);
+      }
     } else {
       setSelectedNotif({ ...notif, is_read: true });
     }

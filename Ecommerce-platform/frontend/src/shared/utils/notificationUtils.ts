@@ -1,4 +1,5 @@
 import type { Notification } from "@/services/notificationService";
+import { isAdminPortal, getStorefrontUrl } from "@/shared/config/env";
 
 export type NotificationCategory = "order" | "return" | "social" | "shop" | "system";
 
@@ -42,7 +43,18 @@ export const resolveNotificationTarget = (
   if (POPUP_ONLY_TYPES.has(notif.type)) {
     return null;
   }
+  const adminPortalMode = isAdminPortal();
+
   if (notif.action_url && notif.action_url.startsWith("/")) {
+    if (adminPortalMode) {
+      if (notif.action_url.startsWith("/admin")) {
+        return notif.action_url.replace(/^\/admin(?=\/|\?|$)/, "") || "/";
+      }
+      // Các đường dẫn mua sắm cá nhân (vd: /orders/:id) nằm ở cổng storefront
+      if (/^\/(orders|products|shop|shops|cart|checkout|user\/vouchers|vendor)(\/|\?|$)/.test(notif.action_url)) {
+        return `${getStorefrontUrl()}${notif.action_url}`;
+      }
+    }
     return notif.action_url;
   }
 
@@ -51,30 +63,31 @@ export const resolveNotificationTarget = (
       ? userRole.toLowerCase()
       : userRole?.role_name?.toLowerCase();
 
-  const inVendorPortal = pathname.startsWith("/vendor") || normalizedRole === "vendor";
-  const inAdminPortal = pathname.startsWith("/admin") || normalizedRole === "admin";
+  const inVendorPortal = !adminPortalMode && (pathname.startsWith("/vendor") || normalizedRole === "vendor");
+  const inAdminPortal = adminPortalMode || pathname.startsWith("/admin") || normalizedRole === "admin";
+  const adminBase = adminPortalMode ? "/" : "/admin";
 
   switch (notif.type) {
     case "NEW_ORDER":
     case "ORDER_UPDATE":
       if (inVendorPortal) return "/vendor?tab=orders";
-      if (inAdminPortal) return "/admin?tab=reconciliation";
+      if (inAdminPortal) return `${adminBase}?tab=reconciliation`;
       return "/orders";
     case "RETURN_REQUEST":
       if (inVendorPortal) return "/vendor?tab=returns";
-      if (inAdminPortal) return "/admin?tab=disputes";
+      if (inAdminPortal) return `${adminBase}?tab=disputes`;
       return "/orders";
     case "PRODUCT_STATUS":
       if (inVendorPortal) return "/vendor?tab=products";
-      if (inAdminPortal) return "/admin?tab=products";
+      if (inAdminPortal) return `${adminBase}?tab=products`;
       return null;
     case "SHOP_STATUS":
       if (inVendorPortal) return "/vendor?tab=overview";
-      if (inAdminPortal) return "/admin?tab=vendors";
+      if (inAdminPortal) return `${adminBase}?tab=vendors`;
       return null;
     case "PAYOUT_STATUS":
       if (inVendorPortal) return "/vendor?tab=finance";
-      if (inAdminPortal) return "/admin?tab=withdrawal_logs";
+      if (inAdminPortal) return `${adminBase}?tab=withdrawal_logs`;
       return null;
     case "NEW_COMMENT":
       if (inVendorPortal) return "/vendor?tab=interactions";
