@@ -1,4 +1,5 @@
 import userService from "./user.service.js";
+import { getUserEffectiveActions } from "../../core/middleware/auth.js";
 
 const getUserProfile = async (req, res) => {
   try {
@@ -6,7 +7,10 @@ const getUserProfile = async (req, res) => {
     if (!userId) {
       return res.status(401).json({ message: "User not authenticated" });
     }
-    const user = await userService.getUserProfileById(userId);
+    const [user, { actions: effectiveActions }] = await Promise.all([
+      userService.getUserProfileById(userId),
+      getUserEffectiveActions(userId),
+    ]);
 
     return res.status(200).json({
       message: "Profile retrieved successfully",
@@ -15,6 +19,7 @@ const getUserProfile = async (req, res) => {
         email: user.email,
         phone: user.phone,
         role: user.role,
+        permissions: Array.from(effectiveActions || []),
         fullName: user.full_name,
         dateOfBirth: user.birthday,
         gender: user.gender,

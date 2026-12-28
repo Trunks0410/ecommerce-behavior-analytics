@@ -1,17 +1,37 @@
+import { useEffect } from "react";
 import { ProductFilters } from "@/shared/types/product.types";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import productService from "@/services/productService";
 import { useLanguage } from "@/shared/context/LanguageContext";
 import { useAppSelector } from "@/app/stores/hooks";
 
 export const useProducts = (filter: ProductFilters) => {
   const { language } = useLanguage();
-  return useQuery({
+  const queryClient = useQueryClient();
+
+  const query = useQuery({
     queryKey: ["products", filter, language],
     queryFn: () => productService.getProducts(filter),
+    placeholderData: keepPreviousData,
     staleTime: 5 * 60 * 1000, // 5 minutes
     retry: 1,
   });
+
+  // Tải trước (prefetch) trang kế tiếp ở nền để chuyển trang gần như tức thì (~0ms)
+  useEffect(() => {
+    const currentPage = filter.page || 1;
+    const totalPages = query.data?.totalPages || 0;
+    if (totalPages > currentPage) {
+      const nextFilter: ProductFilters = { ...filter, page: currentPage + 1 };
+      void queryClient.prefetchQuery({
+        queryKey: ["products", nextFilter, language],
+        queryFn: () => productService.getProducts(nextFilter),
+        staleTime: 5 * 60 * 1000,
+      });
+    }
+  }, [filter, language, query.data?.totalPages, queryClient]);
+
+  return query;
 };
 
 export const useProductSuggestions = (keyword: string, limit = 6) => {
@@ -109,8 +129,6 @@ export const useCategories = () => {
     staleTime: 5 * 60 * 1000,
   });
 };
-
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 export const useToggleFavorite = () => {
   const queryClient = useQueryClient();

@@ -333,6 +333,45 @@ const createOrder = async (userId, data) => {
 
   const transaction = await db.sequelize.transaction();
   try {
+    // 0. Pessimistic Inventory Lock (SELECT ... FOR UPDATE) + sort theo variant_id để chống Overselling & Deadlock
+    const qtyByVariantId = new Map();
+    const nameByVariantId = new Map();
+    for (const shop of calcResult.shops) {
+      for (const item of shop.items) {
+        const vId = Number(item.variant_id);
+        qtyByVariantId.set(vId, (qtyByVariantId.get(vId) || 0) + Number(item.quantity));
+        nameByVariantId.set(vId, item.product_name);
+      }
+    }
+
+    const sortedVariantIds = Array.from(qtyByVariantId.keys()).sort((a, b) => a - b);
+    const lockedVariants = await db.ProductVariant.findAll({
+      where: { id: { [Op.in]: sortedVariantIds } },
+      order: [["id", "ASC"]],
+      lock: transaction.LOCK.UPDATE,
+      transaction,
+    });
+    const lockedMap = new Map(lockedVariants.map((v) => [Number(v.id), v]));
+
+    for (const variantId of sortedVariantIds) {
+      const reqQty = qtyByVariantId.get(variantId);
+      const variant = lockedMap.get(variantId);
+      if (!variant || Number(variant.stock_quantity) < reqQty) {
+        throw new Error(
+          `Sản phẩm "${nameByVariantId.get(variantId) || variantId}" chỉ còn ${variant ? variant.stock_quantity : 0} sản phẩm trong kho.`
+        );
+      }
+    }
+
+    for (const variantId of sortedVariantIds) {
+      const reqQty = qtyByVariantId.get(variantId);
+      const variant = lockedMap.get(variantId);
+      await variant.update(
+        { stock_quantity: Number(variant.stock_quantity) - reqQty },
+        { transaction }
+      );
+    }
+
     // 1. Create Parent Order
     const parentOrder = await db.ParentOrder.create({
       user_id: userId,
@@ -464,15 +503,6 @@ const createOrder = async (userId, data) => {
         } catch (notifErr) {
           console.error("Failed to create vendor order notification:", notifErr);
         }
-      }
-
-      // Deduct stock
-      for (const item of shop.items) {
-        await db.ProductVariant.decrement("stock_quantity", {
-          by: item.quantity,
-          where: { id: item.variant_id },
-          transaction,
-        });
       }
     }
 

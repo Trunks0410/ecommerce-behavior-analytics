@@ -1,13 +1,15 @@
 import { type PropsWithChildren } from "react";
 import useAuth from "@/hooks/useAuth";
 import { Navigate } from "react-router-dom";
+import { isInternalAdminUser } from "@/shared/utils/iamPermissions";
 
 export type AuthGuardProps = PropsWithChildren & {
   allowedRoles?: string[];
+  allowInternalStaff?: boolean;
   redirectTo?: string;
 };
 
-const AuthGuard = ({ children, allowedRoles, redirectTo = "/" }: AuthGuardProps) => {
+const AuthGuard = ({ children, allowedRoles, allowInternalStaff = false, redirectTo = "/" }: AuthGuardProps) => {
   const { isAuthenticated, user, loading } = useAuth();
   const urlParams = new URLSearchParams(window.location.search);
   const hasTokenInUrl = !!urlParams.get("token");
@@ -30,7 +32,11 @@ const AuthGuard = ({ children, allowedRoles, redirectTo = "/" }: AuthGuardProps)
     return <Navigate to={redirectTo} replace />;
   }
 
-  if (allowedRoles && user) {
+  if (allowInternalStaff && user) {
+    if (!isInternalAdminUser(user)) {
+      return <Navigate to={redirectTo} replace />;
+    }
+  } else if (allowedRoles && user) {
     const userRoleName = typeof user.role === "object" && user.role !== null
       ? user.role.role_name
       : user.role;

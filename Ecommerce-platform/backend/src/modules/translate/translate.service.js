@@ -117,7 +117,7 @@ ${JSON.stringify(texts)}`;
 /**
  * Dịch một mảng chuỗi văn bản (Tự động chuyển đổi giữa Gemini và Google Translate)
  */
-export async function translateTexts(texts, from = "vi", to = "en") {
+export async function translateTexts(texts, from = "vi", to = "en", options = {}) {
   if (!Array.isArray(texts) || texts.length === 0) return [];
 
   const results = new Array(texts.length);
@@ -140,6 +140,15 @@ export async function translateTexts(texts, from = "vi", to = "en") {
   });
 
   if (uncachedTexts.length === 0) {
+    return results;
+  }
+
+  // Chế độ nonBlocking: trả kết quả từ cache ngay lập tức (~0ms) và làm ấm cache ngầm ở nền
+  if (options.nonBlocking) {
+    uncachedIndices.forEach((origIdx, batchIdx) => {
+      results[origIdx] = uncachedTexts[batchIdx];
+    });
+    void translateTexts(uncachedTexts, from, to, { nonBlocking: false }).catch(() => {});
     return results;
   }
 

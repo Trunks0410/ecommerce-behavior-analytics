@@ -2,7 +2,17 @@ import { axiosClient } from "@/shared/api/axiosClient";
 
 export const adminService = {
   // Tạo User mới (Customer, Vendor, Shipper, Staff, Admin)
-  createUser: async (data: { email: string; password?: string; full_name?: string; role: string; phone?: string; gender?: string; shipper_shop_id?: string | number }) => {
+  createUser: async (data: {
+    email: string;
+    password?: string;
+    full_name?: string;
+    role?: string | number;
+    role_id?: number | string;
+    phone?: string;
+    gender?: string;
+    shipper_shop_id?: string | number;
+    policy_ids?: number[];
+  }) => {
     const payload: any = { ...data };
     if (data.role !== "shipper" && !data.password) {
       payload.password = "meemart_123456";

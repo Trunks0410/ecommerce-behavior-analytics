@@ -9,16 +9,26 @@ import db from "../../database/models/index.js";
 const createUser = async (req, res) => {
   try {
     const adminId = req.user.id;
-    const { email, password, full_name, role, phone, gender, shipper_shop_id } = req.body;
+    const { email, password, full_name, role, role_id, phone, gender, shipper_shop_id, policy_ids } = req.body;
+    const resolvedRole = role_id ?? role;
 
     if (!email) {
       return res.status(400).json({ message: "Email là bắt buộc" });
     }
-    if (role !== "shipper" && !password) {
+    if (resolvedRole !== "shipper" && !password) {
       return res.status(400).json({ message: "Mật khẩu là bắt buộc" });
     }
 
-    const user = await adminService.createUser(adminId, { email, password, full_name, role, phone, gender, shipper_shop_id });
+    const user = await adminService.createUser(adminId, {
+      email,
+      password,
+      full_name,
+      role: resolvedRole,
+      phone,
+      gender,
+      shipper_shop_id,
+      policy_ids,
+    });
     return res.status(201).json({ message: `Tạo tài khoản thành công`, data: user });
   } catch (error) {
     console.error("Error creating user:", error);
@@ -71,7 +81,7 @@ const updateUserProfile = async (req, res) => {
       avatar_url = req.file.path;
     }
 
-    const user = await adminService.updateUserProfileByAdmin(id, {
+    const user = await adminService.updateUserProfileByAdmin(req.user.id, id, {
       email,
       phone,
       full_name,

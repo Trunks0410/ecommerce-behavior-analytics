@@ -3,6 +3,11 @@
  * Thiết kế theo chuẩn AWS IAM (Action format: 'service:action' hoặc 'service:*' hoặc '*')
  */
 
+// 4 vai trò cốt lõi của hệ thống (không phải Staff IAM Role)
+export const SYSTEM_CORE_ROLES = ["admin", "user", "vendor", "shipper"];
+// Vai trò người dùng/đối tác ngoài sàn (không được vào Admin Portal và không gán IAM Staff Policy)
+export const EXTERNAL_USER_ROLES = new Set(["user", "customer", "vendor", "shipper"]);
+
 export const IAM_ACTIONS = {
   // 1. Quản lý IAM (Dành riêng cho Root Admin)
   IAM_ALL: "iam:*",

@@ -15,6 +15,7 @@ import type { AppDispatch } from '@/app/stores/store';
 import { store } from '@/app/stores/store';
 import { sanitizeRedirectUrl } from '@/shared/utils/redirectUtils';
 import { isAdminPortal } from '@/shared/config/env';
+import { isInternalAdminUser } from '@/shared/utils/iamPermissions';
 
 export const AdminLoginPage: React.FC = () => {
   const dispatch = useDispatch<AppDispatch>();
@@ -27,17 +28,12 @@ export const AdminLoginPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Nếu đã đăng nhập với quyền Admin thì vào thẳng trang quản trị đích
+  // Nếu đã đăng nhập với quyền Admin hoặc Internal User (Staff) thì vào thẳng trang quản trị đích
   useEffect(() => {
     const isAuth = store.getState().auth.isAuthenticated;
     if (isAuth) {
       const user = store.getState().auth.user;
-      const roleName =
-        typeof user?.role === 'string'
-          ? user.role.toLowerCase()
-          : user?.role?.role_name?.toLowerCase();
-
-      if (roleName === 'admin') {
+      if (isInternalAdminUser(user)) {
         const params = new URLSearchParams(location.search);
         const defaultTarget = isAdminPortal() ? '/' : '/admin';
         const redirectUrl = sanitizeRedirectUrl(params.get('redirect'), defaultTarget);
@@ -66,13 +62,8 @@ export const AdminLoginPage: React.FC = () => {
 
       if (loginThunk.fulfilled.match(result)) {
         const user = result.payload.user;
-        const roleName =
-          typeof user?.role === 'string'
-            ? user.role.toLowerCase()
-            : user?.role?.role_name?.toLowerCase();
-
-        if (roleName !== 'admin') {
-          setErrorMsg('Tài khoản này không có quyền Quản trị viên (Admin).');
+        if (!isInternalAdminUser(user)) {
+          setErrorMsg('Tài khoản này không có quyền truy cập Cổng Quản trị (Admin / Internal User).');
           return;
         }
 

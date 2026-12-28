@@ -122,7 +122,7 @@ const Login = () => {
     if (loginThunk.fulfilled.match(result)) {
       const roleName = getRoleName(result.payload.user);
       if (roleName === "admin") {
-        await authService.logout().catch(() => {});
+        await authService.logout().catch(() => { });
         dispatch(logout());
         setRoleError("Tài khoản Quản trị viên không thể đăng nhập tại cổng Khách hàng / Người bán.");
         return;
@@ -157,7 +157,7 @@ const Login = () => {
       if (googleLoginThunk.fulfilled.match(result)) {
         const roleName = getRoleName(result.payload.user);
         if (roleName === "admin") {
-          await authService.logout().catch(() => {});
+          await authService.logout().catch(() => { });
           dispatch(logout());
           setRoleError("Tài khoản Quản trị viên không thể đăng nhập tại cổng Khách hàng / Người bán.");
           return;
@@ -282,8 +282,8 @@ const Login = () => {
 
             <div className="mt-5">
               <div className="relative flex items-center justify-center">
-                <div className="absolute border-t border-gray-300 w-full"></div>
-                <span className="bg-white px-4 text-xs font-bold text-gray-500 uppercase tracking-widest relative">
+                <div className="absolute border-t border-gray-300 dark:border-slate-700 w-full"></div>
+                <span className="bg-white dark:bg-slate-900 px-4 text-xs font-bold text-gray-500 dark:text-slate-400 uppercase tracking-widest relative">
                   HOẶC ĐĂNG NHẬP BẰNG
                 </span>
               </div>
@@ -293,7 +293,7 @@ const Login = () => {
                   type="button"
                   onClick={onClickGoogleButton}
                   disabled={loading}
-                  className="w-full flex items-center justify-center space-x-2 border-2 border-black py-2.5 px-4 hover:bg-primary hover:text-white transition-all bg-white font-bold text-sm rounded-lg active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
+                  className="w-full flex items-center justify-center space-x-2 border-2 border-black dark:border-slate-600 py-2.5 px-4 bg-white text-slate-900 hover:bg-primary hover:text-white transition-all font-bold text-sm rounded-lg active:translate-x-[2px] active:translate-y-[2px] active:shadow-none cursor-pointer"
                 >
                   <img
                     src="https://www.svgrepo.com/show/475656/google-color.svg"

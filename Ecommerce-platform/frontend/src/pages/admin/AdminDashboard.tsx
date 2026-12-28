@@ -28,16 +28,17 @@ import {
 import { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { setUser } from '@/app/stores/slices/authSlice';
+import { setUser, initAuthThunk } from '@/app/stores/slices/authSlice';
 import { adminService } from '@/services/adminService';
 import { authService } from '@/services/authService';
 import { shipmentService } from '@/services/shipmentService';
 import { ShipmentDetailModal } from '@/shared/components/shipment/ShipmentDetailModal';
-import type { RootState } from '@/app/stores/store';
+import type { AppDispatch, RootState } from '@/app/stores/store';
 import useAuth from '@/hooks/useAuth';
 import { NotificationDropdown } from '@/shared/components/layout/NotificationDropdown';
 import { getAvatarUrl, getCurrentLocale } from '@/shared/utils/format';
 import { isAdminPortal, getAnalyticsPortalUrl, getStorefrontUrl } from '@/shared/config/env';
+import { ADMIN_TAB_PERMISSIONS, getRoleName, hasAnyAdminPermission, isRootAdminUser } from '@/shared/utils/iamPermissions';
 
 import { UserTab } from './components/UserTab';
 import { VendorTab } from './components/VendorTab';
@@ -140,8 +141,18 @@ export const AdminDashboard = () => {
    }, []);
 
    const currentUser = useSelector((state: RootState) => state.auth.user);
-   const dispatch = useDispatch();
+   const dispatch = useDispatch<AppDispatch>();
    const { handleLogout } = useAuth();
+
+   // Luôn đồng bộ lại quyền IAM mới nhất từ Backend khi mở Dashboard hoặc quay lại tab
+   useEffect(() => {
+      void dispatch(initAuthThunk());
+      const handleWindowFocus = () => {
+         void dispatch(initAuthThunk());
+      };
+      window.addEventListener("focus", handleWindowFocus);
+      return () => window.removeEventListener("focus", handleWindowFocus);
+   }, [dispatch]);
 
    const handleOpenAnalytics = async () => {
       setShowUserDropdown(false);
@@ -261,8 +272,8 @@ export const AdminDashboard = () => {
       }
    };
 
-   // Danh sách các mục quản trị hệ thống
-   const sidebarItems = [
+   // Danh sách các mục quản trị hệ thống, map tự động theo từ điển ADMIN_TAB_PERMISSIONS
+   const allSidebarItems = [
       { id: "users", label: "Quản lý Tài khoản", icon: <Users size={18} /> },
       { id: "iam", label: "Phân quyền IAM", icon: <Shield size={18} /> },
       { id: "vendors", label: "Duyệt gian hàng", icon: <Store size={18} /> },
@@ -278,6 +289,19 @@ export const AdminDashboard = () => {
       { id: "website_content", label: "Quản lý nội dung Website", icon: <Globe size={18} /> },
       { id: "settings", label: "Cấu hình hệ thống", icon: <Settings size={18} /> },
    ];
+
+   const isRootAdmin = isRootAdminUser(currentUser);
+   const isSyncingPermissions = Boolean(currentUser) && !isRootAdmin && currentUser?.permissions === undefined;
+   const sidebarItems = allSidebarItems.filter((item) =>
+      hasAnyAdminPermission(currentUser, ADMIN_TAB_PERMISSIONS[item.id] || "ROOT_ADMIN_ONLY")
+   );
+   const allowedTabIds = new Set(sidebarItems.map((item) => item.id));
+   const effectiveActiveTab = allowedTabIds.has(activeTab)
+      ? activeTab
+      : (sidebarItems[0]?.id ?? "");
+   const canLookupOrders = hasAnyAdminPermission(currentUser, ["order:read"]);
+   const canAccessAnalytics = hasAnyAdminPermission(currentUser, ["stats:read", "reports:read"]);
+   const currentRoleLabel = isRootAdmin ? "System Administrator" : (getRoleName(currentUser) || "Internal User");
 
    return (
       <div className="min-h-screen bg-[#FFFFFF] text-[#1E293B] flex antialiased font-sans">
@@ -326,7 +350,7 @@ export const AdminDashboard = () => {
             {/* Menu danh mục chính (Operate Mode - Touch Targets >= 44px) */}
             <nav className="flex-1 p-3.5 space-y-1 overflow-y-auto">
                {sidebarItems.map(item => {
-                  const isActive = activeTab === item.id;
+                  const isActive = effectiveActiveTab === item.id;
                   return (
                      <button
                         key={item.id}
@@ -368,23 +392,25 @@ export const AdminDashboard = () => {
                {/* Khu vực phải: Tra cứu đơn, Thông báo, Xem website, Tài khoản Admin */}
                <div className="flex items-center gap-3">
 
-                  {/* Tra cứu nhanh đơn hàng & vận đơn GHN */}
-                  <form
-                     onSubmit={(e) => {
-                        e.preventDefault();
-                        void handleAdminLookupOrder();
-                     }}
-                     className="hidden lg:flex items-center relative"
-                  >
-                     <Search size={14} className="absolute left-3 text-slate-400" />
-                     <input
-                        type="text"
-                        value={orderSearchCode}
-                        onChange={(e) => setOrderSearchCode(e.target.value)}
-                        placeholder="Tra mã đơn (VD: MM...)"
-                        className="pl-8 pr-3 py-1.5 w-48 rounded-xl border border-slate-200 bg-slate-50 text-xs text-[#1E293B] focus:outline-none focus:bg-white focus:border-[#F97316]"
-                     />
-                  </form>
+                  {/* Tra cứu nhanh đơn hàng & vận đơn GHN (chỉ hiện khi có quyền order:read) */}
+                  {canLookupOrders && (
+                     <form
+                        onSubmit={(e) => {
+                           e.preventDefault();
+                           void handleAdminLookupOrder();
+                        }}
+                        className="hidden lg:flex items-center relative"
+                     >
+                        <Search size={14} className="absolute left-3 text-slate-400" />
+                        <input
+                           type="text"
+                           value={orderSearchCode}
+                           onChange={(e) => setOrderSearchCode(e.target.value)}
+                           placeholder="Tra mã đơn (VD: MM...)"
+                           className="pl-8 pr-3 py-1.5 w-48 rounded-xl border border-slate-200 bg-slate-50 text-xs text-[#1E293B] focus:outline-none focus:bg-white focus:border-[#F97316]"
+                        />
+                     </form>
+                  )}
 
                   {/* Nút xem Website khách hàng */}
                   <a
@@ -448,7 +474,7 @@ export const AdminDashboard = () => {
                                  {currentUser?.email || "admin@meemart.com"}
                               </div>
                               <div className="text-xs text-emerald-600 font-medium">
-                                 Quyền: System Administrator
+                                 Quyền: {currentRoleLabel}
                               </div>
                            </div>
 
@@ -464,17 +490,19 @@ export const AdminDashboard = () => {
                                  <span>Thông tin cá nhân Admin</span>
                               </button>
 
-                              <button
-                                 type="button"
-                                 onClick={handleOpenAnalytics}
-                                 className="w-full flex items-center justify-between p-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
-                              >
-                                 <div className="flex items-center gap-2.5">
-                                    <BarChart3 size={15} className="text-slate-400" />
-                                    <span>Phân tích hành vi khách hàng</span>
-                                 </div>
-                                 <ExternalLink size={12} className="text-slate-400" />
-                              </button>
+                              {canAccessAnalytics && (
+                                 <button
+                                    type="button"
+                                    onClick={handleOpenAnalytics}
+                                    className="w-full flex items-center justify-between p-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
+                                 >
+                                    <div className="flex items-center gap-2.5">
+                                       <BarChart3 size={15} className="text-slate-400" />
+                                       <span>Phân tích hành vi khách hàng</span>
+                                    </div>
+                                    <ExternalLink size={12} className="text-slate-400" />
+                                 </button>
+                              )}
                            </div>
 
                            <div className="border-t border-slate-100 my-1" />
@@ -498,20 +526,42 @@ export const AdminDashboard = () => {
             {/* KHÔNG GIAN NỘI DUNG TỪNG PHÂN HỆ */}
             <div className="p-6 md:p-8 max-w-7xl w-full mx-auto flex-1 space-y-6">
 
-               {activeTab === "users" && <UserTab showToast={showToast} showConfirm={showConfirm} />}
-               {activeTab === "iam" && <IamTab showToast={showToast} showConfirm={showConfirm} />}
-               {activeTab === "vendors" && <VendorTab showToast={showToast} showConfirm={showConfirm} />}
-               {activeTab === "products" && <ProductApprovalTab showToast={showToast} />}
-               {activeTab === "settings" && <SettingsTab showToast={showToast} showConfirm={showConfirm} />}
-               {activeTab === "shipping_partners" && <ShippingPartnersTab showToast={showToast} showConfirm={showConfirm} />}
-               {activeTab === "finance" && <FinanceTab />}
-               {activeTab === "reconciliation" && <ReconciliationTab showToast={showToast} showConfirm={showConfirm} />}
-               {activeTab === "withdrawal_logs" && <WithdrawalLogTab showToast={showToast} showConfirm={showConfirm} />}
-               {activeTab === "disputes" && <DisputeTab addNotification={(msg) => showToast(msg, "success")} />}
-               {activeTab === "marketing" && <MarketingTab addNotification={(msg) => showToast(msg, "success")} />}
-               {activeTab === "blogs" && <AdminBlogsTab showToast={showToast} showConfirm={showConfirm} />}
-               {activeTab === "website_content" && <WebsiteContentTab showToast={showToast} showConfirm={showConfirm} />}
-               {activeTab === "shop_wallets" && <ShopWalletTab showToast={showToast} showConfirm={showConfirm} />}
+               {isSyncingPermissions ? (
+                  <div className="flex flex-col items-center justify-center py-24 gap-3 text-slate-500">
+                     <span className="inline-block w-8 h-8 border-[3px] border-slate-900 border-t-transparent rounded-full animate-spin" />
+                     <p className="text-xs font-bold uppercase tracking-widest">Đang đồng bộ quyền quản trị IAM...</p>
+                  </div>
+               ) : sidebarItems.length === 0 ? (
+                  <div className="bg-white border-2 border-black rounded-[2rem] p-12 text-center space-y-4 shadow-sm max-w-xl mx-auto mt-12">
+                     <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-100 border-2 border-black flex items-center justify-center text-amber-900">
+                        <Shield size={28} />
+                     </div>
+                     <h2 className="text-xl font-black uppercase tracking-tight text-slate-900">
+                        Tài khoản chưa được cấp quyền quản trị
+                     </h2>
+                     <p className="text-sm text-slate-500 leading-relaxed">
+                        Bạn đã đăng nhập thành công với tài khoản <b>{currentUser?.email}</b> (vai trò: <b>{currentRoleLabel}</b>),
+                        nhưng tài khoản hiện chưa có Policy/Action IAM nào. Vui lòng liên hệ Root Admin để được gán vai trò hoặc Policy trong mục <b>Phân quyền IAM</b>.
+                     </p>
+                  </div>
+               ) : (
+                  <>
+                     {effectiveActiveTab === "users" && <UserTab showToast={showToast} showConfirm={showConfirm} />}
+                     {effectiveActiveTab === "iam" && <IamTab showToast={showToast} showConfirm={showConfirm} />}
+                     {effectiveActiveTab === "vendors" && <VendorTab showToast={showToast} showConfirm={showConfirm} />}
+                     {effectiveActiveTab === "products" && <ProductApprovalTab showToast={showToast} />}
+                     {effectiveActiveTab === "settings" && <SettingsTab showToast={showToast} showConfirm={showConfirm} />}
+                     {effectiveActiveTab === "shipping_partners" && <ShippingPartnersTab showToast={showToast} showConfirm={showConfirm} />}
+                     {effectiveActiveTab === "finance" && <FinanceTab />}
+                     {effectiveActiveTab === "reconciliation" && <ReconciliationTab showToast={showToast} showConfirm={showConfirm} />}
+                     {effectiveActiveTab === "withdrawal_logs" && <WithdrawalLogTab showToast={showToast} showConfirm={showConfirm} />}
+                     {effectiveActiveTab === "disputes" && <DisputeTab addNotification={(msg) => showToast(msg, "success")} />}
+                     {effectiveActiveTab === "marketing" && <MarketingTab addNotification={(msg) => showToast(msg, "success")} />}
+                     {effectiveActiveTab === "blogs" && <AdminBlogsTab showToast={showToast} showConfirm={showConfirm} />}
+                     {effectiveActiveTab === "website_content" && <WebsiteContentTab showToast={showToast} showConfirm={showConfirm} />}
+                     {effectiveActiveTab === "shop_wallets" && <ShopWalletTab showToast={showToast} showConfirm={showConfirm} />}
+                  </>
+               )}
 
             </div>
          </main>

@@ -1,5 +1,5 @@
 import db from "../../database/models/index.js";
-import { IAM_ACTIONS, DEFAULT_SYSTEM_POLICIES } from "../../core/config/iamActions.js";
+import { IAM_ACTIONS, DEFAULT_SYSTEM_POLICIES, SYSTEM_CORE_ROLES, EXTERNAL_USER_ROLES } from "../../core/config/iamActions.js";
 import { getUserEffectiveActions } from "../../core/middleware/auth.js";
 
 /**
@@ -254,11 +254,30 @@ const createRole = async ({ role_name, description, policy_ids = [] }) => {
   }
 };
 
-const updateRole = async (id, { description }) => {
+const updateRole = async (id, { role_name, description }) => {
   const role = await db.Role.findByPk(id);
   if (!role) throw new Error("Vai trò không tồn tại");
 
-  return await role.update({ description });
+  const updateData = {};
+  if (description !== undefined) {
+    updateData.description = description;
+  }
+
+  if (role_name !== undefined && role_name.trim()) {
+    const normalized = role_name.trim().toLowerCase().replace(/\s+/g, "_");
+    if (normalized !== role.role_name) {
+      if (role.is_system || SYSTEM_CORE_ROLES.includes(role.role_name)) {
+        throw new Error(`Không thể đổi tên vai trò hệ thống '${role.role_name}'`);
+      }
+      const existing = await db.Role.findOne({ where: { role_name: normalized } });
+      if (existing && existing.id !== role.id) {
+        throw new Error(`Vai trò '${normalized}' đã tồn tại trong hệ thống`);
+      }
+      updateData.role_name = normalized;
+    }
+  }
+
+  return await role.update(updateData);
 };
 
 const deleteRole = async (id) => {
@@ -266,7 +285,7 @@ const deleteRole = async (id) => {
   if (!role) throw new Error("Vai trò không tồn tại");
 
   // BẢO VỆ CÁC ROLE HỆ THỐNG
-  if (role.is_system || ["admin", "vendor", "shipper", "user"].includes(role.role_name)) {
+  if (role.is_system || SYSTEM_CORE_ROLES.includes(role.role_name)) {
     throw new Error(`Không thể xóa vai trò hệ thống cốt lõi '${role.role_name}'`);
   }
 
@@ -341,6 +360,8 @@ const getUserEffectivePermissions = async (userId) => {
     is_root_admin: isRootAdmin,
     effective_actions: Array.from(actions),
     applied_policies: policies,
+    role_policies: user.role?.policies || [],
+    direct_policies: user.directPolicies || [],
   };
 };
 
@@ -356,13 +377,21 @@ const assignRoleToUser = async (adminId, userId, roleId) => {
     throw new Error("Không thể tự hạ quyền của chính tài khoản Root Admin");
   }
 
+  // CHỈ CHO PHÉP GÁN ROLE IAM CHO INTERNAL USERS (STAFF)
+  if (EXTERNAL_USER_ROLES.has(targetUser.role?.role_name)) {
+    throw new Error("Chỉ áp dụng phân quyền IAM cho Internal Users (Staff), không gán cho Customer/Vendor/Shipper");
+  }
+  if (EXTERNAL_USER_ROLES.has(newRole.role_name)) {
+    throw new Error("Không thể chuyển Internal User sang vai trò Customer/Vendor/Shipper qua IAM");
+  }
+
   await targetUser.update({ role_id: roleId });
   return await getUserEffectivePermissions(userId);
 };
 
 /**
  * Gán Policy trực tiếp cho User (Direct User Policy)
- * QUY TẮC BẢO VỆ: Không cho phép gán trên tài khoản Root Admin
+ * QUY TẮC BẢO VỆ: Không cho phép gán trên tài khoản Root Admin hoặc Customer/Vendor/Shipper
  */
 const attachPolicyToUser = async (adminId, userId, policyId) => {
   const targetUser = await db.User.findByPk(userId, { include: [{ model: db.Role, as: "role" }] });
@@ -372,6 +401,9 @@ const attachPolicyToUser = async (adminId, userId, policyId) => {
     throw new Error(
       "Tài khoản Root Admin đã sở hữu tối đa quyền hạn (AdministratorAccess), không có chức năng điều chỉnh Policy riêng."
     );
+  }
+  if (EXTERNAL_USER_ROLES.has(targetUser.role?.role_name)) {
+    throw new Error("Chỉ được gắn Policy IAM trực tiếp cho Internal Users (Staff), không áp dụng cho Customer/Vendor/Shipper");
   }
 
   const policy = await db.Policy.findByPk(policyId);

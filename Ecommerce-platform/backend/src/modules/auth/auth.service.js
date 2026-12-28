@@ -5,6 +5,8 @@ import crypto from "crypto";
 import { generateAccessToken, generateRefreshToken } from "../../core/utils/jwt.js";
 import db from "../../database/models/index.js";
 import { sendRegistrationOtp } from "../../core/utils/emailService.js";
+import { getUserEffectiveActions } from "../../core/middleware/auth.js";
+import { EXTERNAL_USER_ROLES } from "../../core/config/iamActions.js";
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -207,8 +209,13 @@ const login = (data) => {
       });
       console.log(`🔑 [AUTH SERVICE] Refresh token created successfully.`);
 
+      const { actions: effectiveActions } = await getUserEffectiveActions(user.id);
+      const permissions = Array.from(effectiveActions || []);
+
+      const roleName = user.role?.role_name;
+      const isInternal = Boolean(roleName) && !EXTERNAL_USER_ROLES.has(roleName);
       let redirectUrl = "/";
-      if (user.role_id === 1 || user.role?.role_name === "admin") {
+      if (user.role_id === 1 || isInternal) {
         redirectUrl = "/admin";
       }
       resolve({
@@ -222,7 +229,8 @@ const login = (data) => {
             id: user.id,
             email: user.email,
             phone: user.phone,
-            role: user.role?.role_name,
+            role: roleName,
+            permissions,
             fullName: user.profile?.full_name || "",
             dateOfBirth: user.profile?.birthday || null,
             address: user.profile?.address || null,

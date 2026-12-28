@@ -8,9 +8,11 @@ import {
    Lock,
    LockOpen,
    X,
+   Shield,
 } from 'lucide-react';
 import { adminService } from '@/services/adminService';
 import { getAvatarUrl } from '@/shared/utils/format';
+import { isStaffRoleName } from '@/shared/utils/iamPermissions';
 
 interface UserTabProps {
    showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -26,6 +28,22 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
    const [showUserPassword, setShowUserPassword] = useState(false);
    const [form, setForm] = useState({ email: '', password: '', full_name: '', phone: '', gender: 'MALE' });
    const [submitting, setSubmitting] = useState(false);
+
+   // Dữ liệu IAM cho tab Nhân viên sàn
+   const [allStaffRoles, setAllStaffRoles] = useState<any[]>([]);
+   const [staffRoles, setStaffRoles] = useState<any[]>([]);
+   const [iamPolicies, setIamPolicies] = useState<any[]>([]);
+   const [selectedStaffRoleId, setSelectedStaffRoleId] = useState<string>('');
+   const [selectedPolicyIds, setSelectedPolicyIds] = useState<number[]>([]);
+   const [loadingIam, setLoadingIam] = useState(false);
+
+   // Modal gắn Role & Policy cho Internal User
+   const [iamModalUser, setIamModalUser] = useState<any>(null);
+   const [iamPermData, setIamPermData] = useState<any>(null);
+   const [loadingUserPerm, setLoadingUserPerm] = useState(false);
+   const [modalRoleId, setModalRoleId] = useState<string>('');
+   const [modalPolicyId, setModalPolicyId] = useState<string>('');
+   const [savingIam, setSavingIam] = useState(false);
 
    // Chi tiết người dùng cho Modal
    const [selectedUser, setSelectedUser] = useState<any>(null);
@@ -105,22 +123,145 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
    const roles = [
       { id: "user", label: "Customer" },
       { id: "vendor", label: "Vendor" },
+      { id: "staff", label: "Internal Users" },
    ];
-   useEffect(() => { fetchUsers(); }, [fetchUsers]);
+   useEffect(() => { void fetchUsers(); }, [fetchUsers]);
+
+   useEffect(() => {
+      if (roleTab !== 'staff') return;
+      let cancelled = false;
+      const loadIamOptions = async () => {
+         setLoadingIam(true);
+         try {
+            const [rolesRes, policiesRes] = await Promise.all([
+               adminService.getIamRoles(),
+               adminService.getIamPolicies(),
+            ]);
+            if (cancelled) return;
+            const nonExternalRoles = (rolesRes?.data || []).filter(
+               (r: any) => isStaffRoleName(r.role_name)
+            );
+            setAllStaffRoles(nonExternalRoles);
+            setStaffRoles(
+               nonExternalRoles.filter((r: any) => String(r.role_name || '').toLowerCase() !== 'staff')
+            );
+            setIamPolicies(policiesRes?.data || []);
+         } catch (e) {
+            console.error('Failed to load IAM roles/policies:', e);
+         } finally {
+            if (!cancelled) setLoadingIam(false);
+         }
+      };
+      void loadIamOptions();
+      return () => { cancelled = true; };
+   }, [roleTab]);
+
+   const togglePolicySelection = (policyId: number) => {
+      setSelectedPolicyIds((prev) =>
+         prev.includes(policyId) ? prev.filter((id) => id !== policyId) : [...prev, policyId]
+      );
+   };
+
+   const openIamModal = async (user: any) => {
+      setIamModalUser(user);
+      setIamPermData(null);
+      setModalPolicyId('');
+      setModalRoleId(user.role?.id ? String(user.role.id) : '');
+      setLoadingUserPerm(true);
+      try {
+         const [permRes, rolesRes, policiesRes] = await Promise.all([
+            adminService.getUserIamPermissions(user.id),
+            allStaffRoles.length === 0 ? adminService.getIamRoles() : Promise.resolve(null),
+            iamPolicies.length === 0 ? adminService.getIamPolicies() : Promise.resolve(null),
+         ]);
+         if (rolesRes?.data) {
+            const nonExternal = rolesRes.data.filter(
+               (r: any) => isStaffRoleName(r.role_name)
+            );
+            setAllStaffRoles(nonExternal);
+            setStaffRoles(nonExternal.filter((r: any) => String(r.role_name || '').toLowerCase() !== 'staff'));
+         }
+         if (policiesRes?.data) {
+            setIamPolicies(policiesRes.data);
+         }
+         const data = permRes?.data;
+         setIamPermData(data);
+         if (data?.user?.role?.id) {
+            setModalRoleId(String(data.user.role.id));
+         }
+      } catch (e: any) {
+         showToast(e?.response?.data?.message || 'Không thể tải quyền IAM của tài khoản', 'error');
+      } finally {
+         setLoadingUserPerm(false);
+      }
+   };
+
+   const handleModalAssignRole = async () => {
+      if (!iamModalUser || !modalRoleId) return;
+      setSavingIam(true);
+      try {
+         const res = await adminService.assignRoleToUser(iamModalUser.id, Number(modalRoleId));
+         setIamPermData(res?.data || null);
+         showToast('Cập nhật vai trò IAM thành công!', 'success');
+         void fetchUsers();
+      } catch (e: any) {
+         showToast(e?.response?.data?.message || 'Lỗi gán vai trò IAM', 'error');
+      } finally {
+         setSavingIam(false);
+      }
+   };
+
+   const handleModalAttachPolicy = async () => {
+      if (!iamModalUser || !modalPolicyId) return;
+      setSavingIam(true);
+      try {
+         const res = await adminService.attachPolicyToUser(iamModalUser.id, Number(modalPolicyId));
+         setIamPermData(res?.data || null);
+         setModalPolicyId('');
+         showToast('Đã gắn Policy trực tiếp!', 'success');
+      } catch (e: any) {
+         showToast(e?.response?.data?.message || 'Lỗi gắn Policy', 'error');
+      } finally {
+         setSavingIam(false);
+      }
+   };
+
+   const handleModalDetachPolicy = async (policyId: number) => {
+      if (!iamModalUser) return;
+      setSavingIam(true);
+      try {
+         const res = await adminService.detachPolicyFromUser(iamModalUser.id, policyId);
+         setIamPermData(res?.data || null);
+         showToast('Đã gỡ Policy trực tiếp!', 'success');
+      } catch (e: any) {
+         showToast(e?.response?.data?.message || 'Lỗi gỡ Policy', 'error');
+      } finally {
+         setSavingIam(false);
+      }
+   };
 
    const handleCreateUser = async () => {
       if (!form.email) return showToast("Email là bắt buộc", "error");
-      if (roleTab !== 'shipper' && !form.password) return showToast("Mật khẩu là bắt buộc", "error");
-      if (roleTab === 'shipper') {
-         if (!form.phone) return showToast("Số điện thoại là bắt buộc", "error");
-      }
+      if (!form.password) return showToast("Mật khẩu là bắt buộc", "error");
       setSubmitting(true);
       try {
-         await adminService.createUser({ ...form, role: roleTab });
+         const payload =
+            roleTab === 'staff'
+               ? {
+                  ...form,
+                  ...(selectedStaffRoleId
+                     ? { role_id: Number(selectedStaffRoleId) }
+                     : { role: 'staff' }),
+                  policy_ids: selectedPolicyIds.length > 0 ? selectedPolicyIds : undefined,
+               }
+               : { ...form, role: roleTab };
+         await adminService.createUser(payload);
          setForm({ email: '', password: '', full_name: '', phone: '', gender: 'MALE' });
+         setSelectedStaffRoleId('');
+         setSelectedPolicyIds([]);
          setShowForm(false);
          showToast("Tạo tài khoản thành công!", "success");
-         fetchUsers();
+         void fetchUsers();
       } catch (e: any) {
          showToast(e.response?.data?.message || `Lỗi tạo tài khoản`, "error");
       } finally {
@@ -152,6 +293,7 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
 
    const getRoleLabel = (role: string) => {
       if (role === "vendor") return "Vendor";
+      if (role === "staff") return "Internal User";
       return "Customer";
    };
 
@@ -170,7 +312,7 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
                         {r.label}
                      </button>
                   ))}
-                  
+
                </div>
             </div>
             <button
@@ -204,55 +346,98 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
                         className="w-full border-2 border-black rounded-xl px-4 py-3 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-red-500/10 text-black"
                      />
                   </div>
-                  {roleTab !== 'shipper' ? (
-                     <div>
-                        <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">Mật khẩu *</label>
-                        <div className="relative">
-                           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-                              <Lock size={16} />
-                           </span>
-                           <input
-                              type={showCreatePassword ? "text" : "password"} value={form.password}
-                              onChange={e => setForm({ ...form, password: e.target.value })}
-                              placeholder="••••••••"
-                              className="w-full border-2 border-black rounded-xl pl-9 pr-10 py-3 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-red-500/10 text-black"
-                           />
-                           <button
-                              type="button"
-                              aria-label={showCreatePassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
-                              onClick={() => setShowCreatePassword((prev) => !prev)}
-                           >
-                              {showCreatePassword ? <Eye size={18} /> : <LockOpen size={18} />}
-                           </button>
-                        </div>
+                  <div>
+                     <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">Mật khẩu *</label>
+                     <div className="relative">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                           <Lock size={16} />
+                        </span>
+                        <input
+                           type={showCreatePassword ? "text" : "password"} value={form.password}
+                           onChange={e => setForm({ ...form, password: e.target.value })}
+                           placeholder="••••••••"
+                           className="w-full border-2 border-black rounded-xl pl-9 pr-10 py-3 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-red-500/10 text-black"
+                        />
+                        <button
+                           type="button"
+                           aria-label={showCreatePassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                           className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                           onClick={() => setShowCreatePassword((prev) => !prev)}
+                        >
+                           {showCreatePassword ? <Eye size={18} /> : <LockOpen size={18} />}
+                        </button>
                      </div>
-                  ) : (
-                     <>
+                  </div>
+               </div>
+
+               {roleTab === 'staff' && (
+                  <div className="space-y-4 pt-4 border-t-2 border-black/5">
+                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div>
-                           <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">Số điện thoại *</label>
+                           <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">
+                              Vai trò IAM (tùy chọn)
+                           </label>
+                           {loadingIam ? (
+                              <div className="flex items-center gap-2 text-xs font-bold text-gray-400 py-3">
+                                 <Loader2 size={14} className="animate-spin" /> Đang tải danh sách vai trò IAM...
+                              </div>
+                           ) : (
+                              <select
+                                 value={selectedStaffRoleId}
+                                 onChange={(e) => setSelectedStaffRoleId(e.target.value)}
+                                 className="w-full border-2 border-black rounded-xl px-4 py-3 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-red-500/10 text-black bg-white"
+                              >
+                                 <option value="">-- Chưa gán vai trò (0 quyền, gán sau trong IAM) --</option>
+                                 {staffRoles.map((r: any) => (
+                                    <option key={r.id} value={r.id}>
+                                       {r.role_name}{r.description ? ` — ${r.description}` : ''}
+                                    </option>
+                                 ))}
+                              </select>
+                           )}
+                        </div>
+                        <div>
+                           <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">
+                              Số điện thoại (tùy chọn)
+                           </label>
                            <input
-                              type="text" value={form.phone}
-                              onChange={e => setForm({ ...form, phone: e.target.value })}
+                              type="text"
+                              value={form.phone}
+                              onChange={(e) => setForm({ ...form, phone: e.target.value })}
                               placeholder="09xxxxxxxx"
                               className="w-full border-2 border-black rounded-xl px-4 py-3 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-red-500/10 text-black"
                            />
                         </div>
+                     </div>
+
+                     {iamPolicies.length > 0 && (
                         <div>
-                           <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">Giới tính</label>
-                           <select
-                              value={form.gender}
-                              onChange={e => setForm({ ...form, gender: e.target.value })}
-                              className="w-full border-2 border-black rounded-xl px-4 py-3 font-bold text-sm focus:outline-none focus:ring-4 focus:ring-red-500/10 text-black bg-white"
-                           >
-                              <option value="MALE">Nam</option>
-                              <option value="FEMALE">Nữ</option>
-                              <option value="OTHER">Khác</option>
-                           </select>
+                           <label className="text-xs font-black uppercase tracking-widest text-gray-400 mb-2 block">
+                              Gán thêm Policy trực tiếp (tùy chọn)
+                           </label>
+                           <div className="flex flex-wrap gap-2">
+                              {iamPolicies.map((p: any) => {
+                                 const checked = selectedPolicyIds.includes(p.id);
+                                 return (
+                                    <button
+                                       key={p.id}
+                                       type="button"
+                                       onClick={() => togglePolicySelection(p.id)}
+                                       className={`px-3 py-1.5 rounded-xl border-2 border-black text-xs font-bold transition-all flex items-center gap-1.5 ${checked ? 'bg-black text-white' : 'bg-white text-black hover:bg-gray-100'
+                                          }`}
+                                       title={p.description || p.code}
+                                    >
+                                       <Shield size={12} />
+                                       <span>{p.name || p.code}</span>
+                                    </button>
+                                 );
+                              })}
+                           </div>
                         </div>
-                     </>
-                  )}
-               </div>
+                     )}
+                  </div>
+               )}
+
                <div className="flex gap-4">
                   <button
                      onClick={handleCreateUser} disabled={submitting}
@@ -282,60 +467,243 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
                   <p className="text-gray-400 font-black text-xs uppercase tracking-widest">Chưa có tài khoản nào</p>
                </div>
             ) : (
-               <table className="w-full text-left">
-                  <thead>
-                     <tr className="border-b-2 border-black/5 bg-gray-50/50 text-xs font-black uppercase tracking-widest text-gray-400">
-                        <th className="px-8 py-6">Thành viên</th>
-                        <th className="px-8 py-6">Email</th>
-                        <th className="px-8 py-6">Trạng thái</th>
-                        <th className="px-8 py-6">Ngày tạo</th>
-                        <th className="px-8 py-6 text-right">Thao tác</th>
-                     </tr>
-                  </thead>
-                  <tbody className="divide-y-2 divide-black/5">
-                     {users.map((u: any) => (
-                        <tr key={u.id} className="hover:bg-red-50/30 transition-colors">
-                           <td className="px-8 py-6">
-                              <div className="flex items-center gap-4 cursor-pointer group" onClick={() => setSelectedUser(u)}>
-                                 <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center font-black text-red-600 text-sm border-2 border-black/10 overflow-hidden">
-                                    {u.profile?.avatar_url ? (
-                                       <img src={getAvatarUrl(u.profile.avatar_url)} alt="avatar" className="w-full h-full object-cover" />
+               <div className="overflow-x-auto">
+                  <table className="w-full text-left">
+                     <thead>
+                        <tr className="border-b-2 border-black/5 bg-gray-50/50 text-xs font-black uppercase tracking-widest text-gray-400">
+                           <th className="px-6 py-5 whitespace-nowrap">Thành viên</th>
+                           <th className="px-6 py-5 whitespace-nowrap">Email</th>
+                           {roleTab === 'staff' && <th className="px-6 py-5 whitespace-nowrap">Vai trò IAM</th>}
+                           <th className="px-6 py-5 whitespace-nowrap">Trạng thái</th>
+                           <th className="px-6 py-5 whitespace-nowrap">Ngày tạo</th>
+                           <th className="px-6 py-5 text-right whitespace-nowrap">Thao tác</th>
+                        </tr>
+                     </thead>
+                     <tbody className="divide-y-2 divide-black/5">
+                        {users.map((u: any) => (
+                           <tr key={u.id} className="hover:bg-red-50/30 transition-colors">
+                              <td className="px-6 py-5">
+                                 <div className="flex items-center gap-3 cursor-pointer group" onClick={() => setSelectedUser(u)}>
+                                    <div className="w-10 h-10 shrink-0 rounded-full bg-red-100 flex items-center justify-center font-black text-red-600 text-sm border-2 border-black/10 overflow-hidden">
+                                       {u.profile?.avatar_url ? (
+                                          <img src={getAvatarUrl(u.profile.avatar_url)} alt="avatar" className="w-full h-full object-cover" />
+                                       ) : (
+                                          u.profile?.full_name?.[0]?.toUpperCase() || "U"
+                                       )}
+                                    </div>
+                                    <span className="text-sm font-black uppercase group-hover:text-red-600 transition-colors">{u.profile?.full_name || "Chưa cập nhật"}</span>
+                                 </div>
+                              </td>
+                              <td className="px-6 py-5 text-xs font-bold text-gray-500 whitespace-nowrap">{u.email}</td>
+                              {roleTab === 'staff' && (
+                                 <td className="px-6 py-5 whitespace-nowrap">
+                                    <span
+                                       className={`inline-flex items-center gap-1.5 text-xs font-black uppercase px-3 py-1.5 rounded-full border-2 border-black whitespace-nowrap ${u.role?.role_name === 'staff'
+                                          ? 'bg-gray-100 text-gray-600'
+                                          : 'bg-amber-100 text-amber-900'
+                                          }`}
+                                       title={u.role?.description || u.role?.role_name}
+                                    >
+                                       <Shield size={12} className="shrink-0" />
+                                       {u.role?.role_name === 'staff' ? 'Chưa gán quyền' : (u.role?.role_name || 'staff')}
+                                    </span>
+                                 </td>
+                              )}
+                              <td className="px-6 py-5 whitespace-nowrap">
+                                 <span className={`inline-flex items-center text-xs font-black uppercase px-3 py-1.5 rounded-full border-2 border-black whitespace-nowrap ${u.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
+                                    {u.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}
+                                 </span>
+                              </td>
+                              <td className="px-6 py-5 text-xs font-bold text-gray-400 whitespace-nowrap">
+                                 {new Date(u.created_at).toLocaleDateString("vi-VN")}
+                              </td>
+                              <td className="px-6 py-5 text-right whitespace-nowrap">
+                                 <div className="inline-flex items-center justify-end gap-2">
+                                    {roleTab === 'staff' && (
+                                       <button
+                                          onClick={() => void openIamModal(u)}
+                                          className="p-2.5 border-2 border-black rounded-xl bg-amber-100 text-amber-900 hover:bg-black hover:text-white transition-all shadow-subtle active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                                          title="Gán Role / Policy IAM"
+                                       >
+                                          <Shield size={14} />
+                                       </button>
+                                    )}
+                                    <button onClick={() => setSelectedUser(u)} className="p-2.5 border-2 border-black rounded-xl text-gray-600 hover:bg-gray-100 transition-all shadow-subtle active:translate-x-[2px] active:translate-y-[2px] active:shadow-none" title="Xem thông tin">
+                                       <Eye size={14} />
+                                    </button>
+                                    {u.status === 'ACTIVE' ? (
+                                       <button onClick={() => handleLock(u.id)} className="p-2.5 border-2 border-black rounded-xl text-red-600 hover:bg-red-600 hover:text-white transition-all shadow-subtle active:translate-x-[2px] active:translate-y-[2px] active:shadow-none" title="Khóa tài khoản">
+                                          <Lock size={14} />
+                                       </button>
                                     ) : (
-                                       u.profile?.full_name?.[0]?.toUpperCase() || "U"
+                                       <button onClick={() => handleUnlock(u.id)} className="p-2.5 border-2 border-black rounded-xl text-green-600 hover:bg-green-600 hover:text-white transition-all shadow-subtle active:translate-x-[2px] active:translate-y-[2px] active:shadow-none" title="Mở khóa tài khoản">
+                                          <LockOpen size={14} />
+                                       </button>
                                     )}
                                  </div>
-                                 <span className="text-sm font-black uppercase group-hover:text-red-600 transition-colors">{u.profile?.full_name || "Chưa cập nhật"}</span>
-                              </div>
-                           </td>
-                           <td className="px-8 py-6 text-xs font-bold text-gray-500">{u.email}</td>
-                           <td className="px-8 py-6">
-                              <span className={`text-xs font-black uppercase px-3 py-1.5 rounded-full border-2 border-black ${u.status === 'ACTIVE' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
-                                 {u.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}
-                              </span>
-                           </td>
-                           <td className="px-8 py-6 text-xs font-bold text-gray-400">
-                              {new Date(u.created_at).toLocaleDateString("vi-VN")}
-                           </td>
-                           <td className="px-8 py-6 text-right space-x-2">
-                              <button onClick={() => setSelectedUser(u)} className="p-2.5 border-2 border-black rounded-xl text-gray-600 hover:bg-gray-100 transition-all shadow-subtle active:translate-x-[2px] active:translate-y-[2px] active:shadow-none" title="Xem thông tin">
-                                 <Eye size={14} />
-                              </button>
-                              {u.status === 'ACTIVE' ? (
-                                 <button onClick={() => handleLock(u.id)} className="p-2.5 border-2 border-black rounded-xl text-red-600 hover:bg-red-600 hover:text-white transition-all shadow-subtle active:translate-x-[2px] active:translate-y-[2px] active:shadow-none" title="Khóa tài khoản">
-                                    <Lock size={14} />
-                                 </button>
-                              ) : (
-                                 <button onClick={() => handleUnlock(u.id)} className="p-2.5 border-2 border-black rounded-xl text-green-600 hover:bg-green-600 hover:text-white transition-all shadow-subtle active:translate-x-[2px] active:translate-y-[2px] active:shadow-none" title="Mở khóa tài khoản">
-                                    <LockOpen size={14} />
-                                 </button>
-                              )}
-                           </td>
-                        </tr>
-                     ))}
-                  </tbody>
-               </table>
+                              </td>
+                           </tr>
+                        ))}
+                     </tbody>
+                  </table>
+               </div>
             )}
          </div>
+
+         {/* Modal Attach Role & Policy IAM */}
+         {iamModalUser && (
+            <div
+               className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200"
+               onClick={() => setIamModalUser(null)}
+            >
+               <div
+                  className="bg-white border-[3px] border-black rounded-[2rem] p-8 max-w-xl w-full shadow-brutal relative max-h-[85vh] overflow-y-auto"
+                  onClick={(e) => e.stopPropagation()}
+               >
+                  <button
+                     onClick={() => setIamModalUser(null)}
+                     className="absolute top-4 right-4 p-2 bg-gray-100 rounded-full hover:bg-red-100 hover:text-red-600 transition-colors"
+                  >
+                     <X size={20} />
+                  </button>
+
+                  <div className="flex items-center gap-3 border-b-2 border-black pb-4 mb-6">
+                     <div className="p-2.5 rounded-xl bg-amber-100 border-2 border-black text-amber-900">
+                        <Shield size={20} />
+                     </div>
+                     <div>
+                        <h3 className="text-xl font-serif font-black tracking-tighter uppercase text-black">
+                           Phân quyền IAM
+                        </h3>
+                        <p className="text-xs font-bold text-gray-500">
+                           {iamModalUser.profile?.full_name || 'Internal User'} — {iamModalUser.email}
+                        </p>
+                     </div>
+                  </div>
+
+                  {loadingUserPerm ? (
+                     <div className="flex items-center justify-center py-12">
+                        <Loader2 size={28} className="animate-spin text-gray-400" />
+                     </div>
+                  ) : (
+                     <div className="space-y-6 text-black">
+                        {/* 1. Gán / Đổi Role IAM */}
+                        <div className="space-y-2">
+                           <label className="text-xs font-black uppercase tracking-widest text-gray-400 block">
+                              Vai trò IAM (Role)
+                           </label>
+                           <div className="flex gap-2">
+                              <select
+                                 value={modalRoleId}
+                                 onChange={(e) => setModalRoleId(e.target.value)}
+                                 className="flex-1 border-2 border-black rounded-xl px-4 py-2.5 font-bold text-xs text-black bg-white focus:outline-none"
+                              >
+                                 {allStaffRoles.map((r: any) => (
+                                    <option key={r.id} value={r.id}>
+                                       {r.role_name === 'staff'
+                                          ? 'staff — Chưa gán quyền (0 policies)'
+                                          : `${r.role_name}${r.description ? ` — ${r.description}` : ''}`}
+                                    </option>
+                                 ))}
+                              </select>
+                              <button
+                                 type="button"
+                                 disabled={savingIam || !modalRoleId}
+                                 onClick={() => void handleModalAssignRole()}
+                                 className="px-5 py-2.5 border-2 border-black rounded-xl font-black text-xs uppercase bg-black text-white hover:bg-red-600 transition-all disabled:opacity-50 whitespace-nowrap"
+                              >
+                                 Lưu Role
+                              </button>
+                           </div>
+                        </div>
+
+                        {/* 2. Gắn / Gỡ Direct Policy */}
+                        <div className="space-y-3 pt-4 border-t-2 border-dashed border-gray-200">
+                           <label className="text-xs font-black uppercase tracking-widest text-gray-400 block">
+                              Direct Policies (Gắn trực tiếp trên User)
+                           </label>
+                           <div className="flex gap-2">
+                              <select
+                                 value={modalPolicyId}
+                                 onChange={(e) => setModalPolicyId(e.target.value)}
+                                 className="flex-1 border-2 border-black rounded-xl px-4 py-2.5 font-bold text-xs text-black bg-white focus:outline-none"
+                              >
+                                 <option value="">-- Chọn Policy để gắn --</option>
+                                 {iamPolicies
+                                    .filter(
+                                       (p: any) =>
+                                          !(iamPermData?.direct_policies || []).some((dp: any) => dp.id === p.id)
+                                    )
+                                    .map((p: any) => (
+                                       <option key={p.id} value={p.id}>
+                                          {p.name} ({p.code})
+                                       </option>
+                                    ))}
+                              </select>
+                              <button
+                                 type="button"
+                                 disabled={savingIam || !modalPolicyId}
+                                 onClick={() => void handleModalAttachPolicy()}
+                                 className="px-5 py-2.5 border-2 border-black rounded-xl font-black text-xs uppercase bg-red-600 text-white hover:bg-red-700 transition-all disabled:opacity-50 whitespace-nowrap"
+                              >
+                                 Gắn Policy
+                              </button>
+                           </div>
+
+                           <div className="flex flex-wrap gap-2">
+                              {(iamPermData?.direct_policies || []).length === 0 ? (
+                                 <span className="text-xs font-bold text-gray-400 italic">
+                                    Chưa gắn Direct Policy nào
+                                 </span>
+                              ) : (
+                                 (iamPermData?.direct_policies || []).map((p: any) => (
+                                    <span
+                                       key={p.id}
+                                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border-2 border-black bg-amber-50 text-xs font-black text-black"
+                                    >
+                                       <span>{p.name || p.code}</span>
+                                       <button
+                                          type="button"
+                                          disabled={savingIam}
+                                          onClick={() => void handleModalDetachPolicy(p.id)}
+                                          className="text-gray-500 hover:text-red-600 font-black ml-1"
+                                          title="Gỡ Policy"
+                                       >
+                                          ×
+                                       </button>
+                                    </span>
+                                 ))
+                              )}
+                           </div>
+                        </div>
+
+                        {/* 3. Effective Actions */}
+                        <div className="space-y-2 pt-4 border-t-2 border-dashed border-gray-200">
+                           <label className="text-xs font-black uppercase tracking-widest text-gray-400 block">
+                              Quyền hiệu lực ({(iamPermData?.effective_actions || []).length} actions)
+                           </label>
+                           {(iamPermData?.effective_actions || []).length === 0 ? (
+                              <span className="text-xs font-bold text-gray-400 italic">
+                                 Tài khoản hiện chưa có quyền quản trị nào (0 actions)
+                              </span>
+                           ) : (
+                              <div className="flex flex-wrap gap-1.5">
+                                 {(iamPermData?.effective_actions || []).map((act: string) => (
+                                    <span
+                                       key={act}
+                                       className="px-2.5 py-1 rounded-lg bg-green-100 border border-black text-xs font-mono font-bold text-green-800"
+                                    >
+                                       {act}
+                                    </span>
+                                 ))}
+                              </div>
+                           )}
+                        </div>
+                     </div>
+                  )}
+               </div>
+            </div>
+         )}
 
          {/* Modal Profile */}
          {selectedUser && (
@@ -361,6 +729,14 @@ export const UserTab = ({ showToast, showConfirm }: UserTabProps) => {
                         </div>
 
                         <div className="space-y-4 text-black">
+                           {selectedUser.role?.role_name && (
+                              <div className="flex justify-between items-center py-2 border-b border-dashed border-gray-200">
+                                 <span className="text-xs font-black uppercase text-gray-400">Vai trò</span>
+                                 <span className="text-xs font-black uppercase px-2.5 py-1 rounded-full border border-black bg-amber-100 text-amber-900">
+                                    {selectedUser.role.role_name}
+                                 </span>
+                              </div>
+                           )}
                            <div className="flex justify-between items-center py-2 border-b border-dashed border-gray-200">
                               <span className="text-xs font-black uppercase text-gray-400">Số điện thoại</span>
                               <span className="text-sm font-bold">{selectedUser.phone || "Trống"}</span>

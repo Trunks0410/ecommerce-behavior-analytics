@@ -3,6 +3,8 @@ import {
   Shield,
   Plus,
   Trash2,
+  Pencil,
+  X,
   KeyRound,
   UserCheck,
   Check,
@@ -11,6 +13,7 @@ import {
   Lock,
 } from "lucide-react";
 import { adminService } from "@/services/adminService";
+import { isStaffRoleName } from "@/shared/utils/iamPermissions";
 
 interface IamTabProps {
   showToast: (message: string, type?: "success" | "error" | "info") => void;
@@ -52,7 +55,8 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
   const [actionCategories, setActionCategories] = useState<ActionCategory[]>([]);
   const [users, setUsers] = useState<any[]>([]);
 
-  // Form tạo Role
+  // Form tạo / sửa Role
+  const [editingRoleId, setEditingRoleId] = useState<number | null>(null);
   const [roleForm, setRoleForm] = useState({
     role_name: "",
     description: "",
@@ -60,7 +64,8 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
   });
   const [attachPolicyByRole, setAttachPolicyByRole] = useState<Record<number, string>>({});
 
-  // Form tạo Policy
+  // Form tạo / sửa Policy
+  const [editingPolicyId, setEditingPolicyId] = useState<number | null>(null);
   const [policyForm, setPolicyForm] = useState({
     name: "",
     code: "",
@@ -82,7 +87,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
         adminService.getIamRoles(),
         adminService.getIamPolicies(),
         adminService.getIamActions(),
-        adminService.getUsersByRole("all"),
+        adminService.getUsersByRole("staff"),
       ]);
 
       setRoles(rolesRes?.data || []);
@@ -140,13 +145,36 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
       return;
     }
     try {
-      await adminService.createIamRole(roleForm);
-      showToast("Tạo Role mới thành công!", "success");
+      if (editingRoleId) {
+        await adminService.updateIamRole(editingRoleId, {
+          role_name: roleForm.role_name,
+          description: roleForm.description,
+        });
+        showToast("Cập nhật Role thành công!", "success");
+        setEditingRoleId(null);
+      } else {
+        await adminService.createIamRole(roleForm);
+        showToast("Tạo Role mới thành công!", "success");
+      }
       setRoleForm({ role_name: "", description: "", policy_ids: [] });
       void fetchAllIamData();
     } catch (err: any) {
-      showToast(err?.response?.data?.message || "Không thể tạo Role", "error");
+      showToast(err?.response?.data?.message || (editingRoleId ? "Không thể cập nhật Role" : "Không thể tạo Role"), "error");
     }
+  };
+
+  const handleStartEditRole = (role: RoleItem) => {
+    setEditingRoleId(role.id);
+    setRoleForm({
+      role_name: role.role_name,
+      description: role.description || "",
+      policy_ids: (role.policies || []).map((p) => p.id),
+    });
+  };
+
+  const handleCancelEditRole = () => {
+    setEditingRoleId(null);
+    setRoleForm({ role_name: "", description: "", policy_ids: [] });
   };
 
   const handleAttachPolicyToRole = async (roleId: number) => {
@@ -205,13 +233,40 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
       return;
     }
     try {
-      await adminService.createIamPolicy(policyForm);
-      showToast("Tạo Policy thành công!", "success");
+      if (editingPolicyId) {
+        await adminService.updateIamPolicy(editingPolicyId, {
+          name: policyForm.name,
+          description: policyForm.description,
+          effect: policyForm.effect,
+          actions: policyForm.actions,
+        });
+        showToast("Cập nhật Policy thành công!", "success");
+        setEditingPolicyId(null);
+      } else {
+        await adminService.createIamPolicy(policyForm);
+        showToast("Tạo Policy thành công!", "success");
+      }
       setPolicyForm({ name: "", code: "", description: "", effect: "ALLOW", actions: [] });
       void fetchAllIamData();
     } catch (err: any) {
-      showToast(err?.response?.data?.message || "Không thể tạo Policy", "error");
+      showToast(err?.response?.data?.message || (editingPolicyId ? "Không thể cập nhật Policy" : "Không thể tạo Policy"), "error");
     }
+  };
+
+  const handleStartEditPolicy = (pol: PolicyItem) => {
+    setEditingPolicyId(pol.id);
+    setPolicyForm({
+      name: pol.name,
+      code: pol.code,
+      description: pol.description || "",
+      effect: pol.effect,
+      actions: Array.isArray(pol.actions) ? [...pol.actions] : [],
+    });
+  };
+
+  const handleCancelEditPolicy = () => {
+    setEditingPolicyId(null);
+    setPolicyForm({ name: "", code: "", description: "", effect: "ALLOW", actions: [] });
   };
 
   const handleDeletePolicy = (policy: PolicyItem) => {
@@ -321,9 +376,23 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
             onSubmit={handleCreateRole}
             className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4 h-fit"
           >
-            <div className="flex items-center gap-2">
-              <Plus size={16} className="text-slate-900" />
-              <h3 className="text-sm font-bold text-slate-900">Tạo Role mới</h3>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {editingRoleId ? <Pencil size={16} className="text-[#F97316]" /> : <Plus size={16} className="text-slate-900" />}
+                <h3 className="text-sm font-bold text-slate-900">
+                  {editingRoleId ? "Chỉnh sửa Role" : "Tạo Role mới"}
+                </h3>
+              </div>
+              {editingRoleId && (
+                <button
+                  type="button"
+                  onClick={handleCancelEditRole}
+                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer"
+                  title="Hủy chỉnh sửa"
+                >
+                  <X size={14} />
+                </button>
+              )}
             </div>
 
             <div>
@@ -352,44 +421,57 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
               />
             </div>
 
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1.5">
-                Gắn sẵn Policy (tuỳ chọn)
-              </label>
-              <div className="max-h-44 overflow-y-auto space-y-1.5 border border-slate-200 rounded-xl p-2.5 bg-slate-50">
-                {policies.map((p) => {
-                  const checked = roleForm.policy_ids.includes(p.id);
-                  return (
-                    <label
-                      key={p.id}
-                      className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer hover:bg-white p-1 rounded-lg"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() =>
-                          setRoleForm((prev) => ({
-                            ...prev,
-                            policy_ids: checked
-                              ? prev.policy_ids.filter((id) => id !== p.id)
-                              : [...prev.policy_ids, p.id],
-                          }))
-                        }
-                      />
-                      <span className="font-medium truncate">{p.name}</span>
-                      <span className="text-xs text-slate-400 ml-auto">{p.code}</span>
-                    </label>
-                  );
-                })}
+            {!editingRoleId && (
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1.5">
+                  Gắn sẵn Policy (tuỳ chọn)
+                </label>
+                <div className="max-h-44 overflow-y-auto space-y-1.5 border border-slate-200 rounded-xl p-2.5 bg-slate-50">
+                  {policies.map((p) => {
+                    const checked = roleForm.policy_ids.includes(p.id);
+                    return (
+                      <label
+                        key={p.id}
+                        className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer hover:bg-white p-1 rounded-lg"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setRoleForm((prev) => ({
+                              ...prev,
+                              policy_ids: checked
+                                ? prev.policy_ids.filter((id) => id !== p.id)
+                                : [...prev.policy_ids, p.id],
+                            }))
+                          }
+                        />
+                        <span className="font-medium truncate">{p.name}</span>
+                        <span className="text-xs text-slate-400 ml-auto">{p.code}</span>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
 
-            <button
-              type="submit"
-              className="w-full min-h-[42px] rounded-xl bg-[#F97316] hover:bg-orange-600 text-white text-xs font-semibold transition-colors cursor-pointer"
-            >
-              Tạo Role
-            </button>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className="flex-1 min-h-[42px] rounded-xl bg-[#F97316] hover:bg-orange-600 text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                {editingRoleId ? "Lưu thay đổi" : "Tạo Role"}
+              </button>
+              {editingRoleId && (
+                <button
+                  type="button"
+                  onClick={handleCancelEditRole}
+                  className="px-4 min-h-[42px] rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Hủy
+                </button>
+              )}
+            </div>
           </form>
 
           {/* Danh sách Roles */}
@@ -420,14 +502,28 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
                     </div>
 
                     {!role.is_system && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteRole(role)}
-                        className="p-2 text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
-                        title="Xóa Role"
-                      >
-                        <Trash2 size={15} />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleStartEditRole(role)}
+                          className={`p-2 rounded-xl transition-colors cursor-pointer ${
+                            editingRoleId === role.id
+                              ? "bg-orange-100 text-[#F97316]"
+                              : "text-slate-600 hover:bg-slate-100"
+                          }`}
+                          title="Chỉnh sửa Role"
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteRole(role)}
+                          className="p-2 text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
+                          title="Xóa Role"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
                     )}
                   </div>
 
@@ -498,9 +594,27 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
             onSubmit={handleCreatePolicy}
             className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4 h-fit"
           >
-            <div className="flex items-center gap-2">
-              <KeyRound size={16} className="text-slate-900" />
-              <h3 className="text-sm font-bold text-slate-900">Tạo Policy mới</h3>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {editingPolicyId ? (
+                  <Pencil size={16} className="text-[#F97316]" />
+                ) : (
+                  <KeyRound size={16} className="text-slate-900" />
+                )}
+                <h3 className="text-sm font-bold text-slate-900">
+                  {editingPolicyId ? "Chỉnh sửa Policy" : "Tạo Policy mới"}
+                </h3>
+              </div>
+              {editingPolicyId && (
+                <button
+                  type="button"
+                  onClick={handleCancelEditPolicy}
+                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer"
+                  title="Hủy chỉnh sửa"
+                >
+                  <X size={14} />
+                </button>
+              )}
             </div>
 
             <div>
@@ -520,9 +634,10 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
                 <input
                   type="text"
                   value={policyForm.code}
+                  disabled={Boolean(editingPolicyId)}
                   onChange={(e) => setPolicyForm({ ...policyForm, code: e.target.value })}
                   placeholder="PRODUCT_MOD"
-                  className="w-full min-h-[40px] px-3 py-2 border border-slate-200 rounded-xl text-xs uppercase focus:outline-none focus:border-slate-900"
+                  className="w-full min-h-[40px] px-3 py-2 border border-slate-200 rounded-xl text-xs uppercase focus:outline-none focus:border-slate-900 disabled:bg-slate-100 disabled:text-slate-500"
                 />
               </div>
               <div>
@@ -591,12 +706,23 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
               </div>
             </div>
 
-            <button
-              type="submit"
-              className="w-full min-h-[42px] rounded-xl bg-[#F97316] hover:bg-orange-600 text-white text-xs font-semibold cursor-pointer"
-            >
-              Tạo Policy
-            </button>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className="flex-1 min-h-[42px] rounded-xl bg-[#F97316] hover:bg-orange-600 text-white text-xs font-semibold cursor-pointer"
+              >
+                {editingPolicyId ? "Lưu thay đổi" : "Tạo Policy"}
+              </button>
+              {editingPolicyId && (
+                <button
+                  type="button"
+                  onClick={handleCancelEditPolicy}
+                  className="px-4 min-h-[42px] rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                >
+                  Hủy
+                </button>
+              )}
+            </div>
           </form>
 
           <div className="lg:col-span-2 space-y-3">
@@ -630,16 +756,32 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
                     <p className="text-xs text-slate-500 mt-0.5">{pol.description || "—"}</p>
                   </div>
 
-                  {!pol.is_system && (
-                    <button
-                      type="button"
-                      onClick={() => handleDeletePolicy(pol)}
-                      className="p-2 text-rose-600 hover:bg-rose-50 rounded-xl cursor-pointer"
-                      title="Xóa Policy"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  )}
+                  <div className="flex items-center gap-1">
+                    {!(pol.is_system && pol.code === "ADMIN_FULL_ACCESS") && (
+                      <button
+                        type="button"
+                        onClick={() => handleStartEditPolicy(pol)}
+                        className={`p-2 rounded-xl transition-colors cursor-pointer ${
+                          editingPolicyId === pol.id
+                            ? "bg-orange-100 text-[#F97316]"
+                            : "text-slate-600 hover:bg-slate-100"
+                        }`}
+                        title="Chỉnh sửa Policy"
+                      >
+                        <Pencil size={15} />
+                      </button>
+                    )}
+                    {!pol.is_system && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePolicy(pol)}
+                        className="p-2 text-rose-600 hover:bg-rose-50 rounded-xl cursor-pointer"
+                        title="Xóa Policy"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap gap-1.5">
@@ -664,7 +806,7 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
           <div className="flex items-center gap-2">
             <UserCheck size={18} className="text-slate-900" />
             <h3 className="text-sm font-bold text-slate-900">
-              Chọn Tài khoản để phân quyền trực tiếp
+              Chọn Internal User (Staff) để phân quyền
             </h3>
           </div>
 
@@ -673,10 +815,10 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
             onChange={(e) => setSelectedUserId(e.target.value)}
             className="w-full md:max-w-md min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-900 focus:outline-none focus:border-slate-900"
           >
-            <option value="">-- Chọn User (Email / Role) --</option>
+            <option value="">-- Chọn Internal User (Email / Role) --</option>
             {users.map((u) => (
               <option key={u.id} value={u.id}>
-                #{u.id} — {u.email} ({u.role?.role_name || u.role || "user"})
+                #{u.id} — {u.email} ({u.role?.role_name || u.role || "staff"})
               </option>
             ))}
           </select>
@@ -692,11 +834,13 @@ export const IamTab = ({ showToast, showConfirm }: IamTabProps) => {
                     onChange={(e) => setSelectedUserRoleId(e.target.value)}
                     className="flex-1 min-h-[40px] px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:outline-none focus:border-[#F97316]"
                   >
-                    {roles.filter((r) => r.role_name !== "shipper").map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.role_name} — {r.description || ""}
-                      </option>
-                    ))}
+                    {roles
+                      .filter((r) => isStaffRoleName(r.role_name))
+                      .map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.role_name} — {r.description || ""}
+                        </option>
+                      ))}
                   </select>
                   <button
                     type="button"

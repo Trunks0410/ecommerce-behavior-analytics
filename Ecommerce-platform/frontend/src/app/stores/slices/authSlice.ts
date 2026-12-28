@@ -9,6 +9,7 @@ export type User = {
   username?: string;
   password?: string;
   role: { id: number; role_name: string } | string;
+  permissions?: string[];
   status?: string;
   created_at?: string;
   updated_at?: string;

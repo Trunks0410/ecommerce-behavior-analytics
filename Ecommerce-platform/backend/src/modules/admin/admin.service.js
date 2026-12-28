@@ -7,6 +7,7 @@ import notificationService from "../notification/notification.service.js";
 import { getGhnProvinces } from "../shipment/ghn.service.js";
 import { normalizeUteState, UTE_STATES } from "../shipment/uteStateMachine.js";
 import categoryService from "../category/category.service.js";
+import { SYSTEM_CORE_ROLES } from "../../core/config/iamActions.js";
 
 // ============================================================
 // 1. QUẢN LÝ TÀI KHOẢN MANAGER
@@ -33,14 +34,44 @@ const createUser = async (adminId, { email, password, full_name, role, phone, ge
 
     // Tìm role theo ID hoặc theo role_name
     let dbRole;
-    if (typeof targetRoleIdentifier === "number" || (!Number.isNaN(Number(targetRoleIdentifier)) && typeof targetRoleIdentifier === "string" && !targetRoleIdentifier.includes("_") && !["admin", "user", "vendor", "shipper"].includes(targetRoleIdentifier))) {
+    if (typeof targetRoleIdentifier === "number" || (!Number.isNaN(Number(targetRoleIdentifier)) && typeof targetRoleIdentifier === "string" && !targetRoleIdentifier.includes("_") && !["admin", "user", "vendor", "shipper", "staff"].includes(targetRoleIdentifier))) {
       dbRole = await db.Role.findByPk(targetRoleIdentifier, { transaction });
     }
     if (!dbRole) {
-      dbRole = await db.Role.findOne({ where: { role_name: String(targetRoleIdentifier).trim().toLowerCase() }, transaction });
+      const normalizedRoleName = String(targetRoleIdentifier).trim().toLowerCase();
+      if (normalizedRoleName === "staff") {
+        // Cho phép tạo nhân viên sàn mặc định chưa gán quyền IAM nào (0 policies)
+        const [defaultStaffRole] = await db.Role.findOrCreate({
+          where: { role_name: "staff" },
+          defaults: {
+            role_name: "staff",
+            description: "Internal Users",
+            is_system: false,
+          },
+          transaction,
+        });
+        dbRole = defaultStaffRole;
+      } else {
+        dbRole = await db.Role.findOne({ where: { role_name: normalizedRoleName }, transaction });
+      }
     }
     if (!dbRole) throw new Error(`Không tìm thấy vai trò '${role}' trong hệ thống`);
     const targetRoleName = dbRole.role_name;
+
+    // CHỐNG VƯỢT CẤP (Privilege Escalation Guard):
+    // Chỉ Root Admin mới được tạo tài khoản Admin hoặc gắn Direct Policy lúc tạo user
+    const actor = adminId
+      ? await db.User.findByPk(adminId, { include: [{ model: db.Role, as: "role" }], transaction })
+      : null;
+    const isActorRootAdmin = actor?.role?.role_name === "admin";
+    if (!isActorRootAdmin) {
+      if (targetRoleName === "admin") {
+        throw new Error("Chỉ Root Admin mới được tạo tài khoản Quản trị viên (admin)");
+      }
+      if (Array.isArray(policy_ids) && policy_ids.length > 0) {
+        throw new Error("Chỉ Root Admin mới được gắn Policy IAM trực tiếp khi tạo tài khoản");
+      }
+    }
 
     // Tạo mật khẩu ngẫu nhiên an toàn (CSPRNG) cho shipper nếu chưa có
     let finalPassword = password;
@@ -74,7 +105,7 @@ const createUser = async (adminId, { email, password, full_name, role, phone, ge
     await db.UserProfile.create({
       user_id: user.id,
       full_name: full_name || null,
-      avatar_url: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=150",
+      avatar_url: null,
       gender: gender || null,
       shipper_shop_id: shipper_shop_id || null,
     }, { transaction });
@@ -145,22 +176,57 @@ const getUsersByRole = async (roleName) => {
     targetRoleName = "user";
   }
 
+  const profileInclude = {
+    model: db.UserProfile,
+    as: "profile",
+    attributes: ["full_name", "avatar_url", "birthday", "gender", "shipper_shop_id"],
+    include: [{
+      model: db.Shop,
+      as: "shipperShop",
+      attributes: ["id", "shop_name"],
+    }],
+  };
+
+  const roleInclude = {
+    model: db.Role,
+    as: "role",
+    attributes: ["id", "role_name", "description", "is_system"],
+  };
+
+  if (targetRoleName === "all") {
+    return await db.User.findAll({
+      attributes: ["id", "email", "phone", "status", "role_id", "created_at", "updated_at"],
+      include: [roleInclude, profileInclude],
+      order: [["created_at", "DESC"]],
+    });
+  }
+
+  if (targetRoleName === "staff") {
+    return await db.User.findAll({
+      attributes: ["id", "email", "phone", "status", "role_id", "created_at", "updated_at"],
+      include: [
+        {
+          ...roleInclude,
+          where: {
+            role_name: {
+              [Op.notIn]: SYSTEM_CORE_ROLES,
+            },
+          },
+          required: true,
+        },
+        profileInclude,
+      ],
+      order: [["created_at", "DESC"]],
+    });
+  }
+
   const role = await db.Role.findOne({ where: { role_name: targetRoleName } });
   if (!role) return [];
 
   return await db.User.findAll({
     where: { role_id: role.id },
-    attributes: ["id", "email", "phone", "status", "created_at", "updated_at"],
-    include: [{
-      model: db.UserProfile,
-      as: "profile",
-      attributes: ["full_name", "avatar_url", "birthday", "gender", "shipper_shop_id"],
-      include: [{
-        model: db.Shop,
-        as: "shipperShop",
-        attributes: ["id", "shop_name"],
-      }],
-    }],
+    attributes: ["id", "email", "phone", "status", "role_id", "created_at", "updated_at"],
+    include: [roleInclude, profileInclude],
     order: [["created_at", "DESC"]],
   });
 };
@@ -219,11 +285,19 @@ const unlockUser = async (adminId, userId) => {
   return user;
 };
 
-const updateUserProfileByAdmin = async (userId, { email, phone, full_name, gender, birthday, password, avatar_url }) => {
+const updateUserProfileByAdmin = async (actorId, userId, { email, phone, full_name, gender, birthday, password, avatar_url }) => {
   const transaction = await db.sequelize.transaction();
   try {
-    const user = await db.User.findByPk(userId, { transaction });
+    const user = await db.User.findByPk(userId, {
+      include: [{ model: db.Role, as: "role" }],
+      transaction,
+    });
     if (!user) throw new Error("Không tìm thấy tài khoản");
+
+    // CHỐNG VƯỢT CẤP: Không cho tài khoản khác chỉnh sửa thông tin / mật khẩu của Root Admin
+    if (user.role?.role_name === "admin" && Number(actorId) !== Number(userId)) {
+      throw new Error("Không thể chỉnh sửa tài khoản Root Admin");
+    }
 
     // Cập nhật email nếu thay đổi
     if (email && email !== user.email) {
@@ -655,7 +729,7 @@ const getFinancialReport = async (dateFrom, dateTo, groupBy, shopMonth, shopYear
     } else {
       start = new Date(2020, 0, 1, 0, 0, 0, 0);
     }
-    
+
     if (dateTo) {
       const [year, month, day] = dateTo.split("-").map(Number);
       end = new Date(year, month - 1, day, 23, 59, 59, 999);
@@ -711,7 +785,7 @@ const getFinancialReport = async (dateFrom, dateTo, groupBy, shopMonth, shopYear
   let codCommission = 0;
   let codTax = 0;
   let codShopPayout = 0;
-  
+
   let onlineCommission = 0;
   let onlineTax = 0;
   let onlineGatewayFee = 0;
@@ -733,19 +807,19 @@ const getFinancialReport = async (dateFrom, dateTo, groupBy, shopMonth, shopYear
 
     // Cơ sở tính doanh thu, chiết khấu và thuế: subtotal - shop_discount (KHÔNG BAO GỒM TIỀN SHIP)
     const baseAmount = Math.max(0, Number.parseFloat(order.subtotal || 0) - Number.parseFloat(order.discount_amount || 0));
-    
+
     // Chi phí voucher sàn (Sàn tài trợ): baseAmount + shippingFee - finalAmount
     const voucherCost = Math.max(0, baseAmount + shippingFee - finalAmount);
     platformVoucherCost += voucherCost;
 
     // Đổi "Doanh thu" trên báo cáo thành baseAmount để khớp công thức: Doanh thu - Phí = Shop nhận về
     const revenueToReport = baseAmount;
-    
+
     totalRevenue += revenueToReport;
 
     const commission = Number.parseFloat(order.commission_amount || 0);
     const tax = baseAmount * (taxRate / 100);
-    
+
     // Shop nhận về = Cơ sở - Chiết khấu - Thuế
     const shopPayout = baseAmount - commission - tax;
 

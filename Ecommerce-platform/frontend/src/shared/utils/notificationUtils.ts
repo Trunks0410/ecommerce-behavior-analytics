@@ -47,8 +47,9 @@ export const resolveNotificationTarget = (
 
   if (notif.action_url && notif.action_url.startsWith("/")) {
     if (adminPortalMode) {
-      if (notif.action_url.startsWith("/admin")) {
-        return notif.action_url.replace(/^\/admin(?=\/|\?|$)/, "") || "/";
+      if (/^\/admin(?=[/?#]|$)/.test(notif.action_url)) {
+        const normalized = notif.action_url.replace(/^\/admin/, "");
+        return normalized.startsWith("/") ? normalized : `/${normalized}`;
       }
       // Các đường dẫn mua sắm cá nhân (vd: /orders/:id) nằm ở cổng storefront
       if (/^\/(orders|products|shop|shops|cart|checkout|user\/vouchers|vendor)(\/|\?|$)/.test(notif.action_url)) {

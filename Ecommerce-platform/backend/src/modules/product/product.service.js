@@ -52,7 +52,9 @@ export const enrichProductsTranslation = async (products, targetLang = "vi") => 
   if (toTranslate.length > 0) {
     const fromLang = normalizedLang === "vi" ? "auto" : "vi";
     try {
-      const translatedList = await translateService.translateTexts(toTranslate, fromLang, normalizedLang);
+      const translatedList = await translateService.translateTexts(toTranslate, fromLang, normalizedLang, {
+        nonBlocking: true,
+      });
 
       toTranslateMap.forEach((item, i) => {
         const translated = translatedList[i];
@@ -145,6 +147,53 @@ const enrichProductsRating = async (products) => {
   });
 };
 
+const findExactLexicalProductIds = async (rawKeyword, limit = 40) => {
+  const clean = String(rawKeyword || "").trim();
+  if (clean.length < 2) return [];
+
+  const cleanLower = clean.toLowerCase();
+  const tokens = cleanLower.split(/\s+/).filter((t) => t.length >= 2);
+  const orConditions = [{ name: { [Op.like]: `%${clean}%` } }];
+  if (tokens.length > 1) {
+    orConditions.push({
+      [Op.and]: tokens.map((token) => ({ name: { [Op.like]: `%${token}%` } })),
+    });
+  }
+
+  const matches = await db.Product.findAll({
+    where: {
+      approval_status: "APPROVED",
+      [Op.or]: orConditions,
+    },
+    attributes: ["id", "name"],
+    order: [["sold_count", "DESC"], ["id", "DESC"]],
+    limit,
+    raw: true,
+  });
+
+  // Ưu tiên tuyệt đối sản phẩm khớp nguyên cụm từ trước, sau đó mới đến khớp đủ tất cả các từ khóa
+  matches.sort((a, b) => {
+    const aExact = String(a.name || "").toLowerCase().includes(cleanLower) ? 1 : 0;
+    const bExact = String(b.name || "").toLowerCase().includes(cleanLower) ? 1 : 0;
+    return bExact - aExact;
+  });
+
+  return matches.map((m) => Number(m.id)).filter((id) => Number.isInteger(id) && id > 0);
+};
+
+const mergeLexicalAndSemanticIds = (lexicalIds = [], semanticIds = []) => {
+  const merged = [];
+  const seen = new Set();
+  for (const rawId of [...lexicalIds, ...(semanticIds || [])]) {
+    const id = Number.parseInt(String(rawId), 10);
+    if (Number.isInteger(id) && id > 0 && !seen.has(id)) {
+      seen.add(id);
+      merged.push(id);
+    }
+  }
+  return merged;
+};
+
 const fetchProducts = async (filters, lang = "vi") => {
   const {
     keyword, // Từ khóa tìm kiếm
@@ -166,10 +215,18 @@ const fetchProducts = async (filters, lang = "vi") => {
   let vectorRankedIds = null;
 
   if (keyword) {
-    const semanticIds = await vectorSearchService.searchProductsBySemantic(keyword, 40);
-    if (semanticIds && semanticIds.length > 0) {
-      vectorRankedIds = semanticIds;
-      console.log(`🔍 [SEMANTIC SEARCH - ${vectorSearchService.getMode().toUpperCase()}] Query: "${keyword}" -> Khớp ${semanticIds.length} vector tương đồng nhất.`);
+    // Hybrid Search: Chạy song song khớp từ khóa chính xác trên MySQL + Semantic Vector Search
+    // Ưu tiên tuyệt đối sản phẩm khớp chính xác tên trên MySQL lên đầu (kể cả sản phẩm mới chưa nhúng vào vector)
+    const [lexicalIds, semanticIds] = await Promise.all([
+      findExactLexicalProductIds(keyword, 40),
+      vectorSearchService.searchProductsBySemantic(keyword, 40).catch(() => []),
+    ]);
+    const mergedIds = mergeLexicalAndSemanticIds(lexicalIds, semanticIds);
+    if (mergedIds.length > 0) {
+      vectorRankedIds = mergedIds;
+      console.log(
+        `🔍 [HYBRID SEARCH - ${vectorSearchService.getMode().toUpperCase()}] Query: "${keyword}" -> Exact MySQL: ${lexicalIds.length}, Vector: ${(semanticIds || []).length}, Merged: ${mergedIds.length}`
+      );
     }
   }
 
@@ -196,15 +253,8 @@ const fetchProducts = async (filters, lang = "vi") => {
     if (maxPrice) where.price[Op.lte] = Number.parseFloat(maxPrice);
   }
 
-  // 2. Xây dựng include (JOIN) động
+  // 2. Xây dựng include (JOIN) động (tách ProductImage ra chạy song song với ProductReview để giảm RTT DB)
   const include = [
-    {
-      model: db.ProductImage,
-      as: "images",
-      where: { is_primary: true },
-      required: false,
-      separate: true, // Tránh Sequelize sinh subQuery làm mất thứ tự ORDER BY FIELD()
-    },
     {
       model: db.Shop,
       as: "shop",
@@ -280,18 +330,45 @@ const fetchProducts = async (filters, lang = "vi") => {
   }
 
   //4. Phân trang
-  const offset = (page - 1) * limit;
+  const parsedLimit = Number.parseInt(limit, 10) || 12;
+  const parsedPage = Number.parseInt(page, 10) || 1;
+  const offset = (parsedPage - 1) * parsedLimit;
 
-  //5. Query
+  //5. Query song song: count + rows (chỉ lấy các cột cần cho card, bỏ description/highlights nặng)
   try {
-    const { count, rows } = await db.Product.findAndCountAll({
-      where,
-      include,
-      order,
-      limit: Number.parseInt(limit),
-      offset,
-      distinct: true,
-    });
+    const countInclude = categorySlug && !where.category_id ? include.filter((inc) => inc.as === "category") : [];
+    const [count, rows] = await Promise.all([
+      db.Product.count({
+        where,
+        include: countInclude,
+        distinct: true,
+        col: "id",
+      }),
+      db.Product.findAll({
+        where,
+        attributes: [
+          "id",
+          "shop_id",
+          "category_id",
+          "name",
+          "slug",
+          "price",
+          "sale_price",
+          "sold_count",
+          "view_count",
+          "is_new",
+          "is_featured",
+          "gender",
+          "material",
+          "approval_status",
+          "created_at",
+        ],
+        include,
+        order,
+        limit: parsedLimit,
+        offset,
+      }),
+    ]);
 
     // Bảo toàn 100% thứ tự xếp hạng từ Vector Search (khớp tuyệt đối giữa Dropdown và Grid)
     if (vectorRankedIds && vectorRankedIds.length > 0 && (!sortBy || sortBy === "relevance")) {
@@ -299,10 +376,34 @@ const fetchProducts = async (filters, lang = "vi") => {
       rows.sort((a, b) => (rankMap.get(Number(a.id)) ?? 999999) - (rankMap.get(Number(b.id)) ?? 999999));
     }
 
-    const enrichedProducts = await enrichProductsRating(rows);
-    const translatedProducts = await enrichProductsTranslation(enrichedProducts, lang);
+    // Chạy song song: lấy ảnh chính + tính rating trung bình (chỉ tốn 1 vòng RTT thay vì 2)
+    const productIds = rows.map((p) => p.id);
+    const [primaryImages, enrichedProducts] = await Promise.all([
+      productIds.length > 0
+        ? db.ProductImage.findAll({
+            where: { product_id: { [Op.in]: productIds }, is_primary: true },
+            attributes: ["id", "product_id", "image_url", "alt_text", "sort_order", "is_primary"],
+            raw: true,
+          })
+        : [],
+      enrichProductsRating(rows),
+    ]);
 
-    if (keyword && String(keyword).trim().length >= 2 && Number(page) === 1) {
+    const imagesByProductId = new Map();
+    for (const img of primaryImages) {
+      if (!imagesByProductId.has(img.product_id)) {
+        imagesByProductId.set(img.product_id, []);
+      }
+      imagesByProductId.get(img.product_id).push(img);
+    }
+    const productsWithImages = enrichedProducts.map((p) => ({
+      ...p,
+      images: imagesByProductId.get(p.id) || [],
+    }));
+
+    const translatedProducts = await enrichProductsTranslation(productsWithImages, lang);
+
+    if (keyword && String(keyword).trim().length >= 2 && parsedPage === 1) {
       recordSearchLog({
         userId: filters.userId || null,
         query: keyword,
@@ -313,8 +414,8 @@ const fetchProducts = async (filters, lang = "vi") => {
 
     return {
       total: count,
-      totalPages: Math.ceil(count / limit),
-      currentPage: Number.parseInt(page),
+      totalPages: Math.ceil(count / parsedLimit),
+      currentPage: parsedPage,
       products: translatedProducts,
     };
   } catch (error) {
@@ -1092,13 +1193,17 @@ const fetchProductSuggestions = async (rawQuery, limit = 6, lang = "vi") => {
 
   const parsedLimit = Math.min(12, Math.max(1, Number.parseInt(limit, 10) || 6));
 
-  // Đồng bộ 100% với trang kết quả (fetchProducts): cùng gọi analyze-server (limit=40) và giữ nguyên thứ tự xếp hạng
+  // Đồng bộ 100% với trang kết quả (fetchProducts): Hybrid Search ưu tiên khớp chính xác MySQL trước, rồi mới tới Semantic Vector
   try {
-    const semanticIds = await vectorSearchService.searchProductsBySemantic(clean, 40);
-    if (Array.isArray(semanticIds) && semanticIds.length > 0) {
-      const semanticProducts = await db.Product.findAll({
+    const [lexicalIds, semanticIds] = await Promise.all([
+      findExactLexicalProductIds(clean, 40),
+      vectorSearchService.searchProductsBySemantic(clean, 40).catch(() => []),
+    ]);
+    const mergedIds = mergeLexicalAndSemanticIds(lexicalIds, semanticIds);
+    if (mergedIds.length > 0) {
+      const hybridProducts = await db.Product.findAll({
         where: {
-          id: { [Op.in]: semanticIds },
+          id: { [Op.in]: mergedIds },
           approval_status: "APPROVED",
         },
         attributes: ["id", "name", "slug", "price", "sale_price", "sold_count"],
@@ -1113,26 +1218,26 @@ const fetchProductSuggestions = async (rawQuery, limit = 6, lang = "vi") => {
           },
         ],
       });
-      const rankMap = new Map(semanticIds.map((id, idx) => [Number(id), idx]));
-      semanticProducts.sort(
+      const rankMap = new Map(mergedIds.map((id, idx) => [Number(id), idx]));
+      hybridProducts.sort(
         (a, b) => (rankMap.get(Number(a.id)) ?? 999999) - (rankMap.get(Number(b.id)) ?? 999999)
       );
 
-      const topItems = semanticProducts.slice(0, parsedLimit);
+      const topItems = hybridProducts.slice(0, parsedLimit);
       const translated = await enrichProductsTranslation(topItems, lang);
       return {
         products: translated,
-        total: semanticProducts.length,
+        total: hybridProducts.length,
       };
     }
   } catch (err) {
-    console.warn("⚠️ [SUGGEST] Semantic vector search fallback:", err.message);
+    console.warn("⚠️ [SUGGEST] Hybrid vector search fallback:", err.message);
   }
 
   // Dự phòng SQL LIKE chỉ khi analyze-server không khả dụng hoặc không trả kết quả
   const { cleanLower, normalized, expandedTerms, translatedTerms } = expandQueryTerms(clean);
   const rawTokens = cleanLower.split(/\s+/).filter((t) => t.length >= 2);
-  const orConditions = expandedTerms.map((term) => ({ name: { [Op.like]: `%${term}%` } }));
+  const orConditions = Array.from(expandedTerms).map((term) => ({ name: { [Op.like]: `%${term}%` } }));
   if (rawTokens.length > 1) {
     orConditions.push({
       [Op.and]: rawTokens.map((token) => ({ name: { [Op.like]: `%${token}%` } })),

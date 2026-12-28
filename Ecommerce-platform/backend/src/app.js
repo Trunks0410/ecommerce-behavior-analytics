@@ -131,21 +131,6 @@ app.use("/public", express.static("src/public"));
 app.use("/api/v1", appRouter);
 app.use(appRouter);
 
-const brandsHandler = (req, res) => {
-  return res.status(200).json({
-    message: "Success",
-    data: [
-      { id: 1, name: "Apple" },
-      { id: 2, name: "Samsung" },
-      { id: 3, name: "Sony" },
-      { id: 4, name: "Philips" },
-      { id: 5, name: "MeeMart Original" },
-    ],
-  });
-};
-app.get("/api/v1/brands", brandsHandler);
-app.get("/brands", brandsHandler);
-
 app.use(errorHandler);
 
 let port = process.env.PORT || 8080;

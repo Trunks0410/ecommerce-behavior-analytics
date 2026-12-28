@@ -85,7 +85,7 @@ const ExternalAdminRedirect = () => {
 
 const AdminPortalLegacyRedirect = () => {
   const location = useLocation();
-  return <Navigate to={`/${location.search}`} replace />;
+  return <Navigate to={`/${location.search}${location.hash}`} replace />;
 };
 
 const withSuspense = (Component: React.ComponentType) => (
@@ -140,7 +140,7 @@ const VendorDashboard = lazy(() => import("@/pages/vendor/VendorDashboard"));
 const AdminDashboard = lazy(() => import("@/pages/admin/AdminDashboard"));
 const AdminLoginPage = lazy(() => import("@/pages/admin/AdminLoginPage"));
 
-export const getRoutes = (role: string = "GUEST"): RouteObject[] => {
+export const getRoutes = (_role: string = "GUEST"): RouteObject[] => {
   const publicRoutes: RouteObject[] = [
     {
       path: "/",
@@ -373,7 +373,7 @@ export const getRoutes = (role: string = "GUEST"): RouteObject[] => {
       {
         path: "/notifications",
         element: (
-          <AuthGuard allowedRoles={["admin"]} redirectTo="/login">
+          <AuthGuard allowInternalStaff redirectTo="/login">
             {withSuspense(NotificationsPage)}
           </AuthGuard>
         ),
@@ -381,7 +381,7 @@ export const getRoutes = (role: string = "GUEST"): RouteObject[] => {
       {
         path: "/",
         element: (
-          <AuthGuard allowedRoles={["admin"]} redirectTo="/login">
+          <AuthGuard allowInternalStaff redirectTo="/login">
             {withSuspense(AdminDashboard)}
           </AuthGuard>
         ),

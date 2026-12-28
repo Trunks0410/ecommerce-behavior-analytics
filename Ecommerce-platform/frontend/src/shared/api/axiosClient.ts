@@ -68,11 +68,31 @@ axiosClient.interceptors.request.use(async (config) => {
   return config;
 });
 
+let lastForbiddenSyncAt = 0;
+
 axiosClient.interceptors.response.use(
   (response) => response,
 
   async (error) => {
     const originalRequest = error.config;
+
+    // Khi bị 403 (ví dụ vừa bị Root Admin thu hồi quyền IAM), tự động đồng bộ lại quyền mới nhất từ Backend
+    if (
+      error.response?.status === 403 &&
+      !String(originalRequest?.url || "").includes("/user/profile") &&
+      Date.now() - lastForbiddenSyncAt > 3000
+    ) {
+      lastForbiddenSyncAt = Date.now();
+      try {
+        const { store } = await import("@/app/stores/store");
+        const { initAuthThunk } = await import("@/app/stores/slices/authSlice");
+        if (store.getState().auth.isAuthenticated) {
+          void store.dispatch(initAuthThunk());
+        }
+      } catch {
+        // Bỏ qua lỗi sync phụ
+      }
+    }
 
     // tránh loop vô hạn
     if (originalRequest._retry) {
