@@ -1,6 +1,6 @@
 import express from "express";
-import managerController from "./manager.controller.js";
-import { verifyToken, requirePermission } from "../../core/middleware/auth.js";
+import managerController from "./operations.controller.js";
+import { verifyToken, requirePermission } from "../../../core/middleware/auth.js";
 
 const router = express.Router();
 

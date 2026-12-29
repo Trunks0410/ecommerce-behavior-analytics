@@ -1,7 +1,7 @@
 import { Op } from "sequelize";
-import db from "../../database/models/index.js";
-import notificationService from "../notification/notification.service.js";
-import vectorSearchService from "../product/vectorSearch.service.js";
+import db from "../../../database/models/index.js";
+import notificationService from "../../notification/notification.service.js";
+import vectorSearchService from "../../product/vectorSearch.service.js";
 
 const getStats = async () => {
   const pendingProducts = await db.Product.count({ where: { approval_status: "PENDING" } });

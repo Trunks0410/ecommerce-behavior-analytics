@@ -1,7 +1,7 @@
 import productService from "./product.service.js";
 import vectorSearchService from "./vectorSearch.service.js";
 import visualSimilarityService from "./visualSimilarity.service.js";
-import managerService from "../manager/manager.service.js";
+import managerService from "../admin/operations/operations.service.js";
 
 const getReqLang = (req) => {
   const queryLang = req.query.lang;

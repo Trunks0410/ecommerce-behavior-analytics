@@ -1,7 +1,7 @@
-import managerService from "./manager.service.js";
-import returnService from "../return/return.service.js";
-import activityLogService from "../system/activityLog.service.js";
-import db from "../../database/models/index.js";
+import managerService from "./operations.service.js";
+import returnService from "../../return/return.service.js";
+import activityLogService from "../../system/activityLog.service.js";
+import db from "../../../database/models/index.js";
 
 const getStats = async (req, res) => {
   try {
