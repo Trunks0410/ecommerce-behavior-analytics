@@ -987,20 +987,18 @@ const syncShopOrderFromGhnDetail = async (shopOrder, ghnDetail, localShipment, o
   };
 };
 
-// Unified Checkout Shipping Fee API (UTE Express sử dụng lõi GHN Sandbox)
-const calculateUnifiedFeeController = async (req, res) => {
+// Helper tính phí vận chuyển thống nhất (dùng chung cho API /calculate-fee và order.service.js)
+export const calculateUnifiedShippingFee = async ({
+  address = {},
+  fromAddress = {},
+  shopId,
+  items = [],
+  weight,
+  codAmount = 0,
+  insuranceValue,
+} = {}) => {
   const FALLBACK_FEE = 30000;
   try {
-    const {
-      address = {},
-      fromAddress = {},
-      shopId,
-      items = [],
-      weight,
-      codAmount = 0,
-      insuranceValue,
-    } = req.body || {};
-
     const totalWeight =
       Number(weight) > 0
         ? Number(weight)
@@ -1012,16 +1010,16 @@ const calculateUnifiedFeeController = async (req, res) => {
       Number(insuranceValue) > 0
         ? Number(insuranceValue)
         : Array.isArray(items) && items.length > 0
-          ? items.reduce((sum, it) => sum + Math.max(0, Number(it.price || 0)) * Math.max(1, Number(it.quantity || 1)), 0)
+          ? items.reduce((sum, it) => sum + Math.max(0, Number(it.price ?? it.unit_price ?? 0)) * Math.max(1, Number(it.quantity || 1)), 0)
           : Number(codAmount || 0);
 
-    const toProvince = address.province || req.body?.toProvince || "";
-    const toDistrict = address.district || req.body?.toDistrict || "";
-    const toWard = address.ward || req.body?.toWard || "";
+    const toProvince = address?.province || "";
+    const toDistrict = address?.district || "";
+    const toWard = address?.ward || "";
 
-    let fromProvince = fromAddress.province || "TP. Hồ Chí Minh";
-    let fromDistrict = fromAddress.district || "Quận 1";
-    let fromWard = fromAddress.ward || "Phường Bến Nghé";
+    let fromProvince = fromAddress?.province || "TP. Hồ Chí Minh";
+    let fromDistrict = fromAddress?.district || "Quận 1";
+    let fromWard = fromAddress?.ward || "Phường Bến Nghé";
 
     if (shopId) {
       const shop = await db.Shop.findByPk(shopId, { attributes: ["id", "vendor_id"] });
@@ -1044,7 +1042,7 @@ const calculateUnifiedFeeController = async (req, res) => {
     ]);
 
     if (!toResolved) {
-      return res.status(200).json({
+      return {
         message: `Chưa ánh xạ được địa chỉ (${[toWard, toDistrict, toProvince].filter(Boolean).join(", ") || "trống"}), dùng phí tạm tính.`,
         fallback_fee: FALLBACK_FEE,
         data: {
@@ -1054,7 +1052,7 @@ const calculateUnifiedFeeController = async (req, res) => {
           expected_delivery_time: null,
           breakdown: { service_fee: FALLBACK_FEE, insurance_fee: 0, cod_fee: 0, is_fallback: true },
         },
-      });
+      };
     }
 
     const feeParams = {
@@ -1072,12 +1070,12 @@ const calculateUnifiedFeeController = async (req, res) => {
       getGhnLeadtime(feeParams),
     ]);
 
-    return res.status(200).json({
+    return {
       message: "Success",
       data: {
         provider: "UTE_EXPRESS",
         provider_name: "UTE Express",
-        shipping_fee: feeDetail.total,
+        shipping_fee: Number(feeDetail.total || FALLBACK_FEE),
         expected_delivery_time: expectedDeliveryTime,
         breakdown: {
           service_fee: feeDetail.service_fee,
@@ -1089,9 +1087,9 @@ const calculateUnifiedFeeController = async (req, res) => {
         },
         resolved_address: { fromResolved, toResolved },
       },
-    });
+    };
   } catch (error) {
-    return res.status(200).json({
+    return {
       message: error.message || "Không thể tính phí vận chuyển, áp dụng phí dự kiến.",
       fallback_fee: FALLBACK_FEE,
       data: {
@@ -1101,8 +1099,37 @@ const calculateUnifiedFeeController = async (req, res) => {
         expected_delivery_time: null,
         breakdown: { service_fee: FALLBACK_FEE, insurance_fee: 0, cod_fee: 0, is_fallback: true },
       },
-    });
+    };
   }
+};
+
+// Unified Checkout Shipping Fee API (UTE Express sử dụng lõi GHN Sandbox)
+const calculateUnifiedFeeController = async (req, res) => {
+  const {
+    address = {},
+    fromAddress = {},
+    shopId,
+    items = [],
+    weight,
+    codAmount = 0,
+    insuranceValue,
+  } = req.body || {};
+
+  const result = await calculateUnifiedShippingFee({
+    address: {
+      province: address.province || req.body?.toProvince || "",
+      district: address.district || req.body?.toDistrict || "",
+      ward: address.ward || req.body?.toWard || "",
+    },
+    fromAddress,
+    shopId,
+    items,
+    weight,
+    codAmount,
+    insuranceValue,
+  });
+
+  return res.status(200).json(result);
 };
 
 // Master Data GHN

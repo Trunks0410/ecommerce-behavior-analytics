@@ -14,6 +14,7 @@ import vectorSearchService from "./modules/product/vectorSearch.service.js";
 import { logContextMiddleware, isSilentLogPath } from "./core/utils/logContext.js";
 
 let app = express();
+app.disable("x-powered-by");
 // Đánh dấu request polling (vd: /chats/unread-count) để tắt log không cần thiết
 app.use(logContextMiddleware);
 

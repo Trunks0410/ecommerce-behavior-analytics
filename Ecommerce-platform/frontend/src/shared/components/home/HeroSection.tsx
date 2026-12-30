@@ -152,7 +152,7 @@ const HeroSection = () => {
 
           {/* Card 2: Hàng Hiệu */}
           <Link
-            to="/products?category=phu-kien"
+            to="/products?category=phu-kien-thoi-trang"
             className="relative rounded-xl overflow-hidden group shadow-xs border border-gray-100 dark:border-slate-800 bg-gradient-to-r from-emerald-950 to-slate-900 aspect-[2.2/1] flex flex-col justify-center p-5 text-white transition-transform hover:scale-[1.01]"
           >
             <img

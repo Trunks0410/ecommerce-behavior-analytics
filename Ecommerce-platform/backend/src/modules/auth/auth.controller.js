@@ -65,10 +65,9 @@ const login = async (req, res) => {
       const currentAttempts = req.rateLimit?.current || 1;
 
       let vietnameseMessage = response.message;
-      if (response.message === "User not found")
-        vietnameseMessage = "Không tìm thấy người dùng";
-      if (response.message === "Wrong password")
-        vietnameseMessage = "Sai mật khẩu";
+      if (response.message === "User not found" || response.message === "Wrong password") {
+        vietnameseMessage = "Email/số điện thoại hoặc mật khẩu không chính xác";
+      }
 
       response.message = `${vietnameseMessage}. Bạn đã nhập sai ${currentAttempts}/${maxAttempts} lần. Quá ${maxAttempts} lần sẽ bị khóa đăng nhập 5 phút.`;
       console.warn(`⚠️ [AUTH] Login failed (${response.status}): ${response.message}`);
@@ -88,9 +87,10 @@ const login = async (req, res) => {
     if (error.original) {
       console.error("❌ [SEQUELIZE SQL ERROR]:", error.original.message);
     }
+    const isProduction = process.env.NODE_ENV === "production";
     return res.status(500).json({
-      message: error.message || "Internal server error",
-      sqlError: error.original?.message || undefined,
+      message: isProduction ? "Đã có lỗi xảy ra trên hệ thống." : (error.message || "Internal server error"),
+      sqlError: !isProduction ? (error.original?.message || undefined) : undefined,
     });
   }
 };

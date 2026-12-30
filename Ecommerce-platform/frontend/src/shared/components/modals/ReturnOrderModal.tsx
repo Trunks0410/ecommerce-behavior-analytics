@@ -28,10 +28,12 @@ export const ReturnOrderModal = ({ order, isOpen, onClose }: ReturnOrderModalPro
   const [reason, setReason] = useState("");
   const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
   const [isUploading, setIsUploading] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
   const handleItemToggle = (itemId: number, maxQuantity: number) => {
+    setValidationError(null);
     setSelectedItems(prev => ({
       ...prev,
       [itemId]: prev[itemId]?.selected
@@ -50,6 +52,7 @@ export const ReturnOrderModal = ({ order, isOpen, onClose }: ReturnOrderModalPro
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setValidationError(null);
     
     const returnItems = Object.entries(selectedItems)
       .filter(([_, data]) => data.selected)
@@ -59,17 +62,23 @@ export const ReturnOrderModal = ({ order, isOpen, onClose }: ReturnOrderModalPro
       }));
 
     if (returnItems.length === 0) {
-      toast.error(t("return_select_item_error"));
+      const msg = t("return_select_item_error");
+      setValidationError(msg);
+      toast.error(msg);
       return;
     }
 
-    if (!reason) {
-      toast.error(t("return_reason_error"));
+    if (!reason.trim()) {
+      const msg = t("return_reason_error");
+      setValidationError(msg);
+      toast.error(msg);
       return;
     }
 
     if (evidenceFiles.length === 0) {
-      toast.error(t("return_evidence_error"));
+      const msg = t("return_evidence_error");
+      setValidationError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -80,7 +89,9 @@ export const ReturnOrderModal = ({ order, isOpen, onClose }: ReturnOrderModalPro
         const uploadRes = await uploadImages(evidenceFiles);
         evidenceUrls = uploadRes.data; // Server returns { message, data: urls }
       } catch (err) {
-        toast.error(t("return_upload_error"));
+        const msg = t("return_upload_error");
+        setValidationError(msg);
+        toast.error(msg);
         setIsUploading(false);
         return;
       }
@@ -147,7 +158,10 @@ export const ReturnOrderModal = ({ order, isOpen, onClose }: ReturnOrderModalPro
               required
               rows={3}
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setValidationError(null);
+              }}
               className="w-full rounded-lg border border-gray-300 bg-white p-3 focus:border-blue-500 focus:outline-none dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
               placeholder={t("return_reason_placeholder")}
             />
@@ -155,7 +169,7 @@ export const ReturnOrderModal = ({ order, isOpen, onClose }: ReturnOrderModalPro
 
           <div>
             <label className="mb-2 block font-medium text-gray-700 dark:text-slate-300">
-              {t("return_evidence")}
+              {t("return_evidence")} <span className="text-red-500">*</span>
             </label>
             <input 
               type="file" 
@@ -165,9 +179,12 @@ export const ReturnOrderModal = ({ order, isOpen, onClose }: ReturnOrderModalPro
                 if (e.target.files) {
                   const newFiles = Array.from(e.target.files);
                   if (evidenceFiles.length + newFiles.length > 5) {
-                    alert(t("return_max_images_error"));
+                    const msg = t("return_max_images_error");
+                    setValidationError(msg);
+                    toast.error(msg);
                     return;
                   }
+                  setValidationError(null);
                   setEvidenceFiles([...evidenceFiles, ...newFiles]);
                 }
               }}
@@ -200,6 +217,12 @@ export const ReturnOrderModal = ({ order, isOpen, onClose }: ReturnOrderModalPro
               </div>
             )}
           </div>
+
+          {validationError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+              {validationError}
+            </div>
+          )}
 
           <div className="flex justify-end gap-3 border-t border-gray-200 pt-4 dark:border-slate-700">
             <button

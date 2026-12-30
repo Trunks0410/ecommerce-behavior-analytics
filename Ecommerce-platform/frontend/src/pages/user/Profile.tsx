@@ -694,7 +694,11 @@ const Profile = () => {
                 <div className="flex items-center gap-3">
                   <User size={16} className="text-gray-400 shrink-0" />
                   <span>
-                    {user?.gender === "female" ? t("gender_female") : user?.gender === "male" ? t("gender_male") : t("gender_other")}
+                    {user?.gender?.toLowerCase() === "female"
+                      ? t("gender_female")
+                      : user?.gender?.toLowerCase() === "male"
+                        ? t("gender_male")
+                        : t("gender_other")}
                   </span>
                 </div>
                 {defaultAddress && (

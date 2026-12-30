@@ -4,6 +4,7 @@ import cartService from "../cart/cart.service.js";
 import notificationService from "../notification/notification.service.js";
 import translateService from "../translate/translate.service.js";
 import { createGhnShipment } from "../shipment/ghn.service.js";
+import { calculateUnifiedShippingFee } from "../shipment/shipment.controller.js";
 import { UTE_STATES, UPDATE_SOURCES, COD_RECONCILIATION_STATUS } from "../shipment/uteStateMachine.js";
 
 const generateOrderCode = (prefix = "ORD") => {
@@ -101,7 +102,44 @@ const validateAndComputeCoupon = async ({ userId, coupon, code, subtotal, items,
   return coupon.max_discount ? Math.min(rawDiscount, Number(coupon.max_discount)) : rawDiscount;
 };
 
-const calculateCheckout = async (userId, { items, platformCouponCode, shopCoupons, usePoints }) => {
+const refundOrderCoupons = async (shopOrder) => {
+  const userId = shopOrder?.parentOrder?.user_id;
+  if (!userId) return;
+
+  const refundSingleCoupon = async (couponId) => {
+    if (!couponId) return;
+    const [affected] = await db.UserCoupon.update(
+      { is_used: false, used_at: null },
+      { where: { user_id: userId, coupon_id: couponId, is_used: true } },
+    );
+    if (affected > 0) {
+      await db.Coupon.decrement("used_count", {
+        by: 1,
+        where: { id: couponId, used_count: { [Op.gt]: 0 } },
+      });
+    }
+  };
+
+  if (shopOrder.shop_coupon_id) {
+    await refundSingleCoupon(shopOrder.shop_coupon_id);
+  }
+
+  const platformCouponId = shopOrder.parentOrder?.platform_coupon_id;
+  if (platformCouponId) {
+    const activeSiblingCount = await db.ShopOrder.count({
+      where: {
+        parent_order_id: shopOrder.parent_order_id,
+        id: { [Op.ne]: shopOrder.id },
+        status: { [Op.notIn]: ["CANCELLED", "FAILED"] },
+      },
+    });
+    if (activeSiblingCount === 0) {
+      await refundSingleCoupon(platformCouponId);
+    }
+  }
+};
+
+const calculateCheckout = async (userId, { items, platformCouponCode, shopCoupons, usePoints, addressId, paymentMethod = "COD" }) => {
   // Fetch loyalty points settings once
   const earnRateSetting = await db.SystemSetting.findOne({ where: { setting_key: 'LOYALTY_POINT_EARN_RATE' } });
   const redeemRateSetting = await db.SystemSetting.findOne({ where: { setting_key: 'LOYALTY_POINT_REDEEM_RATE' } });
@@ -197,6 +235,42 @@ const calculateCheckout = async (userId, { items, platformCouponCode, shopCoupon
         shopsData[shopId].shop_coupon_id = coupon.id;
       }
     }
+  }
+
+  // 2.5. Tính phí vận chuyển động theo địa chỉ nhận hàng (đồng bộ với /api/shipments/calculate-fee)
+  let resolvedAddress = null;
+  if (addressId) {
+    resolvedAddress = await db.UserAddress.findOne({
+      where: { id: addressId, user_id: userId },
+    });
+  }
+  if (resolvedAddress) {
+    await Promise.all(
+      Object.values(shopsData).map(async (shop) => {
+        try {
+          const feeRes = await calculateUnifiedShippingFee({
+            address: {
+              province: resolvedAddress.province || "",
+              district: resolvedAddress.district || "",
+              ward: resolvedAddress.ward || "",
+            },
+            shopId: shop.shop_id,
+            items: shop.items.map((it) => ({
+              weight: 500,
+              quantity: it.quantity,
+              price: it.unit_price,
+            })),
+            codAmount: paymentMethod === "COD" ? shop.subtotal : 0,
+          });
+          const dynamicFee = Number(feeRes?.data?.shipping_fee);
+          if (Number.isFinite(dynamicFee) && dynamicFee >= 0) {
+            shop.shipping_fee = dynamicFee;
+          }
+        } catch (err) {
+          console.warn(`⚠️ [ORDER] Shipping fee fallback for shop ${shop.shop_id}:`, err.message);
+        }
+      })
+    );
   }
 
   // 3. Calculate Parent totals
@@ -302,14 +376,23 @@ const createOrder = async (userId, data) => {
   // Hợp nhất còn 1 đơn vị vận chuyển duy nhất: UTE Express (lõi GHN Sandbox)
   const resolvedShippingProvider = "UTE_EXPRESS";
 
-  const calcResult = await calculateCheckout(userId, { items, platformCouponCode, shopCoupons, usePoints });
+  const address = await db.UserAddress.findOne({
+    where: { id: addressId, user_id: userId },
+  });
+  if (!address) throw new Error("Địa chỉ không hợp lệ");
+
+  const calcResult = await calculateCheckout(userId, {
+    items,
+    platformCouponCode,
+    shopCoupons,
+    usePoints,
+    addressId,
+    paymentMethod,
+  });
   
   if (paymentMethod === "COD" && calcResult.isCodBlocked) {
     throw new Error("Tính năng thanh toán COD của bạn đã bị khóa tạm thời do từ chối nhận hàng (bom hàng) quá 3 lần trong vòng 30 ngày qua. Vui lòng thanh toán trực tuyến.");
   }
-
-  const address = await db.UserAddress.findByPk(addressId);
-  if (!address) throw new Error("Địa chỉ không hợp lệ");
 
   const cleanAddrPart = (val) => {
     if (!val) return "";
@@ -1107,43 +1190,6 @@ const updateOrderStatus = async (shopOrderId, userId, newStatus, role, note = nu
 
   await shopOrder.update(updateData);
 
-const refundOrderCoupons = async (shopOrder) => {
-  const userId = shopOrder?.parentOrder?.user_id;
-  if (!userId) return;
-
-  const refundSingleCoupon = async (couponId) => {
-    if (!couponId) return;
-    const [affected] = await db.UserCoupon.update(
-      { is_used: false, used_at: null },
-      { where: { user_id: userId, coupon_id: couponId, is_used: true } },
-    );
-    if (affected > 0) {
-      await db.Coupon.decrement("used_count", {
-        by: 1,
-        where: { id: couponId, used_count: { [Op.gt]: 0 } },
-      });
-    }
-  };
-
-  if (shopOrder.shop_coupon_id) {
-    await refundSingleCoupon(shopOrder.shop_coupon_id);
-  }
-
-  const platformCouponId = shopOrder.parentOrder?.platform_coupon_id;
-  if (platformCouponId) {
-    const activeSiblingCount = await db.ShopOrder.count({
-      where: {
-        parent_order_id: shopOrder.parent_order_id,
-        id: { [Op.ne]: shopOrder.id },
-        status: { [Op.notIn]: ["CANCELLED", "FAILED"] },
-      },
-    });
-    if (activeSiblingCount === 0) {
-      await refundSingleCoupon(platformCouponId);
-    }
-  }
-};
-
   // Refund points and coupons when cancelled or failed
   const isCancelledOrFailed = (newStatus === "CANCELLED" || newStatus === "FAILED");
   const wasCancelledOrFailed = ["CANCELLED", "FAILED"].includes(oldStatus);
@@ -1623,6 +1669,11 @@ const cancelOrder = async (shopOrderId, userId, reason) => {
   });
   if (!shopOrder) throw new Error("Không tìm thấy đơn hàng");
   if (shopOrder.parentOrder.user_id !== userId) throw new Error("Không có quyền hủy đơn hàng này");
+
+  const cancellableStatuses = ["PENDING", "CONFIRMED", "PREPARING"];
+  if (!cancellableStatuses.includes(shopOrder.status)) {
+    throw new Error("Đơn hàng ở trạng thái hiện tại không thể hủy");
+  }
 
   const isPreparing = shopOrder.status === 'PREPARING';
   const newStatus = isPreparing ? 'CANCEL_REQUESTED' : 'CANCELLED';

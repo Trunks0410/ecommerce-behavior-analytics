@@ -660,6 +660,8 @@ const CheckoutPage = () => {
           platformCouponCode: couponCode || undefined,
           shopCoupons: shopCoupons,
           usePoints,
+          addressId: selectedAddressId || undefined,
+          paymentMethod,
         },
         {
           onSuccess: (data) => setCalculatedData(data),
@@ -695,7 +697,7 @@ const CheckoutPage = () => {
         }
       );
     }
-  }, [couponCode, shopCoupons, usePoints, cartItems.length]);
+  }, [couponCode, shopCoupons, usePoints, cartItems.length, selectedAddressId, paymentMethod]);
 
   const isCodBlocked = calculatedData?.isCodBlocked || false;
 

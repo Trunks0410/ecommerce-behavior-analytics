@@ -315,10 +315,16 @@ const fetchProducts = async (filters, lang = "vi") => {
     ? [Sequelize.fn("FIELD", Sequelize.col("Product.id"), ...safeVectorRankedIds)]
     : [["created_at", "DESC"]];
 
+  const effectivePriceCol = Sequelize.fn(
+    "COALESCE",
+    Sequelize.fn("NULLIF", Sequelize.col("Product.sale_price"), 0),
+    Sequelize.col("Product.price")
+  );
+
   const orderMap = {
     relevance: vectorFieldOrder,
-    price_asc: [["price", "ASC"]],
-    price_desc: [["price", "DESC"]],
+    price_asc: [[effectivePriceCol, "ASC"]],
+    price_desc: [[effectivePriceCol, "DESC"]],
     newest: [["created_at", "DESC"]],
     best_sellers: [["sold_count", "DESC"]],
     most_viewed: [["view_count", "DESC"]],
@@ -1235,45 +1241,54 @@ const fetchProductSuggestions = async (rawQuery, limit = 6, lang = "vi") => {
   }
 
   // Dự phòng SQL LIKE chỉ khi analyze-server không khả dụng hoặc không trả kết quả
-  const { cleanLower, normalized, expandedTerms, translatedTerms } = expandQueryTerms(clean);
-  const rawTokens = cleanLower.split(/\s+/).filter((t) => t.length >= 2);
-  const orConditions = Array.from(expandedTerms).map((term) => ({ name: { [Op.like]: `%${term}%` } }));
-  if (rawTokens.length > 1) {
-    orConditions.push({
-      [Op.and]: rawTokens.map((token) => ({ name: { [Op.like]: `%${token}%` } })),
-    });
-  }
+  try {
+    const { cleanLower, normalized, expandedTerms, translatedTerms } = expandQueryTerms(clean);
+    const rawTokens = cleanLower.split(/\s+/).filter((t) => t.length >= 2);
+    const orConditions = Array.from(expandedTerms).map((term) => ({ name: { [Op.like]: `%${term}%` } }));
+    if (rawTokens.length > 1) {
+      orConditions.push({
+        [Op.and]: rawTokens.map((token) => ({ name: { [Op.like]: `%${token}%` } })),
+      });
+    }
 
-  const sqlCandidates = await db.Product.findAll({
-    where: {
-      approval_status: "APPROVED",
-      [Op.or]: orConditions,
-    },
-    attributes: ["id", "name", "slug", "price", "sale_price", "sold_count"],
-    include: [
-      {
-        model: db.ProductImage,
-        as: "images",
-        attributes: ["image_url"],
-        where: { is_primary: true },
-        required: false,
-        separate: true,
+    if (orConditions.length === 0) {
+      return { products: [], total: 0 };
+    }
+
+    const sqlCandidates = await db.Product.findAll({
+      where: {
+        approval_status: "APPROVED",
+        [Op.or]: orConditions,
       },
-    ],
-    limit: 40,
-    order: [["sold_count", "DESC"], ["id", "DESC"]],
-  });
+      attributes: ["id", "name", "slug", "price", "sale_price", "sold_count"],
+      include: [
+        {
+          model: db.ProductImage,
+          as: "images",
+          attributes: ["image_url"],
+          where: { is_primary: true },
+          required: false,
+          separate: true,
+        },
+      ],
+      limit: 40,
+      order: [["sold_count", "DESC"], ["id", "DESC"]],
+    });
 
-  const verifiedSql = sqlCandidates.filter((prod) =>
-    hasAccentSafeKeywordMatch(prod.name, cleanLower, normalized, translatedTerms)
-  );
-  const topItems = verifiedSql.slice(0, parsedLimit);
-  const translated = await enrichProductsTranslation(topItems, lang);
+    const verifiedSql = sqlCandidates.filter((prod) =>
+      hasAccentSafeKeywordMatch(prod.name, cleanLower, normalized, translatedTerms)
+    );
+    const topItems = verifiedSql.slice(0, parsedLimit);
+    const translated = await enrichProductsTranslation(topItems, lang);
 
-  return {
-    products: translated,
-    total: verifiedSql.length,
-  };
+    return {
+      products: translated,
+      total: verifiedSql.length,
+    };
+  } catch (err) {
+    console.warn("⚠️ [SUGGEST] SQL fallback failed:", err.message);
+    return { products: [], total: 0 };
+  }
 };
 
 const getProductSuggestions = (q, limit = 6, lang = "vi") => {

@@ -312,7 +312,7 @@ export const DEFAULT_WEBSITE_CONTENT: WebsiteContentConfig = {
       subtitle: "Tìm kiếm thông minh bằng hình ảnh và gợi ý sản phẩm theo sở thích của bạn.",
       badge: "MỚI VỀ",
       buttonText: "KHÁM PHÁ",
-      link: "/products?category=nam",
+      link: "/products?category=thoi-trang-nam",
       bgGradient: "from-blue-600 via-indigo-600 to-purple-600",
       image: "https://images.unsplash.com/photo-1550009158-9ebf69173e03?q=80&w=1200",
     },

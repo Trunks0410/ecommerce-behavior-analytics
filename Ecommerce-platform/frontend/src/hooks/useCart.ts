@@ -21,18 +21,18 @@ export const useCart = () => {
   const queryInfo = useQuery({
     queryKey: ["cart", isStorefrontAuthenticated],
     queryFn: cartService.getCart,
-    enabled: isStorefrontAuthenticated,
+    enabled: !isAdmin,
   });
 
   useEffect(() => {
-    if (!isStorefrontAuthenticated) {
+    if (isAdmin) {
       dispatch(setCartCount(0));
       return;
     }
     if (queryInfo.data) {
       dispatch(setCartCount(queryInfo.data.totalItems));
     }
-  }, [isStorefrontAuthenticated, queryInfo.data, dispatch]);
+  }, [isAdmin, queryInfo.data, dispatch]);
 
   return queryInfo;
 };

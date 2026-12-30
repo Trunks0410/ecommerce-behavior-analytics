@@ -178,17 +178,34 @@ const HomePage = () => {
   // Format products for Flash Sale
   const [flashSaleSwiperRef, setFlashSaleSwiperRef] = useState<any>(null);
 
-  const flashSaleItems = (bestSellers.length > 0 ? bestSellers : featuredProducts)
+  const flashSalePool = [...bestSellers, ...featuredProducts, ...newestProducts];
+  const dedupedFlashPool = Array.from(
+    new Map(flashSalePool.map((p: any) => [p.id || p.slug, p])).values()
+  );
+  // Ưu tiên sản phẩm thực sự có giá giảm (sale_price < price) trong DB, tránh tự bịa giá ảo gây lệch với trang chi tiết
+  const realDiscountedItems = dedupedFlashPool.filter((item: any) => {
+    const orig = Number(item.price || 0);
+    const sale = Number(item.sale_price || 0);
+    return orig > 0 && sale > 0 && sale < orig;
+  });
+  const flashSaleSource =
+    realDiscountedItems.length > 0
+      ? realDiscountedItems
+      : bestSellers.length > 0
+        ? bestSellers
+        : featuredProducts;
+
+  const flashSaleItems = flashSaleSource
     .slice(0, 10)
-    .map((item: any, idx: number) => {
-      const discountRatio = 0.25 + (idx % 3) * 0.08;
-      const original = item.price ? Number(item.price) : 500000;
-      const sale = item.sale_price ? Number(item.sale_price) : Math.round(original * (1 - discountRatio));
+    .map((item: any) => {
+      const original = Number(item.price || 0);
+      const rawSale = item.sale_price !== null && item.sale_price !== undefined ? Number(item.sale_price) : null;
+      const hasRealDiscount = rawSale !== null && rawSale > 0 && rawSale < original;
       return {
         ...item,
-        price: sale,
-        originalPrice: original,
-        isFlashSale: true,
+        price: hasRealDiscount ? rawSale : original,
+        originalPrice: hasRealDiscount ? original : undefined,
+        isFlashSale: hasRealDiscount,
       };
     });
 

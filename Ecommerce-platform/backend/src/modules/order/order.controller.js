@@ -82,12 +82,14 @@ const getMyOrderCounts = async (req, res) => {
 
 const calculateCheckout = async (req, res) => {
   try {
-    const { items, platformCouponCode, shopCoupons, usePoints } = req.body;
+    const { items, platformCouponCode, shopCoupons, usePoints, addressId, paymentMethod } = req.body;
     const result = await orderService.calculateCheckout(req.user.id, {
       items,
       platformCouponCode,
       shopCoupons,
       usePoints,
+      addressId,
+      paymentMethod,
     });
     return res.status(200).json({ message: "Success", data: result });
   } catch (error) {
