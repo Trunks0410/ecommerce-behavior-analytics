@@ -18,7 +18,7 @@ const getRefreshCookieOptions = (req, includeMaxAge = true) => {
 // REGISTER
 const register = async (req, res) => {
   try {
-    const { email, phone, password, fullName, role_id } = req.body;
+    const { email, phone, password, fullName } = req.body;
 
     if (!email || !phone || !password) {
       return res.status(400).json({ message: "Missing required fields" });
@@ -29,15 +29,15 @@ const register = async (req, res) => {
       phone,
       password,
       fullName,
-      role_id,
     });
 
     return res.status(response.status).json(response);
   } catch (error) {
     console.error("Register Error:", error);
+    const isProduction = process.env.NODE_ENV === "production";
     return res.status(500).json({
-      message: "Internal server error: " + error.message,
-      stack: error.stack,
+      message: isProduction ? "Đã có lỗi xảy ra trên hệ thống." : ("Internal server error: " + error.message),
+      stack: !isProduction ? error.stack : undefined,
     });
   }
 };

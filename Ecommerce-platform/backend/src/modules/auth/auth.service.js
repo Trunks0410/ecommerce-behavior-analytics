@@ -70,7 +70,7 @@ const exchangeSsoCode = (code) => {
 const register = (data) => {
   return new Promise(async (resolve, reject) => {
     try {
-      const { email, phone, password, fullName, role_id } = data;
+      const { email, phone, password, fullName } = data;
 
       // Check if user already exists (including soft-deleted)
       const existingUser = await db.User.findOne({
@@ -100,15 +100,17 @@ const register = (data) => {
       const otpCode = crypto.randomInt(100000, 999999).toString();
       const expiredAt = Date.now() + 15 * 60 * 1000; // 15 minutes
 
-      console.log(`Generating OTP for ${email}: ${otpCode}`);
+      if (process.env.NODE_ENV !== "production") {
+        console.log(`Generating OTP for ${email}: ${otpCode}`);
+      }
 
-      // Save pending registration to memory
+      // Save pending registration to memory (luôn ép cứng role_id = 5 / user để chống Mass Assignment leo thang đặc quyền)
       pendingRegistrations.set(email, {
         email,
         phone,
         password: hashedPassword,
         fullName,
-        role_id: role_id || 5, // Default to user role (5)
+        role_id: 5,
         otpCode,
         expiredAt,
       });
