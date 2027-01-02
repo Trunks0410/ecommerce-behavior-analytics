@@ -611,10 +611,10 @@ const CheckoutPage = () => {
         provider: shippingProvider,
         address: selectedAddr
           ? {
-              province: selectedAddr.province || "",
-              district: selectedAddr.district || "",
-              ward: selectedAddr.ward || "",
-            }
+            province: selectedAddr.province || "",
+            district: selectedAddr.district || "",
+            ward: selectedAddr.ward || "",
+          }
           : undefined,
         shopId: firstShopId,
         items: cartItems.map((item: any) => ({
@@ -735,10 +735,9 @@ const CheckoutPage = () => {
       : calculatedData
         ? calculatedData.totalShippingFee
         : fallbackShippingFee;
-  const baseCalculatedTotal = calculatedData
-    ? Math.max(0, Number(calculatedData.totalAmount || 0) - Number(calculatedData.totalShippingFee || 0))
-    : subtotal;
-  const displayTotal = baseCalculatedTotal + currentShippingFee;
+  const displayTotal = calculatedData
+    ? Math.max(0, displaySubtotal + currentShippingFee - discountAmount - pointsDiscount)
+    : Math.max(0, subtotal + currentShippingFee);
   const totalSavings = productSaleDiscount + discountAmount + pointsDiscount;
 
   const handleApplyCoupon = () => {
@@ -999,10 +998,10 @@ const CheckoutPage = () => {
                         disabled={isCodBlocked}
                         onClick={() => !isCodBlocked && setPaymentMethod("COD")}
                         className={`w-full flex items-center justify-between p-3.5 border rounded-xs transition-colors text-left cursor-pointer ${isCodBlocked
-                            ? 'bg-gray-100 dark:bg-slate-800/60 border-gray-200 dark:border-slate-700 opacity-60 cursor-not-allowed'
-                            : paymentMethod === 'COD'
-                              ? 'bg-[#fef0ed]/40 dark:bg-slate-700/60 border-[#ee4d2d]'
-                              : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 hover:border-gray-300'
+                          ? 'bg-gray-100 dark:bg-slate-800/60 border-gray-200 dark:border-slate-700 opacity-60 cursor-not-allowed'
+                          : paymentMethod === 'COD'
+                            ? 'bg-[#fef0ed]/40 dark:bg-slate-700/60 border-[#ee4d2d]'
+                            : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 hover:border-gray-300'
                           }`}
                       >
                         <div className="flex items-center gap-3">
@@ -1025,8 +1024,8 @@ const CheckoutPage = () => {
                         type="button"
                         onClick={() => setPaymentMethod("SEPAY")}
                         className={`w-full flex items-center justify-between p-3.5 border rounded-xs transition-colors text-left cursor-pointer ${paymentMethod === 'SEPAY'
-                            ? 'bg-[#fef0ed]/40 dark:bg-slate-700/60 border-[#ee4d2d]'
-                            : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 hover:border-gray-300'
+                          ? 'bg-[#fef0ed]/40 dark:bg-slate-700/60 border-[#ee4d2d]'
+                          : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 hover:border-gray-300'
                           }`}
                       >
                         <div className="flex items-center gap-3">
@@ -1045,8 +1044,8 @@ const CheckoutPage = () => {
                         type="button"
                         onClick={() => setPaymentMethod("VNPAY")}
                         className={`w-full flex items-center justify-between p-3.5 border rounded-xs transition-colors text-left cursor-pointer ${paymentMethod === 'VNPAY'
-                            ? 'bg-[#fef0ed]/40 dark:bg-slate-700/60 border-[#ee4d2d]'
-                            : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 hover:border-gray-300'
+                          ? 'bg-[#fef0ed]/40 dark:bg-slate-700/60 border-[#ee4d2d]'
+                          : 'bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 hover:border-gray-300'
                           }`}
                       >
                         <div className="flex items-center gap-3">
@@ -1104,8 +1103,8 @@ const CheckoutPage = () => {
                               type="button"
                               onClick={() => { setInputCoupon(coupon.code); setCouponCode(coupon.code); }}
                               className={`shrink-0 border rounded-xs p-2.5 text-left transition-colors cursor-pointer ${couponCode === coupon.code
-                                  ? "border-[#ee4d2d] bg-[#fef0ed]/50 text-[#ee4d2d]"
-                                  : "border-gray-200 dark:border-slate-700 bg-gray-50/50 dark:bg-slate-900 hover:border-gray-300"
+                                ? "border-[#ee4d2d] bg-[#fef0ed]/50 text-[#ee4d2d]"
+                                : "border-gray-200 dark:border-slate-700 bg-gray-50/50 dark:bg-slate-900 hover:border-gray-300"
                                 }`}
                             >
                               <p className="font-bold text-xs uppercase">{coupon.code}</p>
@@ -1186,11 +1185,10 @@ const CheckoutPage = () => {
                                             type="button"
                                             disabled={saveCouponMutation.isPending}
                                             onClick={() => handleSelectShopVoucher(shopItem.id, c)}
-                                            className={`shrink-0 border rounded-xs p-2.5 text-left transition-colors cursor-pointer ${
-                                              isSelected
+                                            className={`shrink-0 border rounded-xs p-2.5 text-left transition-colors cursor-pointer ${isSelected
                                                 ? "border-[#ee4d2d] bg-[#fef0ed]/50 text-[#ee4d2d]"
                                                 : "border-gray-200 dark:border-slate-700 bg-gray-50/50 dark:bg-slate-900 hover:border-gray-300"
-                                            }`}
+                                              }`}
                                           >
                                             <div className="flex items-center gap-1.5">
                                               <p className="font-bold text-xs uppercase">{c.code}</p>
